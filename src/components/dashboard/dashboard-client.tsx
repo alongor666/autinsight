@@ -8,6 +8,7 @@ import KpiCardGrid from './kpi-grid';
 import ChartsSection from './charts/charts-section';
 import DataTable from './data-table';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 
 export default function DashboardClient() {
   const { status, processedData, trendData } = useDashboard();

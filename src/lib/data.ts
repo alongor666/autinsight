@@ -49,14 +49,12 @@ export const calculateKpis = (data: RawBusinessData): KpiValues => {
 
 export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
   if (data.length === 0) {
-    // Return a zero-filled object based on a known structure
-    const sampleKpi = KPIS['premium_written'];
     const zeroData: Partial<RawBusinessData> = {};
-    for (const key in sampleKpi) {
+    Object.keys(KPIS).forEach(key => {
         if(key !== 'totals_for_period' && key !== 'period_id' && key !== 'period_label' && key !== 'business_type'){
             (zeroData as any)[key] = 0;
         }
-    }
+    });
     return zeroData as RawBusinessData;
   }
 
@@ -69,7 +67,8 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     return acc;
   }, { premium_written: 0, premium_earned: 0, total_loss_amount: 0, claim_count: 0, expense_amount_raw: 0 });
 
-  const avg_premium_per_policy = safeDivide(total.premium_written * 10000, data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0));
+  const total_policy_count = data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0);
+  const avg_premium_per_policy = safeDivide(total.premium_written * 10000, total_policy_count);
   const expense_ratio = safeDivide(total.expense_amount_raw, total.premium_written) * 100;
   const avg_commercial_index = safeDivide(data.reduce((sum, d) => sum + d.avg_commercial_index * d.premium_written, 0), total.premium_written);
 
@@ -141,7 +140,7 @@ const processPeriodData = (rawData: RawBusinessData[], totalPremiumInScope: numb
 
     const summaryData = aggregateRawData(rawData);
     const summaryKpis = calculateKpis(summaryData);
-    summaryKpis.premium_share = 100;
+    summaryKpis.premium_share = totalPremiumInScope > 0 ? 100 : 0;
     
     const summary: PeriodSummary = {
         periodId: rawData.length > 0 ? rawData[0].period_id : '',
@@ -151,6 +150,47 @@ const processPeriodData = (rawData: RawBusinessData[], totalPremiumInScope: numb
     return { byBusinessType, summary };
 };
 
+/**
+ * Handles the specific data processing logic for Period-over-Period (PoP) analysis.
+ */
+function processPopData(
+    allRawData: RawBusinessData[],
+    currentPeriodId: string,
+    selectedBusinessTypes: string[],
+    totalPremiumAllTypes: number
+) {
+    const periods = extractFilterOptions(allRawData).periods;
+    const businessTypeFilter = (d: RawBusinessData) =>
+        selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
+    
+    const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
+    const prevPeriodId = periods[currentIdx + 1]?.id || '';
+    const prev2PeriodId = periods[currentIdx + 2]?.id || '';
+
+    const currentYtdRaw = allRawData.filter(d => d.period_id === currentPeriodId && businessTypeFilter(d));
+    const currentYtd = processPeriodData(currentYtdRaw, totalPremiumAllTypes);
+    
+    const prevYtdRaw = allRawData.filter(d => d.period_id === prevPeriodId && businessTypeFilter(d));
+    const prevYtd = processPeriodData(prevYtdRaw, totalPremiumAllTypes);
+    
+    const prev2YtdRaw = allRawData.filter(d => d.period_id === prev2PeriodId && businessTypeFilter(d));
+    const prev2Ytd = processPeriodData(prev2YtdRaw, totalPremiumAllTypes);
+
+    const currentPopSummary = calculatePeriodOverPeriod(currentYtd.summary.kpis, prevYtd.summary.kpis);
+    const comparePopSummary = calculatePeriodOverPeriod(prevYtd.summary.kpis, prev2Ytd.summary.kpis);
+
+    const currentPopByBusiness = currentYtd.byBusinessType.map(b => {
+        const prevBusiness = prevYtd.byBusinessType.find(p => p.businessType === b.businessType);
+        // Ensure that if a business didn't exist in the previous period, we treat its KPIs as 0.
+        const prevKpis = prevBusiness?.kpis || Object.keys(b.kpis).reduce((acc, key) => ({...acc, [key]: 0}), {} as KpiValues);
+        return { ...b, kpis: calculatePeriodOverPeriod(b.kpis, prevKpis) };
+    });
+    
+    const currentData = { byBusinessType: currentPopByBusiness, summary: { ...currentYtd.summary, kpis: currentPopSummary } };
+    const compareData = { byBusinessType: [], summary: { ...prevYtd.summary, kpis: comparePopSummary } };
+
+    return { currentData, compareData };
+}
 
 export const processDashboardData = (
   allRawData: RawBusinessData[],
@@ -160,50 +200,34 @@ export const processDashboardData = (
   analysisMode: AnalysisMode
 ): DashboardData => {
   
-  const businessTypeFilter = (d: RawBusinessData) =>
-    selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
+    const totalPremiumAllTypes = allRawData
+        .filter(d => d.period_id === currentPeriodId)
+        .reduce((sum, d) => sum + d.premium_written, 0);
 
-  const currentPeriodRaw = allRawData.filter(d => d.period_id === currentPeriodId && businessTypeFilter(d));
-  const totalPremiumAllTypes = allRawData
-    .filter(d => d.period_id === currentPeriodId)
-    .reduce((sum, d) => sum + d.premium_written, 0);
+    if (analysisMode === 'pop') {
+        const { currentData, compareData } = processPopData(allRawData, currentPeriodId, selectedBusinessTypes, totalPremiumAllTypes);
+        return {
+            byBusinessType: currentData.byBusinessType,
+            summary: currentData.summary,
+            compareSummary: compareData.summary,
+        };
+    }
+  
+    // Logic for 'ytd' and 'comparison' modes
+    const businessTypeFilter = (d: RawBusinessData) =>
+        selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
+    
+    const currentPeriodRaw = allRawData.filter(d => d.period_id === currentPeriodId && businessTypeFilter(d));
+    const currentData = processPeriodData(currentPeriodRaw, totalPremiumAllTypes);
 
-  let currentData, compareData;
-
-  if (analysisMode === 'pop') {
-    const periods = extractFilterOptions(allRawData).periods;
-    const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
-    const prevPeriodId = periods[currentIdx + 1]?.id || '';
-    const prev2PeriodId = periods[currentIdx + 2]?.id || '';
-
-    const currentYtd = processPeriodData(currentPeriodRaw, totalPremiumAllTypes);
-    const prevYtdRaw = allRawData.filter(d => d.period_id === prevPeriodId && businessTypeFilter(d));
-    const prevYtd = processPeriodData(prevYtdRaw, totalPremiumAllTypes);
-    const prev2YtdRaw = allRawData.filter(d => d.period_id === prev2PeriodId && businessTypeFilter(d));
-    const prev2Ytd = processPeriodData(prev2YtdRaw, totalPremiumAllTypes);
-
-    const currentPopSummary = calculatePeriodOverPeriod(currentYtd.summary.kpis, prevYtd.summary.kpis);
-    const comparePopSummary = calculatePeriodOverPeriod(prevYtd.summary.kpis, prev2Ytd.summary.kpis);
-
-    const currentPopByBusiness = currentYtd.byBusinessType.map(b => {
-      const prevBusiness = prevYtd.byBusinessType.find(p => p.businessType === b.businessType);
-      return { ...b, kpis: calculatePeriodOverPeriod(b.kpis, prevBusiness?.kpis || {} as KpiValues) };
-    });
-
-    currentData = { byBusinessType: currentPopByBusiness, summary: { ...currentYtd.summary, kpis: currentPopSummary } };
-    compareData = { byBusinessType: [], summary: { ...prevYtd.summary, kpis: comparePopSummary } };
-
-  } else { // ytd or comparison
-    currentData = processPeriodData(currentPeriodRaw, totalPremiumAllTypes);
     const comparePeriodRaw = allRawData.filter(d => d.period_id === comparePeriodId && businessTypeFilter(d));
-    compareData = processPeriodData(comparePeriodRaw, totalPremiumAllTypes);
-  }
+    const compareData = processPeriodData(comparePeriodRaw, totalPremiumAllTypes);
 
-  return {
-    byBusinessType: currentData.byBusinessType,
-    summary: currentData.summary,
-    compareSummary: compareData.summary,
-  };
+    return {
+        byBusinessType: currentData.byBusinessType,
+        summary: currentData.summary,
+        compareSummary: compareData.summary,
+    };
 };
 
 export const processTrendData = (
@@ -216,7 +240,8 @@ export const processTrendData = (
     const endIdx = periods.findIndex(p => p.id === endPeriodId);
     if (endIdx === -1) return [];
 
-    const trendPeriods = periods.slice(endIdx, endIdx + count).reverse();
+    // Ensure we don't go out of bounds, and also include one extra period for PoP calculation
+    const trendPeriods = periods.slice(endIdx, endIdx + count + 1).reverse();
 
     const businessTypeFilter = (d: RawBusinessData) =>
         selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
@@ -232,6 +257,7 @@ export const processTrendData = (
     });
 
     return ytdData.map((current, index) => {
+        if (index === 0) return null; // Skip the first (earliest) period as it has no prior for PoP
         const previous = ytdData[index - 1];
         const pop_kpis = previous ? calculatePeriodOverPeriod(current.kpis, previous.kpis) : current.kpis;
         return {
@@ -241,27 +267,34 @@ export const processTrendData = (
             pop_kpis: pop_kpis,
             vcr: current.kpis.variable_cost_ratio,
         };
-    });
+    }).filter(Boolean) as TrendData[];
 };
 
 export const formatKpiValue = (value: number, kpiId: KpiKey, compact: boolean = false): string => {
-    if (!isFinite(value)) return "N/A";
+    if (value == null || !isFinite(value)) return "N/A";
     const kpi = KPIS[kpiId];
     if (!kpi) return String(value);
 
     const options: Intl.NumberFormatOptions = {};
     if (compact) {
         options.notation = 'compact';
+        options.minimumFractionDigits = 1;
+        options.maximumFractionDigits = 1;
     }
 
     switch (kpi.unit) {
         case '万元':
-            return new Intl.NumberFormat('zh-CN', { ...options, minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(value);
+            if (!compact) options.minimumFractionDigits = 0;
+            if (!compact) options.maximumFractionDigits = 1;
+            return new Intl.NumberFormat('zh-CN', options).format(value);
         case '元':
-             return new Intl.NumberFormat('zh-CN', { ...options, style: 'decimal', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+            if (!compact) options.minimumFractionDigits = 0;
+            if (!compact) options.maximumFractionDigits = 0;
+             return new Intl.NumberFormat('zh-CN', { ...options, style: 'decimal' }).format(value);
         case '%':
             return `${value.toFixed(1)}%`;
         case '件':
+             if (!compact) options.minimumFractionDigits = 0;
              return new Intl.NumberFormat('zh-CN', { ...options, style: 'decimal' }).format(value);
         case '-':
             return value.toFixed(3);
@@ -272,15 +305,16 @@ export const formatKpiValue = (value: number, kpiId: KpiKey, compact: boolean = 
 
 export const getComparisonMetrics = (current: number, previous: number, kpiId: KpiKey) => {
     const kpi = KPIS[kpiId];
+    if (current == null || !isFinite(current)) return { change: 'N/A', changePerc: '', isBetter: null };
+    if (previous == null || !isFinite(previous)) return { change: 'N/A', changePerc: '', isBetter: null };
     if (previous === 0 && current > 0) return { change: '新增', changePerc: '', isBetter: kpi.positiveChangeIs === 'increase' };
     if (previous === 0 && current === 0) return { change: '无变化', changePerc: '', isBetter: null };
-    if (!isFinite(previous) || !isFinite(current)) return { change: 'N/A', changePerc: '', isBetter: null };
 
     const diff = current - previous;
     const diffPerc = safeDivide(diff, Math.abs(previous)) * 100;
     
     let isBetter: boolean | null = null;
-    if (diff !== 0) {
+    if (Math.abs(diff) > 1e-6) { // Check for non-trivial change
         isBetter = kpi.positiveChangeIs === 'increase' ? diff > 0 : diff < 0;
     }
 
@@ -292,7 +326,7 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
     
     return {
         change: changeText,
-        changePerc: `(${changePrefix}${diffPerc.toFixed(1)}%)`,
+        changePerc: previous !== 0 ? `(${changePrefix}${diffPerc.toFixed(1)}%)` : '',
         isBetter: isBetter,
     };
 };
