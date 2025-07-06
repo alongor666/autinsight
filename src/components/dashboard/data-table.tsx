@@ -1,102 +1,100 @@
+// src/components/dashboard/data-table.tsx
 "use client";
 
 import { useState, useMemo } from 'react';
-import type { InsuranceData } from '@/types';
+import { useDashboard } from '@/hooks/use-dashboard';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { ArrowUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { formatCurrency, formatNumber } from '@/lib/data-utils';
+import { formatKpiValue } from '@/lib/data';
+import { KPIS, KPI_GRID_LAYOUT } from '@/lib/kpi-config';
+import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 
-interface DataTableProps {
-  data: InsuranceData[];
-}
-
-type SortKey = keyof InsuranceData | '';
-
-export default function DataTable({ data }: DataTableProps) {
-  const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: 'ascending' | 'descending' }>({ key: '期间', direction: 'descending' });
+export default function DataTable() {
+  const { processedData } = useDashboard();
+  const [sortConfig, setSortConfig] = useState<{ key: KpiKey | 'businessType'; direction: 'asc' | 'desc' }>({ key: 'premium_written', direction: 'desc' });
 
   const sortedData = useMemo(() => {
-    let sortableItems = [...data];
-    if (sortConfig.key !== '') {
-      sortableItems.sort((a, b) => {
-        const aValue = a[sortConfig.key];
-        const bValue = b[sortConfig.key];
-        if (aValue < bValue) {
-          return sortConfig.direction === 'ascending' ? -1 : 1;
+    if (!processedData) return [];
+    
+    const dataToSort = [...processedData.byBusinessType];
+    
+    dataToSort.sort((a, b) => {
+        let aValue, bValue;
+        if (sortConfig.key === 'businessType') {
+            aValue = a.businessType;
+            bValue = b.businessType;
+        } else {
+            aValue = a.kpis[sortConfig.key as KpiKey];
+            bValue = b.kpis[sortConfig.key as KpiKey];
         }
-        if (aValue > bValue) {
-          return sortConfig.direction === 'ascending' ? 1 : -1;
-        }
-        return 0;
-      });
-    }
-    return sortableItems;
-  }, [data, sortConfig]);
 
-  const requestSort = (key: SortKey) => {
-    let direction: 'ascending' | 'descending' = 'ascending';
-    if (sortConfig.key === key && sortConfig.direction === 'ascending') {
-      direction = 'descending';
+        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+        return 0;
+    });
+
+    return dataToSort;
+  }, [processedData, sortConfig]);
+
+  const requestSort = (key: KpiKey | 'businessType') => {
+    let direction: 'asc' | 'desc' = 'desc';
+    if (sortConfig.key === key && sortConfig.direction === 'desc') {
+      direction = 'asc';
     }
     setSortConfig({ key, direction });
   };
-
-  const headers: { key: SortKey; label: string, isNumeric?: boolean }[] = [
-    { key: '期间', label: '期间' },
-    { key: '业务类型', label: '业务类型' },
-    { key: '保费收入', label: '保费收入', isNumeric: true },
-    { key: '赔付支出', label: '赔付支出', isNumeric: true },
-    { key: '新单件数', label: '新单件数', isNumeric: true },
-    { key: '客户满意度', label: '客户满意度', isNumeric: true },
-  ];
+  
+  const headers = ['businessType', ...KPI_GRID_LAYOUT] as const;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>详细数据表</CardTitle>
+        <CardDescription>各业务线在核心指标上的详细数据，可排序</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {headers.map(header => (
-                  <TableHead key={header.key} className={header.isNumeric ? 'text-right' : ''}>
-                    <Button
-                      variant="ghost"
-                      onClick={() => requestSort(header.key)}
-                    >
-                      {header.label}
-                      <ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sortedData.length > 0 ? (
-                sortedData.map((row, index) => (
-                  <TableRow key={index}>
-                    <TableCell>{row['期间']}</TableCell>
-                    <TableCell>{row['业务类型']}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(row['保费收入'])}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(row['赔付支出'])}</TableCell>
-                    <TableCell className="text-right">{formatNumber(row['新单件数'])}</TableCell>
-                    <TableCell className="text-right">{formatNumber(row['客户满意度'], 1)}</TableCell>
-                  </TableRow>
-                ))
-              ) : (
+        <ScrollArea className="w-full whitespace-nowrap rounded-md border">
+            <Table className="min-w-full">
+                <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={headers.length} className="h-24 text-center">
-                    无可用数据
-                  </TableCell>
+                    {headers.map(key => (
+                        <TableHead key={key} className={key !== 'businessType' ? 'text-right' : 'sticky left-0 bg-background'}>
+                            <Button variant="ghost" onClick={() => requestSort(key)} className="px-2">
+                                {key === 'businessType' ? '业务类型' : KPIS[key].shortName || KPIS[key].name}
+                                <ArrowUpDown className="ml-2 h-3 w-3" />
+                            </Button>
+                        </TableHead>
+                    ))}
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+                </TableHeader>
+                <TableBody>
+                {sortedData.length > 0 ? (
+                    sortedData.map((row) => (
+                    <TableRow key={row.businessType}>
+                        {headers.map(key => (
+                             <TableCell key={key} className={key !== 'businessType' ? 'text-right' : 'sticky left-0 bg-background font-medium'}>
+                                {key === 'businessType' 
+                                    ? row.businessType 
+                                    : formatKpiValue(row.kpis[key], key)
+                                }
+                             </TableCell>
+                        ))}
+                    </TableRow>
+                    ))
+                ) : (
+                    <TableRow>
+                    <TableCell colSpan={headers.length} className="h-24 text-center">
+                        无可用数据
+                    </TableCell>
+                    </TableRow>
+                )}
+                </TableBody>
+            </Table>
+            <ScrollBar orientation="horizontal" />
+        </ScrollArea>
       </CardContent>
     </Card>
   );

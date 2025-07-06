@@ -1,65 +1,78 @@
-"use client"
+// src/components/dashboard/charts/trend-chart.tsx
+"use client";
 
-import { useMemo } from "react"
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import type { InsuranceData } from "@/types"
-import { ChartTooltipContent } from "@/components/ui/chart"
-import { formatCurrency, formatNumber } from "@/lib/data-utils"
+import { useState, useMemo } from 'react';
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, LabelList } from 'recharts';
+import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useDashboard } from '@/hooks/use-dashboard';
+import { KPIS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
+import { formatKpiValue } from '@/lib/data';
+import type { KpiKey } from '@/lib/types';
+import { getDynamicColorByVCR } from '@/lib/colors';
+import { CustomTooltip } from './custom-tooltip';
 
-interface TrendChartProps {
-  data: InsuranceData[]
-}
+export default function TrendChart() {
+  const { trendData, analysisMode } = useDashboard();
+  const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
-export default function TrendChart({ data }: TrendChartProps) {
+  const kpi = KPIS[selectedKpi];
+  const isRatioOrAverage = kpi.type === 'ratio' || kpi.type === 'average' || kpi.type === 'index';
+
   const chartData = useMemo(() => {
-    const groupedData = data.reduce((acc, item) => {
-      const period = item['期间'];
-      if (!acc[period]) {
-        acc[period] = {
-          period,
-          '保费收入': 0,
-          '赔付支出': 0,
-        };
-      }
-      acc[period]['保费收入'] += item['保费收入'];
-      acc[period]['赔付支出'] += item['赔付支出'];
-      return acc;
-    }, {} as { [key: string]: { period: string; '保费收入': number; '赔付支出': number } });
-    
-    return Object.values(groupedData).sort((a,b) => a.period.localeCompare(b.period));
-  }, [data]);
+    return trendData?.map(d => ({
+      periodLabel: d.periodLabel.replace('年第', '-W'),
+      value: d[analysisMode === 'pop' ? 'pop_kpis' : 'ytd_kpis'][selectedKpi],
+      ...d // Pass all data to tooltip
+    })) || [];
+  }, [trendData, selectedKpi, analysisMode]);
+
+  const ChartComponent = isRatioOrAverage ? LineChart : BarChart;
 
   return (
-    <Card>
+    <>
       <CardHeader>
-        <CardTitle>收入与赔付趋势图</CardTitle>
+        <div className="flex justify-between items-start">
+            <div>
+                <CardTitle>指标趋势分析</CardTitle>
+                <CardDescription>追踪单个核心指标在连续时间周期内的表现</CardDescription>
+            </div>
+            <Select value={selectedKpi} onValueChange={(v) => setSelectedKpi(v as KpiKey)}>
+                <SelectTrigger className="w-48">
+                    <SelectValue placeholder="选择指标" />
+                </SelectTrigger>
+                <SelectContent>
+                    {CHARTABLE_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}
+                </SelectContent>
+            </Select>
+        </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[300px]">
+        <div className="h-[400px]">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData}>
+            <ChartComponent data={chartData} margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="period" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
-              <YAxis tickFormatter={(value) => formatNumber(value as number)} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
-              <Tooltip
-                content={<ChartTooltipContent 
-                    formatter={(value, name) => (
-                      <div className="flex flex-col">
-                          <span className="text-xs text-muted-foreground">{name}</span>
-                          <span className="font-bold">{formatCurrency(value as number)}</span>
-                      </div>
-                    )}
-                    indicator="dot"
-                />}
+              <XAxis dataKey="periodLabel" tick={{ fontSize: 12 }} />
+              <YAxis 
+                tickFormatter={(v) => formatKpiValue(v, selectedKpi, true)}
+                tick={{ fontSize: 12 }}
+                axisLine={false}
               />
+              <Tooltip content={<CustomTooltip primaryKpi={selectedKpi}/>} />
               <Legend />
-              <Line type="monotone" dataKey="保费收入" stroke="hsl(var(--chart-1))" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="赔付支出" stroke="hsl(var(--chart-5))" strokeWidth={2} dot={false} />
-            </LineChart>
+              {isRatioOrAverage ? (
+                <Line type="monotone" dataKey="value" name={kpi.name} stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} />
+              ) : (
+                <Bar dataKey="value" name={kpi.name} fill="hsl(var(--primary))">
+                  {chartData.map((entry, index) => (
+                    <cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
+                  ))}
+                </Bar>
+              )}
+            </ChartComponent>
           </ResponsiveContainer>
         </div>
       </CardContent>
-    </Card>
-  )
+    </>
+  );
 }

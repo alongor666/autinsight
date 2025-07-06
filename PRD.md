@@ -1,0 +1,242 @@
+项目宪法 
+1. 文档目的 (D-Purpose)
+本文档是 InsurDash——这款纯前端、用户数据驱动的革新性应用的最高设计蓝图与最终信息源。它指导所有架构决策、逻辑实现和文档系统一致性，确保 InsurDash 在无需后端支持的情况下，提供卓越的用户体验和数据分析能力。
+
+2. 文档哲学：自愈式文档系统 (D-Philosophy)
+本项目采用一套自愈式文档系统 (Self-Healing Documentation System)，确保文档与代码的最新状态同步。
+
+PRD.md (本文档): 项目的宪法。定义全局规则、设计原则和宏观上下文。
+
+docs/*.md: 项目的构建基石。描述每个前端模块的内部实现细节和用户数据交互逻辑。
+
+AI 守护者 (AI Guardian): 维护文档系统，强制执行文档同步更新，并审核变更是否与纯前端、用户数据驱动原则冲突。
+
+3. 核心价值与范围 (D-Value & Scope)
+InsurDash 是一款安全、交互式、高性能的纯前端车险经营分析仪表盘，专为业务分析师和管理层设计。其核心价值在于：
+
+数据主权: 完全基于用户上传的 CSV 数据进行分析。
+
+极致轻量: 摆脱传统后端依赖，实现全球范围内的快速、稳定访问。
+
+深度洞察: 提供深度数据可视化分析能力，通过智能图表和精细指标，直击业务本质。
+
+4. 关键术语 (D-Terminology)
+|
+
+| 术语 | 英文/ID | 定义 |
+| 用户上传数据 | User Uploaded Data | 用户通过文件上传界面提供的原始 CSV 数据，是所有分析的唯一数据源。 |
+| 数据解析 | Data Parsing | 在前端（浏览器端）对用户上传的 CSV 文件进行结构化处理的过程。 |
+| 活文档 | Living Documentation | 始终与前端代码最新状态保持同步的核心项目文档。 |
+| PoP | Period over Period | 环比分析模式，分析“当周发生额”。 |
+| YTD | Year To Date | 本年迄今累计值。 |
+
+5. 系统架构 (D-Architecture)
+5.1. 技术栈 (D-Tech Stack)
+前端: Next.js (App Router, 动态渲染模式), TypeScript, ShadCN UI, Tailwind CSS
+
+图表: Recharts
+
+数据解析: PapaParse (用于 CSV 文件解析)
+
+数据源: 用户上传的 CSV 文件
+
+部署: Cloudflare Pages (通过 GitHub Actions 自动部署)
+
+5.2. 数据流架构 (纯前端、用户数据驱动模式) (D-Data Flow)
+graph TD
+    subgraph "全球用户访问"
+        User[👩‍💼 用户浏览器]
+    end
+    subgraph "Cloudflare 全球边缘网络"
+        Pages[🌍 Cloudflare Pages]
+    end
+    subgraph "InsurDash 应用内部 (纯前端)"
+        FileUpload[⬆️ 文件上传组件]
+        CSVParser[⚙️ CSV 解析器 (PapaParse)]
+        ClientSideData[📊 客户端数据状态]
+        FrontEndLogic[💻 前端渲染与分析逻辑]
+    end
+
+    User -- "1. 访问应用" --> Pages
+    Pages -- "2. 交付前端代码" --> User
+    User -- "3. 用户上传 CSV 文件" --> FileUpload
+    FileUpload -- "4. 文件输入" --> CSVParser
+    CSVParser -- "5. 解析数据" --> ClientSideData
+    ClientSideData -- "6. 数据加载完成" --> FrontEndLogic
+    FrontEndLogic -- "7. 渲染仪表盘与分析" --> User
+
+
+流程解读: 用户通过浏览器访问部署在 Cloudflare Pages 上的应用。应用加载后，用户通过文件上传组件选择并上传 CSV 文件。CSV 解析器在浏览器端即时解析文件内容，并将结构化数据存储在客户端的数据状态中。前端逻辑层负责对这些用户上传的数据进行处理、计算和可视化，确保所有功能在客户端独立完成，无需任何外部网络请求。
+
+5.3. 核心数据模型 (D-Core Data Model)
+数据源: 用户上传的 CSV 文件。应用假定用户上传的数据包含以下核心字段：
+
+period_id (周期ID，例如 '2024-W26')
+
+period_label (周期标签，例如 '2025年第26周')
+
+business_type (业务类型，例如 '非营业客车新车')
+
+premium_written (跟单保费)
+
+avg_premium_per_policy (单均保费)
+
+premium_earned (满期保费)
+
+claim_frequency (满期出险率)
+
+claim_count (已报件数)
+
+avg_loss_per_case (案均赔款)
+
+total_loss_amount (总赔款)
+
+loss_ratio (满期赔付率)
+
+expense_ratio (费用率)
+
+variable_cost_ratio (变动成本率)
+
+avg_commercial_index (商业险平均自主系数)
+
+expense_amount_raw (原始费用额)
+
+totals_for_period (周期总计信息，可能为JSON字符串)
+
+注意: 应用将提供提示，指导用户上传符合预期格式的 CSV 文件，并在解析时进行必要的类型转换和数据清理。
+
+6. 全局UI与设计系统 (D-UI & Design)
+视觉语言: 简洁、现代、专业。
+
+颜色系统:
+
+动态风险色: 基于“变动成本率”(VCR)动态计算，从绿色到红色/紫红色，应用于图表元素。
+
+绩效指示色: KPI 卡片中，绿色代表积极变化，红色代表负面变化。
+
+布局: 自上而下的信息架构。顶部固定品牌标识和用户操作入口，下方粘性固定全局筛选器，核心内容区可滚动。
+
+字体与间距: 遵循 tailwind.config.ts 和 globals.css 中定义的规范。
+
+交互细节: 细微过渡动画增强用户参与度。
+
+7. 核心功能模块 (F-REQ)
+7.1. 核心引擎
+F-REQ-01: 数据获取与处理 (Data Pipeline):
+
+高效解析: 接收用户上传的 CSV 文件，利用 PapaParse 在浏览器端解析。
+
+智能转换: 对原始数据进行类型转换和初步验证。
+
+KPI 精算: 根据指标字典，对用户数据执行所有 KPI 计算。
+
+详见模块文档: [[docs/data-pipeline.md]]
+
+F-REQ-02: 全局状态管理 (Dashboard Context):
+
+管理用户上传的原始数据、处理后的结构化数据、筛选器状态和所有计算出的 KPI。
+
+确保数据和状态在应用中的高效传递。
+
+详见模块文档: [[docs/dashboard-context.md]]
+
+7.2. 全局UI与布局
+F-REQ-03: 主应用外壳 (Main Application Shell): 定义应用顶层结构和布局，集成文件上传组件。
+
+详见模块文档: [[docs/app-shell.md]]
+
+F-REQ-04: 全局筛选器 (Global Filters): 提供周期选择、业务类型筛选和分析模式切换功能，完全基于用户上传并解析后的数据。
+
+详见模块文档: [[docs/global-filters.md]]
+
+7.3. 功能模块
+F-REQ-05: KPI核心指标看板 (KPI Grid): 以 4x4 网格展示 16 个核心指标卡片，数据来自用户上传数据计算。
+
+详见模块文档: [[docs/kpi-grid.md]]
+
+F-REQ-06: 详细数据表 (Detailed Data Table): 仪表盘底部的可排序、可交互表格，展示所有业务线在核心指标上的详细数据，数据源自用户上传。
+
+详见模块文档: [[docs/data-table.md]]
+
+F-REQ-07: AI辅助分析 (AI Analysis Helper): 生成结构化 Markdown 文本（包含核心指标和图表详细数据），供用户复制粘贴到外部 LLM 进行深度分析。
+
+详见模块文档: [[docs/ai-helper.md]]
+
+7.4. 图表子模块
+F-REQ-08: 图表 - 趋势分析 (Chart - Trend Analysis): 追踪单个核心指标在连续时间周期内的表现，支持“绝对值”和“周增长率”切换。数据基于用户上传。
+
+详见模块文档: [[docs/chart-trend.md]]
+
+F-REQ-09: 图表 - 贡献度分析 (Chart - Contribution Analysis): 对比两个核心指标的“当周贡献度”变化趋势，评估业务增长质量与结构。数据基于用户上传。
+
+详见模块文档: [[docs/chart-contribution.md]]
+
+F-REQ-10: 图表 - 占比分析 (Chart - Ratio/Donut Analysis): 采用内外双环饼图结构，允许用户选择两个不同指标作为内外环，对比业务构成差异。数据基于用户上传。
+
+详见模块文档: [[docs/chart-ratio.md]]
+
+F-REQ-11: 图表 - 业务分布 (Chart - Ranking Analysis): 通过可排序的水平条形图，展示业务线在单个核心指标上的分布和排名。数据基于用户上传。
+
+详见模块文档: [[docs/chart-ranking.md]]
+
+F-REQ-12: 图表 - 多维气泡图 (Chart - Bubble Chart): 在二维平面上，通过气泡的位置和大小，同时比较三个可自定义指标。数据基于用户上传。
+
+详见模块文档: [[docs/chart-bubble.md]]
+
+F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与折线图，进行“二八法则”分析。数据基于用户上传。
+
+详见模块文档: [[docs/chart-pareto.md]]
+
+8. 部署与复刻 (Deployment & Replication)
+8.1. 云端基础设施初始化
+Cloudflare 设置:
+
+创建 Pages 项目，连接到 GitHub 仓库。
+
+记录 Account ID 和 Pages 项目名称。
+
+创建 API Token (使用 Edit Cloudflare Workers 模板)，仅用于自动化部署。
+
+GitHub 设置:
+
+在仓库的 Settings > Secrets and variables > Actions 中，配置以下三个 Repository secrets:
+
+CF_ACCOUNT_ID: 您的 Cloudflare Account ID。
+
+CF_PROJECT_NAME: 您的 Cloudflare Pages 项目名称。
+
+CF_API_TOKEN: 您的 Cloudflare API 令牌。
+
+8.2. 为API路由配置生产环境变量
+无需配置任何生产环境变量。
+
+9. 附录：核心指标字典 (KPI Dictionary)
+此字典定义所有核心业务指标的计算逻辑、单位和趋势判断。所有指标计算完全在前端基于用户上传并解析后的数据进行。
+
+| 指标名称 | 英文ID | 定义/计算逻辑 (基于用户上传并解析后的数据) | 单位 | 升降趋势 |
+| 跟单保费 | premium_written | (数据源) - Sum(business_data.premium_written) | 万元 | 越高越好 |
+| 满期保费 | premium_earned | (数据源) - Sum(business_data.premium_earned) | 万元 | 越高越好 |
+| 总赔款 | total_loss_amount | (数据源) - Sum(business_data.total_loss_amount) | 万元 | 越低越好 |
+| 已报件数 | claim_count | (数据源) - Sum(business_data.claim_count) | 件 | 越低越好 |
+| 费用额 | expense_amount | premium_written * (expense_ratio / 100) | 万元 | 越低越好 |
+| 单均保费 | avg_premium_per_policy | (premium_written * 10000) / policy_count | 元 | 越高越好 |
+| 保单件数 | policy_count | (premium_written * 10000) / avg_premium_per_policy | 件 | 越高越好 |
+| 保费满期率 | premium_earned_ratio | (premium_earned / premium_written) * 100 | % | 越高越好 |
+| 费用率 | expense_ratio | (Sum(business_data.expense_amount_raw) / premium_written) * 100 | % | 越低越好 |
+| 满期赔付率 | loss_ratio | (total_loss_amount / premium_earned) * 100 | % | 越低越好 |
+| 案均赔款 | avg_loss_per_case | (total_loss_amount * 10000) / claim_count | 元 | 越低越好 |
+| 满期出险率 | claim_frequency | (claim_count / (policy_count * (premium_earned_ratio / 100))) * 100 | % | 越低越好 |
+| 变动成本率 | variable_cost_ratio | loss_ratio + expense_ratio | % | 越低越好 |
+| 边际贡献率 | marginal_contribution_ratio | 100 - variable_cost_ratio | % | 越高越好 |
+| 边贡额 | marginal_contribution_amount | premium_earned * (marginal_contribution_ratio / 100) | 万元 | 越高越好 |
+| 保费占比 | premium_share | (当前业务范围premium_written / 全部业务premium_written) * 100 | % | 越高越好 |
+| 商业险平均自主系数 | avg_commercial_index | (数据源) | - | 越低越好 |
+
+10. 质量保障与问题追踪流程
+此流程确保 InsurDash 持续卓越。每个解决的问题都将转化为一份永久的、与前端代码及其用户数据管理逻辑同步演进的知识资产。
+
+核心理念: 每一个被解决的问题，都应成为一份永久的、与代码同步演进的知识资产。
+
+存储位置: 所有已解决问题的结构化分析文档，都以独立的 Markdown 文件形式，统一存储在项目的 /docs/issue-kb/ 目录下。
+
+详细规范: 关于问题记录的统一模板、标签系统、和具体操作流程，请参考知识库的入口文档：[[docs/issue-kb/troublesolve.md]]。

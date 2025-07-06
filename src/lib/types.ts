@@ -1,0 +1,94 @@
+// src/lib/types.ts
+
+export type KpiKey = 
+  | 'premium_written' | 'premium_earned' | 'total_loss_amount' | 'claim_count' 
+  | 'expense_amount' | 'avg_premium_per_policy' | 'policy_count' 
+  | 'premium_earned_ratio' | 'expense_ratio' | 'loss_ratio' | 'avg_loss_per_case' 
+  | 'claim_frequency' | 'variable_cost_ratio' | 'marginal_contribution_ratio' 
+  | 'marginal_contribution_amount' | 'premium_share' | 'avg_commercial_index';
+
+export type KpiType = 'amount' | 'ratio' | 'count' | 'average' | 'index';
+export type KpiChangeDirection = 'positive' | 'negative';
+
+export interface Kpi {
+  id: KpiKey;
+  name: string;
+  shortName?: string;
+  unit: '万元' | '元' | '件' | '%' | '-';
+  type: KpiType;
+  positiveChangeIs: 'increase' | 'decrease';
+  description: string;
+}
+
+export interface RawBusinessData {
+  period_id: string;
+  period_label: string;
+  business_type: string;
+  premium_written: number;
+  avg_premium_per_policy: number;
+  premium_earned: number;
+  claim_frequency: number;
+  claim_count: number;
+  avg_loss_per_case: number;
+  total_loss_amount: number;
+  loss_ratio: number;
+  expense_ratio: number;
+  variable_cost_ratio: number;
+  avg_commercial_index: number;
+  expense_amount_raw: number;
+  totals_for_period?: string; // JSON string
+}
+
+export type KpiValues = {
+  [key in KpiKey]: number;
+};
+
+export interface ProcessedBusinessData {
+  businessType: string;
+  kpis: KpiValues;
+  vcr: number; // for color coding
+}
+
+export interface PeriodSummary {
+  periodId: string;
+  kpis: KpiValues;
+}
+
+export interface DashboardData {
+  byBusinessType: ProcessedBusinessData[];
+  summary: PeriodSummary;
+  compareSummary: PeriodSummary;
+}
+
+export interface TrendData {
+  periodId: string;
+  periodLabel: string;
+  ytd_kpis: KpiValues;
+  pop_kpis: KpiValues;
+  vcr: number; // For color coding bars in trend chart
+}
+
+export type AnalysisMode = 'ytd' | 'pop' | 'comparison';
+
+export interface DashboardState {
+  periods: { id: string, label: string }[];
+  businessTypes: string[];
+  currentPeriodId: string | null;
+  comparePeriodId: string | null;
+  analysisMode: AnalysisMode;
+  selectedBusinessTypes: string[];
+  rawData: RawBusinessData[] | null;
+  processedData: DashboardData | null;
+  trendData: TrendData[] | null;
+  status: 'loading' | 'ready' | 'initial';
+  error: string | null;
+}
+
+export interface DashboardActions {
+  setPeriod: (periodId: string) => void;
+  setComparePeriod: (periodId: string) => void;
+  setAnalysisMode: (mode: AnalysisMode) => void;
+  setSelectedBusinessTypes: (types: string[]) => void;
+  setRawData: (data: RawBusinessData[], fileName: string) => void;
+  reset: () => void;
+}

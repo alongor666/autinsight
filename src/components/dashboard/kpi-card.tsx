@@ -1,33 +1,66 @@
+// src/components/dashboard/kpi-card.tsx
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import type { LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
+import { KPIS } from '@/lib/kpi-config';
+import { formatKpiValue, getComparisonMetrics } from '@/lib/data';
+import type { KpiKey } from '@/lib/types';
 
 interface KpiCardProps {
-  title: string;
-  value: string;
-  icon: LucideIcon;
-  tooltip: string;
+  kpiId: KpiKey;
+  value: number;
+  previousValue: number;
 }
 
-export default function KpiCard({ title, value, icon: Icon, tooltip }: KpiCardProps) {
+export default function KpiCard({ kpiId, value, previousValue }: KpiCardProps) {
+  const kpi = KPIS[kpiId];
+  if (!kpi) return null;
+
+  const comparison = getComparisonMetrics(value, previousValue, kpiId);
+  
+  const TrendIcon = () => {
+    if (comparison.isBetter === null) return <Minus className="h-4 w-4 text-muted-foreground" />;
+    return comparison.isBetter 
+      ? <ArrowUp className="h-4 w-4 text-green-500" /> 
+      : <ArrowDown className="h-4 w-4 text-red-500" />;
+  };
+
+  const changeColorClass = comparison.isBetter === null ? 'text-muted-foreground'
+    : comparison.isBetter ? 'text-green-600'
+    : 'text-red-600';
+
   return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <Card className="hover:border-primary/50 transition-colors duration-300">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{title}</CardTitle>
-              <Icon className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-sm font-medium text-muted-foreground">{kpi.name}</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{value}</div>
+              <div className="text-2xl font-bold">{formatKpiValue(value, kpiId)}</div>
+              <div className="flex items-center text-xs text-muted-foreground">
+                <p className={`font-semibold ${changeColorClass}`}>
+                    <span className="inline-flex items-center">
+                        <TrendIcon />
+                        {comparison.change}
+                    </span>
+                    <span className="ml-1 font-normal">{comparison.changePerc}</span>
+                </p>
+              </div>
             </CardContent>
           </Card>
         </TooltipTrigger>
-        <TooltipContent>
-          <p>{tooltip}</p>
+        <TooltipContent align="end">
+          <p className="font-bold">{kpi.name} ({kpi.unit})</p>
+          <p>{kpi.description}</p>
+          <hr className="my-1"/>
+          <div className="grid grid-cols-2 gap-x-2 text-xs">
+              <span>当期值:</span><span className="text-right">{formatKpiValue(value, kpiId)}</span>
+              <span>对比值:</span><span className="text-right">{formatKpiValue(previousValue, kpiId)}</span>
+          </div>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

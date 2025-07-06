@@ -1,0 +1,33 @@
+// src/lib/kpi-config.ts
+import type { Kpi, KpiKey } from './types';
+
+export const KPIS: Record<KpiKey, Kpi> = {
+  premium_written: { id: 'premium_written', name: '跟单保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '统计周期内承保的保费总额。' },
+  premium_earned: { id: 'premium_earned', name: '满期保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '已赚取的保费部分，反映真实收入。' },
+  total_loss_amount: { id: 'total_loss_amount', name: '总赔款', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '已发生的赔款总额。' },
+  claim_count: { id: 'claim_count', name: '已报件数', unit: '件', type: 'count', positiveChangeIs: 'decrease', description: '已报案的案件数量。' },
+  expense_amount: { id: 'expense_amount', name: '费用额', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '跟单保费乘以费用率。' },
+  avg_premium_per_policy: { id: 'avg_premium_per_policy', name: '单均保费', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '每张保单的平均保费。' },
+  policy_count: { id: 'policy_count', name: '保单件数', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '承保的保单总数量。' },
+  premium_earned_ratio: { id: 'premium_earned_ratio', name: '保费满期率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '满期保费占跟单保费的比例。' },
+  expense_ratio: { id: 'expense_ratio', name: '费用率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '费用额占跟单保费的比例。' },
+  loss_ratio: { id: 'loss_ratio', name: '满期赔付率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '总赔款占满期保费的比例，核心亏损指标。' },
+  avg_loss_per_case: { id: 'avg_loss_per_case', name: '案均赔款', unit: '元', type: 'average', positiveChangeIs: 'decrease', description: '平均每起案件的赔付金额。' },
+  claim_frequency: { id: 'claim_frequency', name: '满期出险率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '赔案数量相对于风险单位的比率。' },
+  variable_cost_ratio: { id: 'variable_cost_ratio', name: '变动成本率 (VCR)', shortName: '变动成本率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '满期赔付率与费用率之和，衡量业务直接成本。' },
+  marginal_contribution_ratio: { id: 'marginal_contribution_ratio', name: '边际贡献率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '1 - 变动成本率，衡量业务盈利空间。' },
+  marginal_contribution_amount: { id: 'marginal_contribution_amount', name: '边贡额', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '满期保费乘以边际贡献率，核心利润指标。' },
+  premium_share: { id: 'premium_share', name: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围跟单保费占总保费的比例。' },
+  avg_commercial_index: { id: 'avg_commercial_index', name: '商业险平均自主系数', unit: '-', type: 'index', positiveChangeIs: 'decrease', description: '反映定价折扣力度，越低说明折扣越大。' },
+};
+
+export const KPI_GRID_LAYOUT: KpiKey[] = [
+  'premium_written', 'premium_earned', 'total_loss_amount', 'marginal_contribution_amount',
+  'policy_count', 'claim_count', 'avg_premium_per_policy', 'avg_loss_per_case',
+  'loss_ratio', 'expense_ratio', 'variable_cost_ratio', 'marginal_contribution_ratio',
+  'claim_frequency', 'premium_earned_ratio', 'avg_commercial_index', 'premium_share',
+];
+
+export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type !== 'index' || k.id === 'avg_commercial_index').map(k => k.id);
+
+export const DONUT_PARETO_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count').map(k => k.id);

@@ -1,30 +1,61 @@
+// src/components/dashboard/data-upload.tsx
 "use client";
 
 import { useState, useCallback } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { UploadCloud, FileText } from 'lucide-react';
+import Papa from 'papaparse';
+import { UploadCloud, FileText, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { AlertCircle } from "lucide-react"
+import type { RawBusinessData } from '@/lib/types';
 
 interface DataUploadProps {
-  onUpload: (csvText: string) => void;
-  error: string | null;
+  onUpload: (data: RawBusinessData[], fileName: string) => void;
 }
 
-export default function DataUpload({ onUpload, error }: DataUploadProps) {
+const requiredFields = [
+    'period_id', 'period_label', 'business_type', 'premium_written', 
+    'avg_premium_per_policy', 'premium_earned', 'claim_count', 
+    'total_loss_amount', 'expense_ratio', 'avg_commercial_index', 
+    'expense_amount_raw'
+];
+
+export default function DataUpload({ onUpload }: DataUploadProps) {
   const [fileName, setFileName] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
     if (file) {
+      setIsLoading(true);
+      setError(null);
       setFileName(file.name);
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const text = event.target?.result as string;
-        onUpload(text);
-      };
-      reader.readAsText(file);
+      
+      Papa.parse<RawBusinessData>(file, {
+        header: true,
+        skipEmptyLines: true,
+        dynamicTyping: true,
+        complete: (results) => {
+          setIsLoading(false);
+          const { data, errors, meta } = results;
+
+          if (errors.length > 0) {
+            setError(`文件解析出错: ${errors[0].message}`);
+            return;
+          }
+
+          if (!meta.fields || !requiredFields.every(field => meta.fields!.includes(field))) {
+            setError(`CSV文件缺少必要列。需要包含: ${requiredFields.join(', ')}`);
+            return;
+          }
+
+          onUpload(data.filter(d => d.period_id), file.name);
+        },
+        error: (err) => {
+          setIsLoading(false);
+          setError(`文件读取失败: ${err.message}`);
+        }
+      });
     }
   }, [onUpload]);
 
@@ -32,57 +63,58 @@ export default function DataUpload({ onUpload, error }: DataUploadProps) {
     onDrop,
     accept: { 'text/csv': ['.csv'] },
     multiple: false,
+    disabled: isLoading,
   });
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-background">
-        <div className="w-full max-w-2xl text-center">
-            <h1 className="text-4xl font-bold text-primary mb-2">车险经营数据周趋势</h1>
-            <p className="text-muted-foreground mb-8">上传您的CSV文件以开始分析您的保险业务数据</p>
+        <div className="w-full max-w-3xl text-center">
+            <h1 className="text-4xl font-bold text-primary mb-2">InsurDash</h1>
+            <p className="text-muted-foreground mb-8">纯前端、用户数据驱动的革新性车险经营分析仪表盘</p>
             
             <div
                 {...getRootProps()}
-                className={`w-full p-10 border-2 border-dashed rounded-lg cursor-pointer transition-colors duration-300
-                ${isDragActive ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
+                className={`relative w-full p-10 border-2 border-dashed rounded-lg cursor-pointer transition-colors duration-300
+                ${isDragActive ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}
+                ${isLoading ? 'cursor-wait' : ''}`}
             >
                 <input {...getInputProps()} />
-                <div className="flex flex-col items-center justify-center space-y-4">
-                    <UploadCloud className="w-16 h-16 text-primary/80" />
-                    {fileName ? (
-                        <div className="flex items-center space-x-2 text-foreground">
-                            <FileText className="w-5 h-5" />
-                            <span>{fileName}</span>
-                        </div>
-                    ) : (
-                        <div>
-                            <p className="text-lg font-semibold text-foreground">拖放您的CSV文件到此处</p>
-                            <p className="text-muted-foreground">或</p>
-                            <Button type="button" variant="ghost" className="text-primary">点击选择文件</Button>
-                        </div>
-                    )}
-                </div>
+                {isLoading ? (
+                    <div className="flex flex-col items-center justify-center space-y-4 text-muted-foreground">
+                        <Loader2 className="w-16 h-16 animate-spin text-primary/80" />
+                        <p className="text-lg font-semibold">正在解析数据...</p>
+                        <p>{fileName}</p>
+                    </div>
+                ) : (
+                    <div className="flex flex-col items-center justify-center space-y-4">
+                        <UploadCloud className="w-16 h-16 text-primary/80" />
+                        {fileName && !error ? (
+                            <div className="flex items-center space-x-2 text-foreground">
+                                <FileText className="w-5 h-5" />
+                                <span>{fileName}</span>
+                            </div>
+                        ) : (
+                            <div>
+                                <p className="text-lg font-semibold text-foreground">拖放CSV文件到此处</p>
+                                <p className="text-muted-foreground">或</p>
+                                <Button type="button" variant="ghost" className="text-primary">点击选择文件</Button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             {error && (
-                <Alert variant="destructive" className="mt-6 text-left">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>上传错误</AlertTitle>
-                    <AlertDescription>
-                        {error}
-                    </AlertDescription>
-                </Alert>
+                <p className="mt-4 text-sm text-destructive">{error}</p>
             )}
 
             <div className="mt-8 text-left p-6 bg-card rounded-lg border">
-                <h3 className="font-semibold mb-2">CSV文件格式要求:</h3>
-                <p className="text-sm text-muted-foreground mb-4">请确保您的CSV文件包含以下列标题（顺序不限）：</p>
-                <code className="block text-sm bg-muted p-4 rounded-md whitespace-pre">
-                    期间,业务类型,保费收入,赔付支出,新单件数,客户满意度
+                <h3 className="font-semibold mb-2 text-card-foreground">数据格式要求</h3>
+                <p className="text-sm text-muted-foreground mb-4">请确保您的CSV文件为UTF-8编码，并包含以下必需的列标题：</p>
+                <code className="block text-xs bg-muted p-3 rounded-md whitespace-pre-wrap overflow-x-auto text-muted-foreground">
+                    {requiredFields.join(', ')}
                 </code>
-                 <p className="text-sm text-muted-foreground mt-4">示例数据行:</p>
-                <code className="block text-sm bg-muted p-4 rounded-md whitespace-pre">
-                    2023-W40,车险,150000,65000,150,4.6
-                </code>
+                 <p className="text-sm text-muted-foreground mt-4">`period_id` 示例: `2024-W26` (年-周)</p>
             </div>
         </div>
     </div>

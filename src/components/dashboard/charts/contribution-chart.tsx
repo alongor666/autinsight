@@ -1,83 +1,89 @@
-"use client"
+// src/components/dashboard/charts/contribution-chart.tsx
+"use client";
 
-import { useMemo } from "react"
-import { Pie, PieChart, ResponsiveContainer, Tooltip, Legend, Cell } from "recharts"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import type { InsuranceData } from "@/types"
-import { ChartTooltipContent } from "@/components/ui/chart"
-import { formatCurrency, formatPercentage } from "@/lib/data-utils"
+import { useState, useMemo } from 'react';
+import { Line, LineChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useDashboard } from '@/hooks/use-dashboard';
+import { KPIS, DONUT_PARETO_KPI_IDS } from '@/lib/kpi-config';
+import { safeDivide } from '@/lib/data';
+import type { KpiKey } from '@/lib/types';
+import { CustomTooltip } from './custom-tooltip';
 
-interface ContributionChartProps {
-  data: InsuranceData[]
-}
-
-const COLORS = [
-    'hsl(var(--chart-1))',
-    'hsl(var(--chart-2))',
-    'hsl(var(--chart-3))',
-    'hsl(var(--chart-4))',
-    'hsl(var(--chart-5))',
-];
-
-export default function ContributionChart({ data }: ContributionChartProps) {
+export default function ContributionChart() {
+  const { trendData } = useDashboard();
+  const [kpi1, setKpi1] = useState<KpiKey>('premium_written');
+  const [kpi2, setKpi2] = useState<KpiKey>('total_loss_amount');
+  
   const chartData = useMemo(() => {
-    const groupedData = data.reduce((acc, item) => {
-      const businessType = item['业务类型'];
-      if (!acc[businessType]) {
-        acc[businessType] = {
-          name: businessType,
-          value: 0,
-        };
-      }
-      acc[businessType].value += item['保费收入'];
-      return acc;
-    }, {} as { [key: string]: { name: string; value: number } });
-    
-    return Object.values(groupedData);
-  }, [data]);
+    return trendData?.map(d => {
+      const pop1 = d.pop_kpis[kpi1];
+      const ytd1 = d.ytd_kpis[kpi1];
+      const pop2 = d.pop_kpis[kpi2];
+      const ytd2 = d.ytd_kpis[kpi2];
+      
+      return {
+        periodLabel: d.periodLabel.replace('年第', '-W'),
+        kpi1Share: safeDivide(pop1, ytd1) * 100,
+        kpi2Share: safeDivide(pop2, ytd2) * 100,
+        ...d // For tooltip
+      };
+    }).filter(d => isFinite(d.kpi1Share) && isFinite(d.kpi2Share)) || [];
+  }, [trendData, kpi1, kpi2]);
 
-  const totalPremium = useMemo(() => chartData.reduce((sum, item) => sum + item.value, 0), [chartData]);
+  const kpi1Def = KPIS[kpi1];
+  const kpi2Def = KPIS[kpi2];
 
   return (
-    <Card>
+    <>
       <CardHeader>
-        <CardTitle>各业务类型保费收入贡献</CardTitle>
+        <div className="flex justify-between items-start">
+            <div>
+                <CardTitle>当周贡献度分析</CardTitle>
+                <CardDescription>对比两个核心指标的“当周贡献度”变化趋势</CardDescription>
+            </div>
+            <div className="flex gap-2">
+                <Select value={kpi1} onValueChange={(v) => setKpi1(v as KpiKey)}>
+                    <SelectTrigger className="w-36">
+                        <SelectValue placeholder="指标1" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {DONUT_PARETO_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+                <Select value={kpi2} onValueChange={(v) => setKpi2(v as KpiKey)}>
+                    <SelectTrigger className="w-36">
+                        <SelectValue placeholder="指标2" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {DONUT_PARETO_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+            </div>
+        </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[300px]">
+        <div className="h-[400px]">
           <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Tooltip
-                content={<ChartTooltipContent 
-                    formatter={(value, name) => (
-                      <div className="flex flex-col">
-                          <span className="text-xs text-muted-foreground">{name}</span>
-                          <span className="font-bold">{formatCurrency(value as number)} ({formatPercentage((value as number / totalPremium) * 100)})</span>
-                      </div>
-                    )}
-                    indicator="dot"
-                />}
+            <LineChart data={chartData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="periodLabel" tick={{ fontSize: 12 }} />
+              <YAxis tickFormatter={(v) => `${v.toFixed(0)}%`} tick={{ fontSize: 12 }} />
+              <Tooltip 
+                content={
+                    <CustomTooltip 
+                        formatter={(value, name) => `${(value as number).toFixed(2)}%`}
+                    />
+                }
               />
               <Legend />
-              <Pie
-                data={chartData}
-                dataKey="value"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                outerRadius={100}
-                fill="#8884d8"
-                labelLine={false}
-                label={({ percent }) => formatPercentage(percent*100)}
-              >
-                {chartData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-            </PieChart>
+              <Line type="monotone" dataKey="kpi1Share" name={`${kpi1Def.name}贡献度`} stroke="hsl(var(--chart-1))" strokeWidth={2} />
+              <Line type="monotone" dataKey="kpi2Share" name={`${kpi2Def.name}贡献度`} stroke="hsl(var(--chart-2))" strokeWidth={2} />
+            </LineChart>
           </ResponsiveContainer>
         </div>
       </CardContent>
-    </Card>
-  )
+    </>
+  );
 }

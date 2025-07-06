@@ -1,9 +1,5 @@
-import DashboardClient from '@/components/dashboard/dashboard-client';
+import DashboardPage from '@/components/dashboard/dashboard-page';
 
 export default function Home() {
-  return (
-    <div className="min-h-screen bg-background text-foreground">
-      <DashboardClient />
-    </div>
-  );
+  return <DashboardPage />;
 }
