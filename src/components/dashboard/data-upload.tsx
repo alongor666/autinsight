@@ -31,7 +31,7 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
       setError(null);
       setFileName(file.name);
       
-      Papa.parse<RawBusinessData>(file, {
+      Papa.parse(file, {
         header: true,
         skipEmptyLines: true,
         dynamicTyping: true,
@@ -40,16 +40,18 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
           const { data, errors, meta } = results;
 
           if (errors.length > 0) {
-            setError(`文件解析出错: ${errors[0].message}`);
+            setError(`文件解析出错: ${errors[0].message} (行号: ${errors[0].row})`);
             return;
           }
 
           if (!meta.fields || !requiredFields.every(field => meta.fields!.includes(field))) {
-            setError(`CSV文件缺少必要列。需要包含: ${requiredFields.join(', ')}`);
+            const missingFields = requiredFields.filter(f => !meta.fields?.includes(f));
+            setError(`CSV文件缺少必要列。需要包含: ${requiredFields.join(', ')}。缺失: ${missingFields.join(', ')}`);
             return;
           }
-
-          onUpload(data.filter(d => d.period_id), file.name);
+          
+          const validData = data.filter(d => (d as any).period_id != null && (d as any).period_id !== "");
+          onUpload(validData as RawBusinessData[], file.name);
         },
         error: (err) => {
           setIsLoading(false);
@@ -67,7 +69,7 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
   });
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-background">
+    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-secondary/50">
         <div className="w-full max-w-3xl text-center">
             <h1 className="text-4xl font-bold text-primary mb-2">InsurDash</h1>
             <p className="text-muted-foreground mb-8">纯前端、用户数据驱动的革新性车险经营分析仪表盘</p>
@@ -114,7 +116,7 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
                 <code className="block text-xs bg-muted p-3 rounded-md whitespace-pre-wrap overflow-x-auto text-muted-foreground">
                     {requiredFields.join(', ')}
                 </code>
-                 <p className="text-sm text-muted-foreground mt-4">`period_id` 示例: `2024-W26` (年-周)</p>
+                 <p className="text-sm text-muted-foreground mt-4">`period_id` 示例: `2024-W26` (年-W周)</p>
             </div>
         </div>
     </div>

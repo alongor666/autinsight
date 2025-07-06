@@ -8,7 +8,6 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import type { AnalysisMode } from '@/lib/types';
@@ -27,8 +26,26 @@ export default function GlobalFilters() {
     setSelectedBusinessTypes,
   } = useDashboard();
   
-  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [tempSelection, setTempSelection] = useState<string[]>(selectedBusinessTypes);
 
+  // Sync temp state if global state changes from outside
+  useEffect(() => {
+    setTempSelection(selectedBusinessTypes);
+  }, [selectedBusinessTypes]);
+  
+  // Reset temp state when popover is opened to reflect current selection
+  useEffect(() => {
+    if (isOpen) {
+      setTempSelection(selectedBusinessTypes);
+    }
+  }, [isOpen, selectedBusinessTypes]);
+
+  const handleApply = () => {
+    setSelectedBusinessTypes(tempSelection);
+    setIsOpen(false);
+  };
+  
   if (!currentPeriodId) return null;
 
   return (
@@ -74,18 +91,20 @@ export default function GlobalFilters() {
         </RadioGroup>
 
         {/* Business Type Selector */}
-        <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+        <Popover open={isOpen} onOpenChange={setIsOpen}>
           <PopoverTrigger asChild>
-            <Button variant="outline" role="combobox" aria-expanded={isPopoverOpen} className="w-64 justify-between">
+            <Button variant="outline" role="combobox" aria-expanded={isOpen} className="w-64 justify-between">
               {selectedBusinessTypes.length === 0 
                 ? "所有业务类型" 
+                : selectedBusinessTypes.length === businessTypes.length
+                ? "所有业务类型"
                 : selectedBusinessTypes.length === 1
                 ? selectedBusinessTypes[0]
                 : `${selectedBusinessTypes.length} 个业务类型已选`}
               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-64 p-0">
+          <PopoverContent className="w-72 p-0">
             <Command>
               <CommandInput placeholder="搜索业务类型..." />
               <CommandList>
@@ -95,24 +114,28 @@ export default function GlobalFilters() {
                     <CommandItem
                       key={bt}
                       value={bt}
-                      onSelect={(currentValue) => {
-                        const newSelection = selectedBusinessTypes.includes(bt)
-                          ? selectedBusinessTypes.filter(item => item !== bt)
-                          : [...selectedBusinessTypes, bt];
-                        setSelectedBusinessTypes(newSelection);
+                      onSelect={() => {
+                        setTempSelection(current => 
+                          current.includes(bt)
+                            ? current.filter(item => item !== bt)
+                            : [...current, bt]
+                        );
                       }}
                     >
                       <Check
-                        className={`mr-2 h-4 w-4 ${selectedBusinessTypes.includes(bt) ? "opacity-100" : "opacity-0"}`}
+                        className={`mr-2 h-4 w-4 ${tempSelection.includes(bt) ? "opacity-100" : "opacity-0"}`}
                       />
                       {bt}
                     </CommandItem>
                   ))}
                 </CommandGroup>
               </CommandList>
-              <div className="p-2 border-t mt-1 flex justify-end gap-2">
-                <Button variant="ghost" size="sm" onClick={() => setSelectedBusinessTypes([])}>清空</Button>
-                <Button variant="default" size="sm" onClick={() => setSelectedBusinessTypes(businessTypes)}>全选</Button>
+              <div className="p-2 border-t mt-1 flex justify-between">
+                <div className='flex gap-1'>
+                  <Button variant="ghost" size="sm" onClick={() => setTempSelection([])}>清空</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setTempSelection(businessTypes)}>全选</Button>
+                </div>
+                <Button variant="default" size="sm" onClick={handleApply}>应用</Button>
               </div>
             </Command>
           </PopoverContent>

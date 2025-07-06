@@ -39,7 +39,7 @@ export default function DashboardPage() {
         title: "文件解析失败",
         description: "无法从此文件解析出有效数据，请检查文件格式是否符合要求。",
       });
-      setState(s => ({ ...s, error: '无效的CSV文件' }));
+      setState(s => ({ ...s, status: 'error', error: '无效的CSV文件' }));
       return;
     }
     
@@ -51,6 +51,7 @@ export default function DashboardPage() {
             title: "数据格式错误",
             description: "未在文件中找到 period_id 或 period_label 列，无法进行时序分析。",
         });
+        setState(s => ({ ...s, status: 'error', error: 'CSV缺少关键列' }));
         return;
     }
     
@@ -74,7 +75,7 @@ export default function DashboardPage() {
       selectedBusinessTypes: searchParams.getAll('bt') || [],
       error: null,
     });
-  }, [searchParams, state, toast]);
+  }, [searchParams, toast]);
 
   const reset = useCallback(() => {
     setState({
@@ -91,8 +92,8 @@ export default function DashboardPage() {
   const setSelectedBusinessTypes = (types: string[]) => setState(s => ({ ...s, status: 'loading', selectedBusinessTypes: types }));
 
   useEffect(() => {
-    const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods } = state;
-    if (!rawData || !currentPeriodId) return;
+    const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, status } = state;
+    if (status !== 'loading' || !rawData || !currentPeriodId) return;
 
     let compareId = state.comparePeriodId;
     if (analysisMode !== 'comparison') {
@@ -107,21 +108,21 @@ export default function DashboardPage() {
       
       setState(s => ({ ...s, processedData: pData, trendData: tData, status: 'ready' }));
     } catch (e) {
-      console.error("Error processing data:", e);
+      const errorMessage = e instanceof Error ? e.message : "未知的处理错误";
       toast({
         variant: "destructive",
         title: "数据处理异常",
-        description: "计算指标时发生错误，请检查源数据是否完整。",
+        description: `计算指标时发生错误: ${errorMessage}`,
       });
-      setState(s => ({ ...s, error: '数据处理失败', status: 'initial' }));
+      setState(s => ({ ...s, error: '数据处理失败', status: 'error' }));
     }
 
-  }, [state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, toast]);
+  }, [state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, state.status, toast]);
 
 
   useEffect(() => {
-    const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes } = state;
-    if (state.status !== 'ready') return;
+    const { status, currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes } = state;
+    if (status !== 'ready') return;
 
     const params = new URLSearchParams();
     if (currentPeriodId) params.set('p', currentPeriodId);
@@ -147,7 +148,7 @@ export default function DashboardPage() {
 
   return (
     <DashboardContext.Provider value={contextValue}>
-      {state.rawData ? <DashboardClient /> : <DataUpload onUpload={setRawData} />}
+      {state.status === 'initial' || state.status === 'error' ? <DataUpload onUpload={setRawData} /> : <DashboardClient />}
     </DashboardContext.Provider>
   );
 }
