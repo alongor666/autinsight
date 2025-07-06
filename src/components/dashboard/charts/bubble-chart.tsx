@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo } from 'react';
-import { ScatterChart, Scatter, ResponsiveContainer, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
+import { ScatterChart, Scatter, ResponsiveContainer, Tooltip, XAxis, YAxis, ZAxis, Cell } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDashboard } from '@/hooks/use-dashboard';
