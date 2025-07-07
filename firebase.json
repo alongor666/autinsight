@@ -5,13 +5,26 @@
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "**/.next/cache/**",
+      "**/.next/standalone/**",
+      "**/.next/static/**",
+      "import-to-firestore/",
+      "datalens-insights-2fh8a-firebase-adminsdk-fbsvc-5fe929b7b7.json"
     ],
     "rewrites": [
       {
         "source": "**",
         "destination": "/index.html"
       }
+    ]
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs20",
+    "predeploy": [
+      "npm --prefix \"$RESOURCE_DIR\" run lint",
+      "npm --prefix \"$RESOURCE_DIR\" run build"
     ]
   }
 }

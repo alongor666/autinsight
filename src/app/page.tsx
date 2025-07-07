@@ -1,3 +1,4 @@
+
 // src/app/page.tsx
 import { Suspense } from 'react';
 import DashboardPage from '@/components/dashboard/dashboard-page';
