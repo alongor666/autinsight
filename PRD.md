@@ -238,6 +238,8 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 2.  **自动部署**: 连接后，Firebase 将自动检测 `apphosting.yaml` 配置文件。后续所有到主分支的推送都将自动触发构建和部署。
 3.  **无需配置**: 本项目不需要在 Firebase 控制台中设置任何额外的生产环境变量。
 
+详见部署指南: [[docs/deployment.md]]
+
 ### 8.2. apphosting.yaml
 此文件是 Firebase App Hosting 的核心配置文件，它定义了应用的构建和运行方式。
 ```yaml
