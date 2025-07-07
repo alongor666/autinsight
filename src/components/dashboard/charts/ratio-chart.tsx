@@ -16,9 +16,20 @@ interface RatioChartProps {
     innerMetric: KpiKey | 'none';
 }
 
+const lightenHsl = (hslColor: string, amount: number): string => {
+    if (!hslColor || !hslColor.startsWith('hsl')) return hslColor;
+    const parts = hslColor.match(/hsl\((\d+),\s*(\d+)%,\s*(\d+)%\)/);
+    if (!parts) return hslColor;
+    const [_, h, s, l] = parts.map(Number);
+    const newL = Math.min(100, l + amount);
+    return `hsl(${h}, ${s}%, ${newL}%)`;
+};
+
 // Renders the highlighted sector shape
 const renderActiveShape = (props: any) => {
     const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill } = props;
+    const brightenedFill = lightenHsl(fill, 10); // Lighten by 10%
+
     return (
         <g>
             <Sector
@@ -28,11 +39,14 @@ const renderActiveShape = (props: any) => {
                 outerRadius={outerRadius + 4} // Slightly increase radius for highlight
                 startAngle={startAngle}
                 endAngle={endAngle}
-                fill={fill}
+                fill={brightenedFill}
+                stroke={'hsl(var(--primary))'}
+                strokeWidth={2}
             />
         </g>
     );
 };
+
 
 // Custom tooltip to show data for both rings
 const CustomTooltip = ({ active, payload, outerMetric, innerMetric }: any) => {
@@ -96,7 +110,7 @@ const DonutChart = ({
                     outerRadius="90%" 
                     innerRadius="70%" 
                     paddingAngle={2} 
-                    strokeWidth={2}
+                    strokeWidth={0}
                     activeIndex={activeIndex ?? undefined}
                     activeShape={renderActiveShape}
                     onMouseEnter={onPieEnter}
@@ -115,7 +129,7 @@ const DonutChart = ({
                     outerRadius={outerMetric === 'none' ? '90%' : '60%'} 
                     innerRadius={outerMetric === 'none' ? '70%' : '40%'} 
                     paddingAngle={2} 
-                    strokeWidth={2}
+                    strokeWidth={0}
                     activeIndex={activeIndex ?? undefined}
                     activeShape={renderActiveShape}
                     onMouseEnter={onPieEnter}
