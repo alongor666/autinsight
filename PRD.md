@@ -253,6 +253,11 @@ runConfig:
 ```
 此配置确保了应用的稳定运行，并允许根据流量自动扩展。
 
+### 8.3. Firebase CLI 参考 (Firebase CLI Reference)
+对于更高级的部署操作、本地模拟或CI/CD集成，您可以直接使用 Firebase 命令行工具 (CLI)。
+
+详见CLI参考文档: [[docs/firebase-cli.md]]
+
 9. 附录：核心指标字典 (KPI Dictionary)
 此字典定义所有核心业务指标的计算逻辑、单位和趋势判断。所有指标计算完全在前端基于用户上传并解析后的数据进行。
 
