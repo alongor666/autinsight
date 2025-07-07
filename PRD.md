@@ -40,7 +40,7 @@ InsurDash 是一款安全、交互式、高性能的纯前端车险经营分析�
 
 数据源: 用户上传的 CSV 文件
 
-部署: Cloudflare Pages (通过 GitHub Actions 自动部署)
+部署: Firebase App Hosting
 
 5.2. 数据流架构 (纯前端、用户数据驱动模式) (D-Data Flow)
 graph TD
@@ -190,27 +190,25 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 详见模块文档: [[docs/chart-pareto.md]]
 
 8. 部署与复刻 (Deployment & Replication)
-8.1. 云端基础设施初始化
-Cloudflare 设置:
+本项目已针对 Firebase App Hosting 进行了优化，实现了零配置的无缝部署。
 
-创建 Pages 项目，连接到 GitHub 仓库。
+### 8.1. 部署流程
+1.  **连接仓库**: 在您的 Firebase 项目中，创建一个新的 App Hosting 后端，并将其连接到您的 GitHub 仓库。
+2.  **自动部署**: 连接后，Firebase 将自动检测 `apphosting.yaml` 配置文件。后续所有到主分支的推送都将自动触发构建和部署。
+3.  **无需配置**: 本项目不需要在 Firebase 控制台中设置任何额外的生产环境变量。
 
-记录 Account ID 和 Pages 项目名称。
+### 8.2. apphosting.yaml
+此文件是 Firebase App Hosting 的核心配置文件，它定义了应用的构建和运行方式。
+```yaml
+# Settings to manage and configure a Firebase App Hosting backend.
+# https://firebase.google.com/docs/app-hosting/configure
 
-创建 API Token (使用 Edit Cloudflare Workers 模板)，仅用于自动化部署。
-
-GitHub 设置:
-
-在仓库的 Settings > Secrets and variables > Actions 中，配置以下三个 Repository secrets:
-
-CF_ACCOUNT_ID: 您的 Cloudflare Account ID。
-
-CF_PROJECT_NAME: 您的 Cloudflare Pages 项目名称。
-
-CF_API_TOKEN: 您的 Cloudflare API 令牌。
-
-8.2. 为API路由配置生产环境变量
-无需配置任何生产环境变量。
+runConfig:
+  # Increase this value if you'd like to automatically spin up
+  # more instances in response to increased traffic.
+  maxInstances: 1
+```
+此配置确保了应用的稳定运行，并允许根据流量自动扩展。
 
 9. 附录：核心指标字典 (KPI Dictionary)
 此字典定义所有核心业务指标的计算逻辑、单位和趋势判断。所有指标计算完全在前端基于用户上传并解析后的数据进行。

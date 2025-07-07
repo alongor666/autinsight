@@ -53,7 +53,7 @@ export default function AiAnalysisModal({ isOpen, onOpenChange, activeChart }: A
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center">
-              <Sparkles className="mr-2 h-5 w-5 text-primary" />
+              <Sparkles className="mr-2 h-5 w-5 text-accent" />
               AI 辅助分析
             </DialogTitle>
             <DialogDescription>
