@@ -1,105 +1,125 @@
 // src/components/dashboard/charts/ratio-chart.tsx
 "use client";
 
-import { useState, useMemo } from 'react';
-import { PieChart, Pie, ResponsiveContainer, Tooltip, Cell, Legend } from 'recharts';
+import { useMemo } from 'react';
+import { PieChart, Pie, ResponsiveContainer, Tooltip, Cell } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDashboard } from '@/hooks/use-dashboard';
-import { KPIS, DONUT_PARETO_KPI_IDS } from '@/lib/kpi-config';
+import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue, safeDivide } from '@/lib/data';
-import type { KpiKey } from '@/lib/types';
+import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR, getDynamicColorForDonutLegend } from '@/lib/colors';
+import { Info } from 'lucide-react';
 
-export default function RatioChart() {
+interface RatioChartProps {
+    outerMetric: KpiKey | 'none';
+    innerMetric: KpiKey | 'none';
+}
+
+const DonutChart = ({ data, outerMetric, innerMetric, totals }: { data: (ProcessedBusinessData & { color: string })[], outerMetric: KpiKey | 'none', innerMetric: KpiKey | 'none', totals: { outer: number, inner: number } }) => (
+    <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+            <Tooltip
+                formatter={(value: number, name: string, props: any) => {
+                    if (!props.dataKey) return [value, name];
+                    const kpiId = props.dataKey.split('.')[1] as KpiKey;
+                    const total = kpiId === outerMetric ? totals.outer : totals.inner;
+                    const percentage = safeDivide(value, total) * 100;
+                    return [`${formatKpiValue(value, kpiId)} (${percentage.toFixed(1)}%)`, KPIS[kpiId].name];
+                }}
+            />
+            {outerMetric !== 'none' && (
+                <Pie data={data} dataKey={`kpis.${outerMetric}`} nameKey="businessType" cx="50%" cy="50%" outerRadius="90%" innerRadius="70%" paddingAngle={2} strokeWidth={2}>
+                    {data.map((entry) => <Cell key={entry.businessType} fill={entry.color} />)}
+                </Pie>
+            )}
+            {innerMetric !== 'none' && (
+                <Pie data={data} dataKey={`kpis.${innerMetric}`} nameKey="businessType" cx="50%" cy="50%" outerRadius={outerMetric === 'none' ? '90%' : '60%'} innerRadius={outerMetric === 'none' ? '70%' : '40%'} paddingAngle={2} strokeWidth={2}>
+                    {data.map((entry) => <Cell key={entry.businessType} fill={entry.color} />)}
+                </Pie>
+            )}
+        </PieChart>
+    </ResponsiveContainer>
+);
+
+const LegendTable = ({ data, outerMetric, innerMetric, totals }: { data: (ProcessedBusinessData & { color: string })[], outerMetric: KpiKey | 'none', innerMetric: KpiKey | 'none', totals: { outer: number, inner: number } }) => (
+     <div className="text-sm overflow-y-auto max-h-[400px]">
+        <div className="grid grid-cols-3 gap-y-1 font-semibold mb-2 sticky top-0 bg-background py-1 border-b">
+            <div>业务类型</div>
+            <div className="text-right">{outerMetric !== 'none' ? KPIS[outerMetric].name : ''}</div>
+            <div className="text-right">{innerMetric !== 'none' ? KPIS[innerMetric].name : ''}</div>
+        </div>
+        {data.map((d) => {
+            const outerPerc = outerMetric !== 'none' ? safeDivide(d.kpis[outerMetric], totals.outer) * 100 : 0;
+            const innerPerc = innerMetric !== 'none' ? safeDivide(d.kpis[innerMetric], totals.inner) * 100 : 0;
+            
+            const colorClass = (outerMetric !== 'none' && innerMetric !== 'none') 
+                ? getDynamicColorForDonutLegend(outerPerc, innerPerc, KPIS[outerMetric], KPIS[innerMetric]) 
+                : 'text-muted-foreground';
+
+            return (
+                <div key={d.businessType} className="grid grid-cols-3 gap-x-2 items-center py-1.5 border-b border-border/50 last:border-b-0">
+                    <div className="flex items-center gap-2 truncate">
+                        <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: d.color }} />
+                        <span className="truncate" title={d.businessType}>{d.businessType}</span>
+                    </div>
+                    <div className="text-right text-muted-foreground">{outerMetric !== 'none' ? `${outerPerc.toFixed(1)}%` : '-'}</div>
+                    <div className={`text-right font-medium ${innerMetric !== 'none' ? colorClass : 'text-muted-foreground'}`}>{innerMetric !== 'none' ? `${innerPerc.toFixed(1)}%` : '-'}</div>
+                </div>
+            )
+        })}
+    </div>
+);
+
+
+export default function RatioChart({ outerMetric, innerMetric }: RatioChartProps) {
   const { processedData } = useDashboard();
-  const [outerMetric, setOuterMetric] = useState<KpiKey>('premium_written');
-  const [innerMetric, setInnerMetric] = useState<KpiKey>('total_loss_amount');
+  
+  const sortMetric = outerMetric !== 'none' ? outerMetric : (innerMetric !== 'none' ? innerMetric : null);
 
   const chartData = useMemo(() => {
-    if (!processedData) return [];
-    return processedData.byBusinessType
-        .filter(d => d.kpis[outerMetric] > 0 || d.kpis[innerMetric] > 0)
-        .sort((a, b) => b.kpis[outerMetric] - a.kpis[outerMetric]);
-  }, [processedData, outerMetric, innerMetric]);
+    if (!processedData || !processedData.byBusinessType || !sortMetric) return [];
+    
+    return [...processedData.byBusinessType]
+        .filter(d => (outerMetric !== 'none' && d.kpis[outerMetric] > 0) || (innerMetric !== 'none' && d.kpis[innerMetric] > 0))
+        .map(d => ({ ...d, color: getDynamicColorByVCR(d.vcr) }))
+        .sort((a, b) => b.kpis[sortMetric] - a.kpis[sortMetric]);
+  }, [processedData, outerMetric, innerMetric, sortMetric]);
 
   const totals = useMemo(() => {
+    if (!chartData || chartData.length === 0) return { outer: 0, inner: 0 };
     return chartData.reduce((acc, d) => {
-        acc.outer += d.kpis[outerMetric];
-        acc.inner += d.kpis[innerMetric];
+        if (outerMetric !== 'none') acc.outer += d.kpis[outerMetric];
+        if (innerMetric !== 'none') acc.inner += d.kpis[innerMetric];
         return acc;
     }, { outer: 0, inner: 0 });
   }, [chartData, outerMetric, innerMetric]);
 
-  const outerKpi = KPIS[outerMetric];
-  const innerKpi = KPIS[innerMetric];
+  const hasSelection = outerMetric !== 'none' || innerMetric !== 'none';
 
   return (
     <>
       <CardHeader>
-        <div className="flex justify-between items-start">
             <div>
                 <CardTitle>业务构成占比分析</CardTitle>
-                <CardDescription>通过内外双环对比不同指标的业务构成</CardDescription>
+                <CardDescription>通过内外双环对比不同指标的业务构成，发现风险</CardDescription>
             </div>
-            <div className="flex gap-2">
-                <Select value={outerMetric} onValueChange={(v) => setOuterMetric(v as KpiKey)}>
-                    <SelectTrigger className="w-36">
-                        <SelectValue placeholder="外环指标" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {DONUT_PARETO_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-                <Select value={innerMetric} onValueChange={(v) => setInnerMetric(v as KpiKey)}>
-                    <SelectTrigger className="w-36">
-                        <SelectValue placeholder="内环指标" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {DONUT_PARETO_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-            </div>
-        </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[400px] grid grid-cols-2 gap-4 items-center">
-            <div className="h-full w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                    <Tooltip formatter={(value, name, props) => `${formatKpiValue(value as number, props.dataKey as KpiKey)} (${(safeDivide(value as number, props.dataKey === outerMetric ? totals.outer : totals.inner) * 100).toFixed(1)}%)`} />
-                    <Pie data={chartData} dataKey={`kpis.${outerMetric}`} nameKey="businessType" cx="50%" cy="50%" outerRadius={100} innerRadius={80} paddingAngle={2}>
-                        {chartData.map(entry => <Cell key={entry.businessType} fill={getDynamicColorByVCR(entry.vcr)} />)}
-                    </Pie>
-                    <Pie data={chartData} dataKey={`kpis.${innerMetric}`} nameKey="businessType" cx="50%" cy="50%" outerRadius={70} innerRadius={50} paddingAngle={2}>
-                        {chartData.map(entry => <Cell key={entry.businessType} fill={getDynamicColorByVCR(entry.vcr)} />)}
-                    </Pie>
-                    </PieChart>
-                </ResponsiveContainer>
-            </div>
-            <div className="text-sm overflow-y-auto max-h-[400px]">
-                <div className="grid grid-cols-3 gap-y-1 font-semibold mb-2 sticky top-0 bg-background py-1">
-                    <div>业务类型</div>
-                    <div className="text-right">{outerKpi.name}</div>
-                    <div className="text-right">{innerKpi.name}</div>
+        {hasSelection ? (
+            <div className="h-[400px] grid grid-cols-2 gap-6 items-center">
+                <div className="h-full w-full">
+                   <DonutChart data={chartData} outerMetric={outerMetric} innerMetric={innerMetric} totals={totals} />
                 </div>
-                {chartData.map(d => {
-                    const outerPerc = safeDivide(d.kpis[outerMetric], totals.outer) * 100;
-                    const innerPerc = safeDivide(d.kpis[innerMetric], totals.inner) * 100;
-                    const colorClass = getDynamicColorForDonutLegend(outerPerc, innerPerc, outerKpi, innerKpi);
-                    return (
-                        <div key={d.businessType} className="grid grid-cols-3 gap-y-1 items-center py-1 border-b border-border/50">
-                            <div className="flex items-center gap-2 truncate">
-                                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: getDynamicColorByVCR(d.vcr) }} />
-                                <span className="truncate" title={d.businessType}>{d.businessType}</span>
-                            </div>
-                            <div className="text-right text-muted-foreground">{outerPerc.toFixed(1)}%</div>
-                            <div className={`text-right ${colorClass}`}>{innerPerc.toFixed(1)}%</div>
-                        </div>
-                    )
-                })}
+                <LegendTable data={chartData} outerMetric={outerMetric} innerMetric={innerMetric} totals={totals} />
             </div>
-        </div>
+        ) : (
+            <div className="h-[400px] flex flex-col items-center justify-center text-center text-muted-foreground bg-muted/50 rounded-lg">
+                <Info className="w-12 h-12 mb-4 text-muted-foreground/50"/>
+                <p className="font-semibold text-lg text-card-foreground">请选择分析指标</p>
+                <p className="text-sm">请在图表右上角选择一个或两个指标来生成占比分析图。</p>
+            </div>
+        )}
       </CardContent>
     </>
   );

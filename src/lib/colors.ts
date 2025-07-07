@@ -1,5 +1,5 @@
 // src/lib/colors.ts
-import { Kpi, KPIS } from './kpi-config';
+import type { Kpi } from './kpi-config';
 
 const lerp = (start: number, end: number, t: number) => start * (1 - t) + end * t;
 
@@ -66,19 +66,21 @@ export function getDynamicColorForDonutLegend(
   innerKpi: Kpi
 ): string {
   // Default color
-  let colorClass = 'text-muted-foreground';
+  let colorClass = 'text-foreground';
 
+  // The logic is to highlight when a "bad" metric's share is disproportionately high
+  // compared to a "good" metric's share.
   const isOuterGood = outerKpi.positiveChangeIs === 'increase';
-  const isInnerGood = innerKpi.positiveChangeIs === 'increase';
+  const isInnerBad = innerKpi.positiveChangeIs === 'decrease';
 
-  // Example heuristic: If inner ring is "bad" and outer ring is "good"
-  // and the "bad" thing's share is significantly larger, highlight it.
-  // E.g., loss_ratio (bad) vs premium_written (good)
-  if (!isInnerGood && isOuterGood) {
+  // High-risk scenario: Inner metric is bad, outer is good.
+  // Example: Inner is total_loss_amount, outer is premium_written.
+  if (isInnerBad && isOuterGood) {
+    // Highlight if inner contribution is 20% larger than outer and is a meaningful portion (e.g., > 10%).
     if (innerValue > outerValue * 1.2 && innerValue > 10) {
-      colorClass = 'text-destructive font-bold';
+      return 'text-destructive';
     }
   }
-
+  
   return colorClass;
 }

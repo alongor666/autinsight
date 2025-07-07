@@ -1,50 +1,60 @@
-模块文档：图表 - 占比分析
-组件路径(s): src/components/dashboard/charts/ratio-chart.tsx
+# 模块文档：图表 - 占比分析 
 
-模块负责人: TBD
 
-最后更新: 2025-07-07
 
-文档版本: v1.2.0
-
-变更记录:
-
-- v1.0.0 - 初始创建 by AI Guardian
-- v1.1.0 - 更新为纯前端、用户数据驱动模式
-- v1.2.0 - 同步至最新的 localStorage 架构
+---
 
 ## 1. 核心目标 (Core Objective)
-采用创新的内外双环饼图结构，允许用户选择两个不同的指标分别作为内外环，直观地对比各项业务在两个指标构成上的差异和联系。例如，可以对比“跟单保费”和“总赔款”的占比，快速发现“赔付贡献”远大于“保费贡献”的高风险业务。
+本模块的核心目标是，通过一个创新的**内外双环饼图**，允许用户选择两个不同的核心指标（例如“跟单保费”和“总赔款”）分别作为内外环，**直观地对比**各项业务在这两个指标构成上的**结构性差异与联系**。
+
+其设计的核心价值在于，能够让分析师在一瞬间就发现**“贡献与风险不匹配”**的问题。例如，一个业务的“保费贡献占比”（外环）很小，但其“赔付贡献占比”（内环）却非常大，这便是一个需要立即关注的高风险信号。
 
 ## 2. 数据源与模型
 - **输入**:
-  - `processedData.byBusinessType` (类型为 `ProcessedBusinessData[]`)，通过 `useDashboard` hook 从全局状态获取。
-- **内部状态**: `outerMetric`, `innerMetric`，用户为内外环选择的 `KpiKey`。
-- **派生数据**: `chartData`，根据 `outerMetric` 或 `innerMetric` 对数据进行排序。
+  - `data` (类型为 `ProcessedBusinessData[]`)，包含所有经过筛选和计算的业务线数据。
+  - `outerMetric`, `innerMetric`: 用户为内外环选择的 `KpiKey` 或特殊值 `'none'`。
+- **派生数据 (`chartData`)**: 这是图表渲染的核心数据。它通过 `useMemo` hook 对输入的 `data` 进行处理：
+  1.  **排序**: 默认按照**外环指标 (`outerMetric`)** 的值从高到低进行降序排序。如果外环未选择，则按内环指标排序。这确保了图例和图表扇区的排列逻辑清晰。
+  2.  **着色**: 为每个业务线（即每个扇区）计算一个填充色 `color`，该颜色由其自身的`variable_cost_ratio` (变动成本率)决定，遵循全局的“动态风险色”系统。
+- **核心组件**:
+  - `DonutChart`: 渲染双环饼图的主体。
+  - `LegendTable`: 渲染与图表联动的、带有智能着色的图例表格。
 
 ## 3. 核心功能与交互逻辑
-### 3.1. 指标选择
-- **交互**: 图表顶部提供两个独立的下拉选择器，分别用于选择外环和内环的KPI。
-- **逻辑**: 选择指标后，会触发图表重渲染。
+### 3.1. 指标选择 (由父组件 `ChartsSection` 控制)
+- **交互**: 父组件提供两个独立的下拉选择器，分别用于选择**外环**和**内环**的KPI。可选指标被限定为数值型的KPI (`DONUT_PARETO_KPI_IDS`)。
+- **优雅降级**: 用户可以选择“无” (`'none'`)。
+    - 如果只选择一个指标，图表会自动降级为优雅的**单环饼图**。
+    - 如果两个都未选，则会显示提示信息，引导用户进行选择。
 
-### 3.2. 图表渲染
-- **组件**: 使用 Recharts 的 `PieChart` 组件，通过渲染两个 `Pie` 元素实现双环效果。
-- **排序与颜色**: 图表数据和图例默认按照外环指标的值从高到低排序。每个扇区的颜色由其自身的 `variable_cost_ratio` 决定。
+### 3.2. 图表渲染 (`DonutChart` 组件)
+- **双环实现**: 图表使用 Recharts 的 `PieChart` 组件，通过在其中渲染**两个独立的 `<Pie>` 元素**来实现双环效果。
+    - **外环 (`outerMetric`)**: 拥有更大的 `outerRadius` 和 `innerRadius` (例如，`outerRadius="90%"` 和 `innerRadius="70%"`).
+    - **内环 (`innerMetric`)**: 拥有较小的 `outerRadius` 和 `innerRadius` (例如，`outerRadius="60%"` 和 `innerRadius="40%"`).
+- **颜色**: 每个扇区的 `fill` 属性都绑定到 `chartData` 中预先计算好的 `color` 值，该值由业务线的`variable_cost_ratio`决定。
+- **交互**: 鼠标悬浮在任何扇区上都会触发一个自定义的`Tooltip`，清晰地展示业务线名称和该环所代表指标的精确值。
 
-### 3.3. 动态图例 (LegendTable)
-- **布局**: 图表区与图例区左右分栏布局。
-- **智能着色**: 图例不仅显示各业务线在内外环指标上的贡献百分比，还会通过 `getDynamicColorForDonutLegend` 函数进行智能着色，高亮风险。
+### 3.3. 动态图例 (`LegendTable` 组件)
+这是本模块的核心亮点，它将数据洞察从“看”提升到了“读”。
+- **布局**: 与图表左右分栏布局，提供清晰的对照关系。
+- **内容**: 图例不仅显示各业务线在内外环指标上的**贡献百分比**，还会通过 `getDynamicColorForDonutLegend` 函数进行**智能着色**。
+- **智能着色逻辑**:
+  1.  **计算差异**: 函数会计算“内环贡献度”与“外环贡献度”的差异。
+  2.  **高亮风险**: 当差异超过某个阈值（例如10%）时，它会高亮显示那个“不成比例”的指标。
+      - **典型场景**: 对比“跟单保费”（外环）和“总赔款”（内环）。如果某个业务的赔款占比（内环）远高于其保费占比（外环），其赔款百分比数值就会被染成**警示性的红色**，从而主动地、清晰地向用户高亮出潜在的业务风险。
+  3.  **默认颜色**: 在正常范围内，百分比数值显示为默认的前景色。
 
 ## 4. 关系图谱 (Relationship Map)
 - **关联全局宪法 `PRD.md`**:
-  - 扇区颜色逻辑遵循 `PRD.md §6` 中定义的“动态风险色”系统。
-  - 对应 `PRD.md §7.4` 中功能 `F-REQ-10`。
+  - 扇区颜色逻辑严格遵循 `PRD.md §6.1.1` 中定义的“动态风险色”系统。
+  - 图例的智能着色是“绩效指示色”系统在结构对比场景下的高级应用。
 - **与其他模块的交互**:
   - **依赖**:
-    - `data-pipeline.md`: 依赖其 `formatKpiValue` 函数和 `KPIS` 配置。
-    - `dashboard-context.md`: 强依赖，通过 `useDashboard` hook 获取数据。
+    - `data-pipeline.md`: 依赖其提供的 `formatKpiValue` 函数和 `KPIS` 配置。
+    - `Global UI`: 强依赖其颜色系统 (`getDynamicColorByVCR`, `getDynamicColorForDonutLegend`)。
+    - `dashboard-context.md` (间接): 其父组件 `ChartsSection` 从Context获取数据并将其作为props传递进来。
 
 ## 5. 修改与维护指南
-- **修改可选指标**: 可选的KPI列表由 `src/lib/kpi-config.ts` 中的 `DONUT_PARETO_KPI_IDS` 定义。
-- **调整图例着色逻辑**: 智能着色的规则定义在 `src/lib/colors.ts` 的 `getDynamicColorForDonutLegend` 函数中。
-- **调整环图半径**: 内外环的半径在 `Pie` 组件的 `innerRadius` 和 `outerRadius` props 中定义。
+- **修改可选指标**: 可选的KPI列表由 `src/lib/kpi-config.ts` 中的 `DONUT_PARETO_KPI_IDS` 定义。修改该数组即可变更下拉菜单中的选项。
+- **调整图例着色逻辑**: 智能着色的规则（如高亮阈值、颜色等）都封装在 `src/lib/colors.ts` 的 `getDynamicColorForDonutLegend` 函数中，可在此处集中调整。
+- **调整环图半径**: 内外环的视觉大小直接在 `Pie` 组件的 `innerRadius` 和 `outerRadius` props 中定义，可以轻松修改。
