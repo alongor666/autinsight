@@ -17,10 +17,10 @@ const generateHeader = (params: AiTextGeneratorParams) => {
   let analysisTitle = '';
   switch (analysisMode) {
     case 'ytd':
-      analysisTitle = `年累计(YTD)分析: ${currentPeriodLabel} vs ${comparePeriodLabel}`;
+      analysisTitle = `YTD分析: ${currentPeriodLabel} vs ${comparePeriodLabel}`;
       break;
     case 'pop':
-      analysisTitle = `当期(PoP)分析: ${currentPeriodLabel} vs 上一期`;
+      analysisTitle = `当期分析: ${currentPeriodLabel} vs 上一期`;
       break;
     case 'comparison':
       analysisTitle = `自定义对比: ${currentPeriodLabel} vs ${comparePeriodLabel}`;

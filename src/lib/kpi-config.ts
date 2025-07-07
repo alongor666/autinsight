@@ -14,7 +14,7 @@ export const KPIS: Record<KpiKey, Kpi> = {
   loss_ratio: { id: 'loss_ratio', name: '满期赔付率', shortName: '赔付率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '总赔款占满期保费的比例，核心亏损指标。' },
   avg_loss_per_case: { id: 'avg_loss_per_case', name: '案均赔款', shortName: '案均赔款', unit: '元', type: 'average', positiveChangeIs: 'decrease', description: '平均每起案件的赔付金额。' },
   claim_frequency: { id: 'claim_frequency', name: '满期出险率', shortName: '出险率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '赔案数量相对于风险单位的比率。' },
-  variable_cost_ratio: { id: 'variable_cost_ratio', name: '变动成本率 (VCR)', shortName: '变动成本率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '满期赔付率与费用率之和，衡量业务直接成本。' },
+  variable_cost_ratio: { id: 'variable_cost_ratio', name: '变动成本率', shortName: '变动成本率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '满期赔付率与费用率之和，衡量业务直接成本。' },
   marginal_contribution_ratio: { id: 'marginal_contribution_ratio', name: '边际贡献率', shortName: '边贡率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '1 - 变动成本率，衡量业务盈利空间。' },
   marginal_contribution_amount: { id: 'marginal_contribution_amount', name: '边贡额', shortName: '边贡额', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '满期保费乘以边际贡献率，核心利润指标。' },
   premium_share: { id: 'premium_share', name: '保费占比', shortName: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围跟单保费占总保费的比例。' },

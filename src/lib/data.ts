@@ -95,31 +95,13 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
     for (const key in current) {
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
+        // For amounts and counts, calculate the difference. For ratios and averages, use the current period's value as the PoP value.
         if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
             popKpis[kpiKey] = current[kpiKey] - (previous[kpiKey] || 0);
         } else {
             popKpis[kpiKey] = current[kpiKey];
         }
     }
-    
-    // Recalculate derived PoP metrics for logical consistency.
-    // The default logic calculates the delta of YTD amounts, which is incorrect for derived values.
-    const pop_loss_ratio = safeDivide(popKpis.total_loss_amount, popKpis.premium_earned) * 100;
-    // expense_ratio is for the period, so using the current one is correct for PoP context.
-    const pop_variable_cost_ratio = pop_loss_ratio + popKpis.expense_ratio; 
-    const pop_marginal_contribution_ratio = 100 - pop_variable_cost_ratio;
-    const pop_marginal_contribution_amount = popKpis.premium_earned * (pop_marginal_contribution_ratio / 100);
-
-    // Override the simple delta calculation with the correctly derived PoP values.
-    popKpis.marginal_contribution_amount = pop_marginal_contribution_amount;
-    popKpis.loss_ratio = pop_loss_ratio;
-    popKpis.variable_cost_ratio = pop_variable_cost_ratio;
-    popKpis.marginal_contribution_ratio = pop_marginal_contribution_ratio;
-    // Also recalculate other derived metrics that depend on PoP amounts/counts
-    popKpis.avg_loss_per_case = safeDivide(popKpis.total_loss_amount * 10000, popKpis.claim_count);
-    popKpis.avg_premium_per_policy = safeDivide(popKpis.premium_written * 10000, popKpis.policy_count);
-    popKpis.premium_earned_ratio = safeDivide(popKpis.premium_earned, popKpis.premium_written) * 100;
-
     return popKpis;
 };
 
