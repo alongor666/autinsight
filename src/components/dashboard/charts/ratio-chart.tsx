@@ -1,8 +1,8 @@
 // src/components/dashboard/charts/ratio-chart.tsx
 "use client";
 
-import { useMemo } from 'react';
-import { PieChart, Pie, ResponsiveContainer, Tooltip, Cell } from 'recharts';
+import { useState, useMemo } from 'react';
+import { PieChart, Pie, ResponsiveContainer, Tooltip, Cell, Sector } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { KPIS } from '@/lib/kpi-config';
@@ -16,25 +16,111 @@ interface RatioChartProps {
     innerMetric: KpiKey | 'none';
 }
 
-const DonutChart = ({ data, outerMetric, innerMetric, totals }: { data: (ProcessedBusinessData & { color: string })[], outerMetric: KpiKey | 'none', innerMetric: KpiKey | 'none', totals: { outer: number, inner: number } }) => (
+// Renders the highlighted sector shape
+const renderActiveShape = (props: any) => {
+    const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill } = props;
+    return (
+        <g>
+            <Sector
+                cx={cx}
+                cy={cy}
+                innerRadius={innerRadius}
+                outerRadius={outerRadius + 4} // Slightly increase radius for highlight
+                startAngle={startAngle}
+                endAngle={endAngle}
+                fill={fill}
+            />
+        </g>
+    );
+};
+
+// Custom tooltip to show data for both rings
+const CustomTooltip = ({ active, payload, outerMetric, innerMetric }: any) => {
+    if (active && payload && payload.length) {
+        const data = payload[0].payload;
+        const businessType = data.businessType;
+        
+        return (
+            <div className="p-3 bg-background/90 border rounded-lg shadow-lg text-sm min-w-[250px] backdrop-blur-sm">
+                <p className="font-bold mb-2 border-b pb-1">{businessType}</p>
+                <div className="grid grid-cols-[auto,1fr] gap-x-2 space-y-1">
+                    {outerMetric !== 'none' && (
+                        <>
+                            <span className="text-muted-foreground">{KPIS[outerMetric].name}:</span>
+                            <span className="font-bold text-right">{formatKpiValue(data.kpis[outerMetric], outerMetric)}</span>
+                        </>
+                    )}
+                    {innerMetric !== 'none' && (
+                        <>
+                            <span className="text-muted-foreground">{KPIS[innerMetric].name}:</span>
+                            <span className="font-bold text-right">{formatKpiValue(data.kpis[innerMetric], innerMetric)}</span>
+                        </>
+                    )}
+                </div>
+            </div>
+        );
+    }
+    return null;
+};
+
+
+const DonutChart = ({ 
+    data, 
+    outerMetric, 
+    innerMetric,
+    activeIndex,
+    onPieEnter,
+    onPieLeave,
+ }: { 
+    data: (ProcessedBusinessData & { color: string })[], 
+    outerMetric: KpiKey | 'none', 
+    innerMetric: KpiKey | 'none', 
+    activeIndex: number | null,
+    onPieEnter: (data: any, index: number) => void,
+    onPieLeave: () => void,
+ }) => (
     <ResponsiveContainer width="100%" height="100%">
         <PieChart>
             <Tooltip
-                formatter={(value: number, name: string, props: any) => {
-                    if (!props.dataKey) return [value, name];
-                    const kpiId = props.dataKey.split('.')[1] as KpiKey;
-                    const total = kpiId === outerMetric ? totals.outer : totals.inner;
-                    const percentage = safeDivide(value, total) * 100;
-                    return [`${formatKpiValue(value, kpiId)} (${percentage.toFixed(1)}%)`, KPIS[kpiId].name];
-                }}
+                content={<CustomTooltip outerMetric={outerMetric} innerMetric={innerMetric} />}
+                wrapperStyle={{ zIndex: 1000 }}
+                isAnimationActive={false} // Important for custom active shape and tooltip
             />
             {outerMetric !== 'none' && (
-                <Pie data={data} dataKey={`kpis.${outerMetric}`} nameKey="businessType" cx="50%" cy="50%" outerRadius="90%" innerRadius="70%" paddingAngle={2} strokeWidth={2}>
+                <Pie 
+                    data={data} 
+                    dataKey={`kpis.${outerMetric}`} 
+                    nameKey="businessType" 
+                    cx="50%" 
+                    cy="50%" 
+                    outerRadius="90%" 
+                    innerRadius="70%" 
+                    paddingAngle={2} 
+                    strokeWidth={2}
+                    activeIndex={activeIndex ?? undefined}
+                    activeShape={renderActiveShape}
+                    onMouseEnter={onPieEnter}
+                    onMouseLeave={onPieLeave}
+                >
                     {data.map((entry) => <Cell key={entry.businessType} fill={entry.color} />)}
                 </Pie>
             )}
             {innerMetric !== 'none' && (
-                <Pie data={data} dataKey={`kpis.${innerMetric}`} nameKey="businessType" cx="50%" cy="50%" outerRadius={outerMetric === 'none' ? '90%' : '60%'} innerRadius={outerMetric === 'none' ? '70%' : '40%'} paddingAngle={2} strokeWidth={2}>
+                <Pie 
+                    data={data} 
+                    dataKey={`kpis.${innerMetric}`} 
+                    nameKey="businessType" 
+                    cx="50%" 
+                    cy="50%" 
+                    outerRadius={outerMetric === 'none' ? '90%' : '60%'} 
+                    innerRadius={outerMetric === 'none' ? '70%' : '40%'} 
+                    paddingAngle={2} 
+                    strokeWidth={2}
+                    activeIndex={activeIndex ?? undefined}
+                    activeShape={renderActiveShape}
+                    onMouseEnter={onPieEnter}
+                    onMouseLeave={onPieLeave}
+                >
                     {data.map((entry) => <Cell key={entry.businessType} fill={entry.color} />)}
                 </Pie>
             )}
@@ -74,6 +160,7 @@ const LegendTable = ({ data, outerMetric, innerMetric, totals }: { data: (Proces
 
 export default function RatioChart({ outerMetric, innerMetric }: RatioChartProps) {
   const { processedData } = useDashboard();
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   
   const sortMetric = outerMetric !== 'none' ? outerMetric : (innerMetric !== 'none' ? innerMetric : null);
 
@@ -96,6 +183,14 @@ export default function RatioChart({ outerMetric, innerMetric }: RatioChartProps
   }, [chartData, outerMetric, innerMetric]);
 
   const hasSelection = outerMetric !== 'none' || innerMetric !== 'none';
+  
+  const onPieEnter = (_: any, index: number) => {
+    setActiveIndex(index);
+  };
+
+  const onPieLeave = () => {
+      setActiveIndex(null);
+  };
 
   return (
     <>
@@ -109,7 +204,14 @@ export default function RatioChart({ outerMetric, innerMetric }: RatioChartProps
         {hasSelection ? (
             <div className="h-[400px] grid grid-cols-2 gap-6 items-center">
                 <div className="h-full w-full">
-                   <DonutChart data={chartData} outerMetric={outerMetric} innerMetric={innerMetric} totals={totals} />
+                   <DonutChart 
+                        data={chartData} 
+                        outerMetric={outerMetric} 
+                        innerMetric={innerMetric} 
+                        activeIndex={activeIndex}
+                        onPieEnter={onPieEnter}
+                        onPieLeave={onPieLeave}
+                    />
                 </div>
                 <LegendTable data={chartData} outerMetric={outerMetric} innerMetric={innerMetric} totals={totals} />
             </div>
