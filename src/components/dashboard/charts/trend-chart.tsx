@@ -50,7 +50,7 @@ export default function TrendChart() {
       <CardContent>
         <div className="h-[400px]">
           <ResponsiveContainer width="100%" height="100%">
-            <ChartComponent data={chartData} margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
+            <ChartComponent data={chartData} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="periodLabel" tick={{ fontSize: 12 }} />
               <YAxis 
@@ -58,7 +58,7 @@ export default function TrendChart() {
                 tick={{ fontSize: 12 }}
                 axisLine={false}
               />
-              <Tooltip content={<CustomTooltip primaryKpi={selectedKpi}/>} />
+              <Tooltip content={<CustomTooltip primaryKpi={selectedKpi} showExtraKpis={false} />} />
               <Legend />
               {isRatioOrAverage ? (
                 <Line type="monotone" dataKey="value" name={kpi.name} stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} />
@@ -67,6 +67,13 @@ export default function TrendChart() {
                   {chartData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
                   ))}
+                   <LabelList
+                      dataKey="value"
+                      position="top"
+                      offset={5}
+                      className="fill-foreground text-xs"
+                      formatter={(value: number) => formatKpiValue(value, selectedKpi, true)}
+                  />
                 </Bar>
               )}
             </ChartComponent>

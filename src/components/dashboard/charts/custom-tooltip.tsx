@@ -11,11 +11,11 @@ interface CustomTooltipProps {
   payload?: any[];
   label?: string;
   primaryKpi?: KpiKey;
-  secondaryKpi?: KpiKey;
-  formatter?: (value: number | string, name: string) => string;
+  formatter?: (value: number | string) => string;
+  showExtraKpis?: boolean;
 }
 
-export const CustomTooltip = ({ active, payload, label, primaryKpi, formatter }: CustomTooltipProps) => {
+export const CustomTooltip = ({ active, payload, label, primaryKpi, formatter, showExtraKpis = true }: CustomTooltipProps) => {
   const { analysisMode } = useDashboard();
   if (active && payload && payload.length) {
     const data = payload[0].payload;
@@ -26,7 +26,7 @@ export const CustomTooltip = ({ active, payload, label, primaryKpi, formatter }:
         return (
             <div key={kpiId} className="grid grid-cols-2 items-center gap-x-2">
                 <span className="text-muted-foreground">{kpiDef.name}:</span>
-                <span className="font-bold text-right">{formatter ? formatter(value, kpiDef.name) : formatKpiValue(value, kpiId)}</span>
+                <span className="font-bold text-right">{formatKpiValue(value, kpiId)}</span>
             </div>
         )
     }
@@ -41,14 +41,14 @@ export const CustomTooltip = ({ active, payload, label, primaryKpi, formatter }:
                         <div className="w-2 h-2 rounded-full mr-2" style={{ backgroundColor: p.color || p.fill }}></div>
                         <span className="text-muted-foreground">{p.name}:</span>
                     </div>
-                    <span className="font-bold text-right">{formatter ? formatter(p.value, p.name) : formatKpiValue(p.value, primaryKpi || 'premium_written')}</span>
+                    <span className="font-bold text-right">{formatter ? formatter(p.value) : formatKpiValue(p.value, primaryKpi || 'premium_written')}</span>
                 </div>
             ))}
 
-            {(payload.length > 0 && primaryKpi) && <hr className="my-2" />}
-
-            {kpisToShow && renderLine('marginal_contribution_amount', kpisToShow.marginal_contribution_amount)}
-            {kpisToShow && renderLine('variable_cost_ratio', kpisToShow.variable_cost_ratio)}
+            {(payload.length > 0 && primaryKpi && showExtraKpis) && <hr className="my-2" />}
+            
+            {showExtraKpis && kpisToShow && renderLine('marginal_contribution_amount', kpisToShow.marginal_contribution_amount)}
+            {showExtraKpis && kpisToShow && renderLine('variable_cost_ratio', kpisToShow.variable_cost_ratio)}
         </div>
       </div>
     );

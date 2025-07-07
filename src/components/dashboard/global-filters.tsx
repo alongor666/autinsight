@@ -105,11 +105,11 @@ export default function GlobalFilters() {
         <RadioGroup value={analysisMode} onValueChange={(v) => setAnalysisMode(v as AnalysisMode)} className="flex items-center gap-4">
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="ytd" id="ytd" />
-            <Label htmlFor="ytd" className="font-normal cursor-pointer">YTD</Label>
+            <Label htmlFor="ytd" className="font-normal cursor-pointer">年累计</Label>
           </div>
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="pop" id="pop" />
-            <Label htmlFor="pop" className="font-normal cursor-pointer">当期</Label>
+            <Label htmlFor="pop" className="font-normal cursor-pointer">当周</Label>
           </div>
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="comparison" id="comparison" />

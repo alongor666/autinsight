@@ -40,8 +40,8 @@ export default function ContributionChart() {
       <CardHeader>
         <div className="flex justify-between items-start">
             <div>
-                <CardTitle>当周贡献度分析</CardTitle>
-                <CardDescription>对比两个核心指标的“当周贡献度”变化趋势</CardDescription>
+                <CardTitle>贡献度分析</CardTitle>
+                <CardDescription>对比两个核心指标贡献度的变化趋势</CardDescription>
             </div>
             <div className="flex gap-2">
                 <Select value={kpi1} onValueChange={(v) => setKpi1(v as KpiKey)}>
@@ -73,7 +73,7 @@ export default function ContributionChart() {
               <Tooltip 
                 content={
                     <CustomTooltip 
-                        formatter={(value, name) => `${(value as number).toFixed(2)}%`}
+                        formatter={(value) => `${(value as number).toFixed(2)}%`}
                     />
                 }
               />
