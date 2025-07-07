@@ -47,26 +47,30 @@ graph TD
     subgraph "全球用户访问"
         User[👩‍💼 用户浏览器]
     end
-    subgraph "Cloudflare 全球边缘网络"
-        Pages[🌍 Cloudflare Pages]
+    subgraph "Firebase App Hosting 全球CDN"
+        Pages[🌍 App Hosting]
     end
     subgraph "InsurDash 应用内部 (纯前端)"
-        FileUpload[⬆️ 文件上传组件]
+        FileUpload[⬆️ /upload 页面]
         CSVParser[⚙️ CSV 解析器 (PapaParse)]
-        ClientSideData[📊 客户端数据状态]
-        FrontEndLogic[💻 前端渲染与分析逻辑]
+        LocalStorage[💾 浏览器 localStorage]
+        DashboardPage[📊 / (仪表盘主页)]
     end
 
-    User -- "1. 访问应用" --> Pages
+    User -- "1. 首次访问或清空后访问" --> Pages
     Pages -- "2. 交付前端代码" --> User
-    User -- "3. 用户上传 CSV 文件" --> FileUpload
-    FileUpload -- "4. 文件输入" --> CSVParser
-    CSVParser -- "5. 解析数据" --> ClientSideData
-    ClientSideData -- "6. 数据加载完成" --> FrontEndLogic
-    FrontEndLogic -- "7. 渲染仪表盘与分析" --> User
+    User -- "3. UI引导用户至 /upload 页面" --> FileUpload
+    FileUpload -- "4. 用户上传CSV" --> CSVParser
+    CSVParser -- "5. 解析并校验数据" --> LocalStorage
+    LocalStorage -- "6. 写入 insurDashData" --> FileUpload
+    FileUpload -- "7. 自动跳转回 /" --> DashboardPage
+    
+    User -- "8. 后续访问" --> DashboardPage
+    DashboardPage -- "9. 从localStorage加载数据" --> LocalStorage
+    DashboardPage -- "10. 渲染仪表盘" --> User
 
 
-流程解读: 用户通过浏览器访问部署在 Cloudflare Pages 上的应用。应用加载后，用户通过文件上传组件选择并上传 CSV 文件。CSV 解析器在浏览器端即时解析文件内容，并将结构化数据存储在客户端的数据状态中。前端逻辑层负责对这些用户上传的数据进行处理、计算和可视化，确保所有功能在客户端独立完成，无需任何外部网络请求。
+流程解读: 用户首次访问或本地无数据时，应用会引导其至独立的`/upload`页面。在此页面，用户上传的CSV文件由PapaParse在浏览器端解析并校验。合法数据被存入浏览器的`localStorage`后，页面自动跳转回主仪表盘。后续所有访问，主仪表盘都会直接从`localStorage`加载数据进行分析，实现了“一次上传，持续使用”的流畅体验。
 
 5.3. 核心数据模型 (D-Core Data Model)
 数据源: 用户上传的 CSV 文件。应用假定用户上传的数据包含以下核心字段：
@@ -110,15 +114,15 @@ totals_for_period (周期总计信息，可能为JSON字符串)
 
 颜色系统:
 
-动态风险色: 基于“变动成本率”动态计算，从绿色到红色/紫红色，应用于图表元素。
-
-绩效指示色: KPI 卡片中，绿色代表积极变化，红色代表负面变化。
+- **主色**: 深邃、专业的商业蓝 (`#1E3A8A`)，用于品牌标识、核心按钮和关键图表元素。
+- **背景色**: 干净、中性的浅灰色 (`#F9FAFB`)，为数据内容提供最佳的可读性背景。
+- **强调色**: 充满活力的青色 (`#06B6D4`)，用于次要图表元素、关键操作提示（如AI分析图标）。
+- **动态风险色**: 基于“变动成本率”动态计算，从绿色到红色/紫红色，应用于图表元素。
+- **绩效指示色**: KPI 卡片中，绿色代表积极变化，红色代表负面变化。
 
 布局: 自上而下的信息架构。顶部固定品牌标识和用户操作入口，下方粘性固定全局筛选器，核心内容区可滚动。
 
 字体与间距: 遵循 tailwind.config.ts 和 globals.css 中定义的规范。
-
-交互细节: 细微过渡动画增强用户参与度。
 
 视觉一致性: 任何情况下，都不应在用户界面中展示未经解释的英文技术缩写 (如 PoP, VCR)，应使用完整的中文术语。常用且业界通用的缩写（如 YTD）除外。
 
@@ -143,9 +147,9 @@ F-REQ-02: 全局状态管理 (Dashboard Context):
 详见模块文档: [[docs/dashboard-context.md]]
 
 7.2. 全局UI与布局
-F-REQ-03: 主应用外壳 (Main Application Shell): 定义应用顶层结构和布局，集成文件上传组件。
+F-REQ-03: 数据上传与验证 (Data Upload & Validation): 作为用户上传数据的唯一入口，负责文件解析、格式校验，并将合法数据持久化至浏览器，是所有分析功能的数据源头。
 
-详见模块文档: [[docs/app-shell.md]]
+详见模块文档: [[docs/data-upload.md]]
 
 F-REQ-04: 全局筛选器 (Global Filters): 提供周期选择、业务类型筛选和分析模式切换功能，完全基于用户上传并解析后的数据。
 
