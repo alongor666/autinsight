@@ -13,6 +13,8 @@ interface DataUploadProps {
   onUpload: (data: RawBusinessData[], fileName: string) => void;
 }
 
+// Simplified required fields based on what's truly needed for calculation.
+// Other fields are derived.
 const requiredFields = [
     'period_id', 'period_label', 'business_type', 'premium_written', 
     'avg_premium_per_policy', 'premium_earned', 'claim_count', 

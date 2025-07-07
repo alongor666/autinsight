@@ -27,13 +27,13 @@ export interface RawBusinessData {
   premium_written: number;
   avg_premium_per_policy: number;
   premium_earned: number;
-  claim_frequency: number;
+  // claim_frequency is no longer expected from raw data, it will be calculated
   claim_count: number;
-  avg_loss_per_case: number;
+  avg_loss_per_case: number; // This is also calculated, but keeping it for now if source provides it
   total_loss_amount: number;
-  loss_ratio: number;
+  // loss_ratio is also calculated
   expense_ratio: number;
-  variable_cost_ratio: number;
+  // variable_cost_ratio is calculated
   avg_commercial_index: number;
   expense_amount_raw: number;
   totals_for_period?: string; // JSON string
@@ -91,3 +91,4 @@ export interface DashboardActions {
   setSelectedBusinessTypes: (types: string[]) => void;
   reset: () => void;
 }
+```
