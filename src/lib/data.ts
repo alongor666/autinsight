@@ -171,47 +171,22 @@ const processPeriodData = (rawData: RawBusinessData[], totalPremiumInScope: numb
     return { byBusinessType, summary };
 };
 
-/**
- * Handles the specific data processing logic for Period-over-Period (PoP) analysis.
- */
-function processPopData(
-    allRawData: RawBusinessData[],
-    currentPeriodId: string,
-    selectedBusinessTypes: string[],
-    totalPremiumAllTypes: number
-) {
-    const periods = extractFilterOptions(allRawData).periods;
-    const businessTypeFilter = (d: RawBusinessData) =>
-        selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
-    
-    const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
-    const prevPeriodId = periods[currentIdx + 1]?.id || '';
-    const prev2PeriodId = periods[currentIdx + 2]?.id || '';
 
-    const currentYtdRaw = allRawData.filter(d => d.period_id === currentPeriodId && businessTypeFilter(d));
-    const currentYtd = processPeriodData(currentYtdRaw, totalPremiumAllTypes);
-    
-    const prevYtdRaw = allRawData.filter(d => d.period_id === prevPeriodId && businessTypeFilter(d));
-    const prevYtd = processPeriodData(prevYtdRaw, totalPremiumAllTypes);
-    
-    const prev2YtdRaw = allRawData.filter(d => d.period_id === prev2PeriodId && businessTypeFilter(d));
-    const prev2Ytd = processPeriodData(prev2YtdRaw, totalPremiumAllTypes);
+// Helper to get fully processed data for a single period
+const getProcessedPeriodData = (
+    allRawData: RawBusinessData[], 
+    periodId: string | undefined, 
+    businessTypeFilter: (d: RawBusinessData) => boolean, 
+    totalPremiumAllTypesForScope: number
+): { byBusinessType: ProcessedBusinessData[], summary: PeriodSummary } => {
+    const zeroKpis = Object.values(KPIS).reduce((acc, kpi) => ({ ...acc, [kpi.id]: 0 }), {} as KpiValues);
+    if (!periodId) {
+        return { byBusinessType: [], summary: { periodId: '', kpis: zeroKpis } };
+    }
+    const rawDataForPeriod = allRawData.filter(d => d.period_id === periodId && businessTypeFilter(d));
+    return processPeriodData(rawDataForPeriod, totalPremiumAllTypesForScope);
+};
 
-    const currentPopSummary = calculatePeriodOverPeriod(currentYtd.summary.kpis, prevYtd.summary.kpis);
-    const comparePopSummary = calculatePeriodOverPeriod(prevYtd.summary.kpis, prev2Ytd.summary.kpis);
-
-    const currentPopByBusiness = currentYtd.byBusinessType.map(b => {
-        const prevBusiness = prevYtd.byBusinessType.find(p => p.businessType === b.businessType);
-        // Ensure that if a business didn't exist in the previous period, we treat its KPIs as 0.
-        const prevKpis = prevBusiness?.kpis || Object.keys(b.kpis).reduce((acc, key) => ({...acc, [key]: 0}), {} as KpiValues);
-        return { ...b, kpis: calculatePeriodOverPeriod(b.kpis, prevKpis) };
-    });
-    
-    const currentData = { byBusinessType: currentPopByBusiness, summary: { ...currentYtd.summary, kpis: currentPopSummary } };
-    const compareData = { byBusinessType: [], summary: { ...prevYtd.summary, kpis: comparePopSummary } };
-
-    return { currentData, compareData };
-}
 
 export const processDashboardData = (
   allRawData: RawBusinessData[],
@@ -221,28 +196,44 @@ export const processDashboardData = (
   analysisMode: AnalysisMode
 ): DashboardData => {
   
-    const totalPremiumAllTypes = allRawData
+    const businessTypeFilter = (d: RawBusinessData) =>
+        selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
+    
+    const totalPremiumAllTypesCurrentPeriod = allRawData
         .filter(d => d.period_id === currentPeriodId)
         .reduce((sum, d) => sum + d.premium_written, 0);
 
     if (analysisMode === 'pop') {
-        const { currentData, compareData } = processPopData(allRawData, currentPeriodId, selectedBusinessTypes, totalPremiumAllTypes);
+        const { periods } = extractFilterOptions(allRawData);
+        const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
+        const prevPeriodId = periods[currentIdx + 1]?.id;
+        const prev2PeriodId = periods[currentIdx + 2]?.id;
+
+        const currentYtd = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
+        const prevYtd = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
+        const prev2Ytd = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
+
+        const currentPopSummary = calculatePeriodOverPeriod(currentYtd.summary.kpis, prevYtd.summary.kpis);
+        const comparePopSummary = calculatePeriodOverPeriod(prevYtd.summary.kpis, prev2Ytd.summary.kpis);
+
+        const prevYtdBusinessMap = new Map(prevYtd.byBusinessType.map(b => [b.businessType, b.kpis]));
+        const zeroKpis = Object.values(KPIS).reduce((acc, kpi) => ({ ...acc, [kpi.id]: 0 }), {} as KpiValues);
+
+        const byBusinessType = currentYtd.byBusinessType.map(b => {
+            const prevKpis = prevYtdBusinessMap.get(b.businessType) || zeroKpis;
+            return { ...b, kpis: calculatePeriodOverPeriod(b.kpis, prevKpis) };
+        });
+
         return {
-            byBusinessType: currentData.byBusinessType,
-            summary: currentData.summary,
-            compareSummary: compareData.summary,
+            byBusinessType,
+            summary: { ...currentYtd.summary, kpis: currentPopSummary },
+            compareSummary: { ...prevYtd.summary, kpis: comparePopSummary },
         };
     }
   
     // Logic for 'ytd' and 'comparison' modes
-    const businessTypeFilter = (d: RawBusinessData) =>
-        selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
-    
-    const currentPeriodRaw = allRawData.filter(d => d.period_id === currentPeriodId && businessTypeFilter(d));
-    const currentData = processPeriodData(currentPeriodRaw, totalPremiumAllTypes);
-
-    const comparePeriodRaw = allRawData.filter(d => d.period_id === comparePeriodId && businessTypeFilter(d));
-    const compareData = processPeriodData(comparePeriodRaw, totalPremiumAllTypes);
+    const currentData = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
+    const compareData = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
 
     return {
         byBusinessType: currentData.byBusinessType,

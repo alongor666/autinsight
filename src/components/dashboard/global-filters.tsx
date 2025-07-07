@@ -55,10 +55,15 @@ export default function GlobalFilters() {
   );
   
   const handleInvertSelection = () => {
-    const visibleSet = new Set(filteredBusinessTypes);
-    const hiddenSelectedItems = tempSelection.filter(item => !visibleSet.has(item));
-    const visibleUnselectedItems = filteredBusinessTypes.filter(item => !tempSelection.includes(item));
-    setTempSelection([...hiddenSelectedItems, ...visibleUnselectedItems]);
+    const newSelectionSet = new Set(tempSelection);
+    for (const item of filteredBusinessTypes) {
+        if (newSelectionSet.has(item)) {
+            newSelectionSet.delete(item);
+        } else {
+            newSelectionSet.add(item);
+        }
+    }
+    setTempSelection(Array.from(newSelectionSet));
   };
 
   const handleApply = () => {
