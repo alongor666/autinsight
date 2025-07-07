@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, LabelList, Cell } from 'recharts';
+import { Bar, BarChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, LabelList, Cell } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDashboard } from '@/hooks/use-dashboard';
@@ -51,7 +51,6 @@ export default function TrendChart() {
         <div className="h-[400px]">
           <ResponsiveContainer width="100%" height="100%">
             <ChartComponent data={chartData} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="periodLabel" tick={{ fontSize: 12 }} />
               <YAxis 
                 tickFormatter={(v) => formatKpiValue(v, selectedKpi, true)}

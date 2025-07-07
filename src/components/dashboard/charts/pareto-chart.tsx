@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo } from 'react';
-import { ComposedChart, Bar, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid, Legend, Cell } from 'recharts';
+import { ComposedChart, Bar, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend, Cell } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDashboard } from '@/hooks/use-dashboard';
@@ -76,7 +76,6 @@ export default function ParetoChart() {
         <div className="h-[400px]">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={paretoData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="businessType" tick={{ fontSize: 12 }} angle={-20} textAnchor="end" height={60} />
                 <YAxis yAxisId="left" orientation="left" stroke="hsl(var(--primary))" tickFormatter={v => formatKpiValue(v, selectedKpi, true)} />
                 <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--chart-2))" tickFormatter={v => `${v}%`} />

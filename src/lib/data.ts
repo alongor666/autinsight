@@ -306,18 +306,12 @@ export const formatKpiValue = (value: number, kpiId: KpiKey, compact: boolean = 
 
     switch (kpi.unit) {
         case '万元':
-            if (!compact) options.minimumFractionDigits = 0;
-            if (!compact) options.maximumFractionDigits = 1;
-            return new Intl.NumberFormat('zh-CN', options).format(value);
         case '元':
-            if (!compact) options.minimumFractionDigits = 0;
+        case '件':
             if (!compact) options.maximumFractionDigits = 0;
-             return new Intl.NumberFormat('zh-CN', { ...options, style: 'decimal' }).format(value);
+            return new Intl.NumberFormat('zh-CN', options).format(value);
         case '%':
             return `${value.toFixed(1)}%`;
-        case '件':
-             if (!compact) options.minimumFractionDigits = 0;
-             return new Intl.NumberFormat('zh-CN', { ...options, style: 'decimal' }).format(value);
         case '-':
             return value.toFixed(3);
         default:
@@ -327,12 +321,16 @@ export const formatKpiValue = (value: number, kpiId: KpiKey, compact: boolean = 
 
 export const getComparisonMetrics = (current: number, previous: number, kpiId: KpiKey) => {
     const kpi = KPIS[kpiId];
-    if (current == null || !isFinite(current)) return { change: 'N/A', changePerc: '', isBetter: null };
-    if (previous == null || !isFinite(previous)) return { change: 'N/A', changePerc: '', isBetter: null };
-    if (previous === 0 && current > 0) return { change: '新增', changePerc: '', isBetter: kpi.positiveChangeIs === 'increase' };
-    if (previous === 0 && current === 0) return { change: '无变化', changePerc: '', isBetter: null };
+    const emptyReturn = { change: 'N/A', changePerc: '', isBetter: null, diff: 0 };
+    
+    if (current == null || !isFinite(current)) return emptyReturn;
+    if (previous == null || !isFinite(previous)) return emptyReturn;
 
     const diff = current - previous;
+
+    if (previous === 0 && current > 0) return { change: '新增', changePerc: '', isBetter: kpi.positiveChangeIs === 'increase', diff };
+    if (previous === 0 && current === 0) return { change: '无变化', changePerc: '', isBetter: null, diff };
+
     const diffPerc = safeDivide(diff, Math.abs(previous)) * 100;
     
     let isBetter: boolean | null = null;
@@ -347,6 +345,7 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
     }
     
     return {
+        diff,
         change: changeText,
         changePerc: previous !== 0 ? `(${changePrefix}${diffPerc.toFixed(1)}%)` : '',
         isBetter: isBetter,

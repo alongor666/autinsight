@@ -21,10 +21,22 @@ export default function KpiCard({ kpiId, value, previousValue }: KpiCardProps) {
   const comparison = getComparisonMetrics(value, previousValue, kpiId);
   
   const TrendIcon = () => {
-    if (comparison.isBetter === null) return <Minus className="h-4 w-4 text-muted-foreground" />;
-    return comparison.isBetter 
-      ? <ArrowUp className="h-4 w-4 text-green-500" /> 
-      : <ArrowDown className="h-4 w-4 text-red-500" />;
+    // If the change is negligible, show a neutral icon.
+    if (Math.abs(comparison.diff) < 1e-6) {
+      return <Minus className="h-4 w-4 text-muted-foreground" />;
+    }
+    
+    // Icon direction is based on the actual change (positive or negative).
+    const Icon = comparison.diff > 0 ? ArrowUp : ArrowDown;
+    
+    // Icon color is based on business logic (is the change good or bad?).
+    const colorClass = comparison.isBetter === null 
+      ? 'text-muted-foreground'
+      : comparison.isBetter 
+      ? 'text-green-500' 
+      : 'text-red-500';
+
+    return <Icon className={`h-4 w-4 ${colorClass}`} />;
   };
 
   const changeColorClass = comparison.isBetter === null ? 'text-muted-foreground'
