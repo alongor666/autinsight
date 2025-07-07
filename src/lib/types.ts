@@ -80,7 +80,7 @@ export interface DashboardState {
   rawData: RawBusinessData[] | null;
   processedData: DashboardData | null;
   trendData: TrendData[] | null;
-  status: 'loading' | 'ready' | 'initial';
+  status: 'initial' | 'ready' | 'loading' | 'error';
   error: string | null;
 }
 
@@ -89,6 +89,5 @@ export interface DashboardActions {
   setComparePeriod: (periodId: string) => void;
   setAnalysisMode: (mode: AnalysisMode) => void;
   setSelectedBusinessTypes: (types: string[]) => void;
-  setRawData: (data: RawBusinessData[], fileName: string) => void;
   reset: () => void;
 }
