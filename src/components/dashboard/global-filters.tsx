@@ -139,7 +139,7 @@ export default function GlobalFilters() {
                     <CommandItem
                       key={bt}
                       value={bt}
-                      onSelect={handleSelect}
+                      onSelect={() => handleSelect(bt)}
                       onPointerDown={(e) => e.preventDefault()}
                     >
                       <Check
