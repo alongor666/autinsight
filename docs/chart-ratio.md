@@ -32,7 +32,10 @@
     - **外环 (`outerMetric`)**: 拥有更大的 `outerRadius` 和 `innerRadius` (例如，`outerRadius="90%"` 和 `innerRadius="70%"`).
     - **内环 (`innerMetric`)**: 拥有较小的 `outerRadius` 和 `innerRadius` (例如，`outerRadius="60%"` 和 `innerRadius="40%"`).
 - **颜色**: 每个扇区的 `fill` 属性都绑定到 `chartData` 中预先计算好的 `color` 值，该值由业务线的`variable_cost_ratio`决定。
-- **交互**: 鼠标悬浮在任何扇区上都会触发一个自定义的`Tooltip`，清晰地展示业务线名称和该环所代表指标的精确值。
+- **同步高亮与工具提示 (Hover Interaction)**:
+    - **触发**: 鼠标悬浮在**任意环**的任一扇区上。
+    - **同步高亮**: 内外环中代表**同一业务线**的扇区将**同时高亮**（通过`activeIndex`状态和自定义的`activeShape`实现），提供统一、清晰的视觉反馈。
+    - **聚合信息**: 弹出的自定义工具提示框 (`CustomTooltip`) 会**聚合展示**该业务线的完整信息，包括：业务线名称、外环指标的精确值、内环指标的精确值。
 
 ### 3.3. 动态图例 (`LegendTable` 组件)
 这是本模块的核心亮点，它将数据洞察从“看”提升到了“读”。
