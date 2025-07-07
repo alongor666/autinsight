@@ -30,7 +30,7 @@ export default function GlobalFilters() {
   const [tempSelection, setTempSelection] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Sync temp state when the popover is opened
+  // Sync temp state with global state when the popover is opened
   useEffect(() => {
     if (isOpen) {
       setTempSelection(selectedBusinessTypes);
@@ -38,6 +38,35 @@ export default function GlobalFilters() {
     }
   }, [isOpen, selectedBusinessTypes]);
 
+  // --- Core Selection Logic ---
+  const handleSelect = (value: string) => {
+    setTempSelection(current => 
+      current.includes(value)
+        ? current.filter(item => item !== value)
+        : [...current, value]
+    );
+  };
+  
+  const handleSelectAll = () => setTempSelection(businessTypes);
+  const handleDeselectAll = () => setTempSelection([]);
+  
+  const filteredBusinessTypes = useMemo(
+    () => businessTypes.filter(bt => bt.toLowerCase().includes(searchQuery.toLowerCase())),
+    [businessTypes, searchQuery]
+  );
+  
+  const handleInvertSelection = () => {
+    const visibleSet = new Set(filteredBusinessTypes);
+    // 1. Find items that are currently selected but hidden by the search filter
+    const hiddenSelectedItems = tempSelection.filter(item => !visibleSet.has(item));
+    // 2. Find items that are currently visible but are NOT selected
+    const visibleUnselectedItems = filteredBusinessTypes.filter(item => !tempSelection.includes(item));
+    // 3. The new selection is the combination of these two sets
+    setTempSelection([...hiddenSelectedItems, ...visibleUnselectedItems]);
+  };
+
+
+  // --- Apply/Cancel Logic ---
   const handleApply = () => {
     setSelectedBusinessTypes(tempSelection);
     setIsOpen(false);
@@ -45,34 +74,6 @@ export default function GlobalFilters() {
   
   const handleCancel = () => {
     setIsOpen(false);
-  };
-
-  const filteredBusinessTypes = useMemo(
-    () => businessTypes.filter(bt => bt.toLowerCase().includes(searchQuery.toLowerCase())),
-    [businessTypes, searchQuery]
-  );
-
-  const handleInvert = () => {
-    const visibleSet = new Set(filteredBusinessTypes);
-    const selectionSet = new Set(tempSelection);
-
-    visibleSet.forEach(item => {
-      if (selectionSet.has(item)) {
-        selectionSet.delete(item);
-      } else {
-        selectionSet.add(item);
-      }
-    });
-    
-    setTempSelection(Array.from(selectionSet));
-  };
-  
-  const handleSelect = (value: string) => {
-    setTempSelection(current => 
-      current.includes(value)
-        ? current.filter(item => item !== value)
-        : [...current, value]
-    );
   };
 
   if (!currentPeriodId) return null;
@@ -159,9 +160,9 @@ export default function GlobalFilters() {
               </CommandList>
               <div className="p-2 border-t flex justify-between">
                 <div className='flex items-center gap-1'>
-                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setTempSelection([])}>清空</Button>
-                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setTempSelection(businessTypes)}>全选</Button>
-                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={handleInvert}>反选</Button>
+                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={handleDeselectAll}>清空</Button>
+                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={handleSelectAll}>全选</Button>
+                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={handleInvertSelection}>反选</Button>
                 </div>
                 <div className="flex items-center gap-2">
                     <Button variant="ghost" size="sm" className="h-8" onClick={handleCancel}>取消</Button>
