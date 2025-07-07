@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import type { AnalysisMode } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 export default function GlobalFilters() {
   const {
@@ -30,7 +31,6 @@ export default function GlobalFilters() {
   const [tempSelection, setTempSelection] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Sync temp state with global state when the popover is opened
   useEffect(() => {
     if (isOpen) {
       setTempSelection(selectedBusinessTypes);
@@ -38,7 +38,6 @@ export default function GlobalFilters() {
     }
   }, [isOpen, selectedBusinessTypes]);
 
-  // --- Core Selection Logic ---
   const handleSelect = (value: string) => {
     setTempSelection(current => 
       current.includes(value)
@@ -57,16 +56,11 @@ export default function GlobalFilters() {
   
   const handleInvertSelection = () => {
     const visibleSet = new Set(filteredBusinessTypes);
-    // 1. Find items that are currently selected but hidden by the search filter
     const hiddenSelectedItems = tempSelection.filter(item => !visibleSet.has(item));
-    // 2. Find items that are currently visible but are NOT selected
     const visibleUnselectedItems = filteredBusinessTypes.filter(item => !tempSelection.includes(item));
-    // 3. The new selection is the combination of these two sets
     setTempSelection([...hiddenSelectedItems, ...visibleUnselectedItems]);
   };
 
-
-  // --- Apply/Cancel Logic ---
   const handleApply = () => {
     setSelectedBusinessTypes(tempSelection);
     setIsOpen(false);
@@ -81,7 +75,6 @@ export default function GlobalFilters() {
   return (
     <div className="sticky top-16 z-30 bg-background/90 backdrop-blur-sm -mx-8 px-8 py-3 border-b">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-        {/* Period Selectors */}
         <div className="flex items-center gap-4">
           <Select value={currentPeriodId} onValueChange={setPeriod}>
             <SelectTrigger className="w-48">
@@ -104,7 +97,6 @@ export default function GlobalFilters() {
           </Select>
         </div>
 
-        {/* Analysis Mode */}
         <RadioGroup value={analysisMode} onValueChange={(v) => setAnalysisMode(v as AnalysisMode)} className="flex items-center gap-4">
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="ytd" id="ytd" />
@@ -120,7 +112,6 @@ export default function GlobalFilters() {
           </div>
         </RadioGroup>
 
-        {/* Business Type Selector */}
         <Popover open={isOpen} onOpenChange={setIsOpen}>
           <PopoverTrigger asChild>
             <Button variant="outline" role="combobox" aria-expanded={isOpen} className="w-64 justify-between">
@@ -148,10 +139,10 @@ export default function GlobalFilters() {
                     <CommandItem
                       key={bt}
                       value={bt}
-                      onSelect={handleSelect}
+                      onSelect={() => handleSelect(bt)}
                     >
                       <Check
-                        className={`mr-2 h-4 w-4 ${tempSelection.includes(bt) ? "opacity-100" : "opacity-0"}`}
+                        className={cn("mr-2 h-4 w-4", tempSelection.includes(bt) ? "opacity-100" : "opacity-0")}
                       />
                       {bt}
                     </CommandItem>
