@@ -98,7 +98,9 @@ const DonutChart = ({
             <Tooltip
                 content={<CustomTooltip outerMetric={outerMetric} innerMetric={innerMetric} />}
                 wrapperStyle={{ zIndex: 1000 }}
-                isAnimationActive={false} // Important for custom active shape and tooltip
+                isAnimationActive={false}
+                allowEscapeViewBox={{ x: true, y: true }}
+                position={{ y: 0 }}
             />
             {outerMetric !== 'none' && (
                 <Pie 
