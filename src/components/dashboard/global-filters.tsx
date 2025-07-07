@@ -27,15 +27,10 @@ export default function GlobalFilters() {
   } = useDashboard();
   
   const [isOpen, setIsOpen] = useState(false);
-  const [tempSelection, setTempSelection] = useState<string[]>(selectedBusinessTypes);
+  const [tempSelection, setTempSelection] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Sync temp state if global state changes from outside
-  useEffect(() => {
-    setTempSelection(selectedBusinessTypes);
-  }, [selectedBusinessTypes]);
-  
-  // Reset temp state when popover is opened to reflect current selection
+  // Sync temp state when the popover is opened
   useEffect(() => {
     if (isOpen) {
       setTempSelection(selectedBusinessTypes);
@@ -49,7 +44,6 @@ export default function GlobalFilters() {
   };
   
   const handleCancel = () => {
-    setTempSelection(selectedBusinessTypes); // Revert changes
     setIsOpen(false);
   };
 
@@ -73,6 +67,14 @@ export default function GlobalFilters() {
     setTempSelection(Array.from(selectionSet));
   };
   
+  const handleSelect = (value: string) => {
+    setTempSelection(current => 
+      current.includes(value)
+        ? current.filter(item => item !== value)
+        : [...current, value]
+    );
+  };
+
   if (!currentPeriodId) return null;
 
   return (
@@ -145,13 +147,7 @@ export default function GlobalFilters() {
                     <CommandItem
                       key={bt}
                       value={bt}
-                      onSelect={() => {
-                        setTempSelection(current => 
-                          current.includes(bt)
-                            ? current.filter(item => item !== bt)
-                            : [...current, bt]
-                        );
-                      }}
+                      onSelect={handleSelect}
                     >
                       <Check
                         className={`mr-2 h-4 w-4 ${tempSelection.includes(bt) ? "opacity-100" : "opacity-0"}`}
@@ -161,15 +157,15 @@ export default function GlobalFilters() {
                   ))}
                 </CommandGroup>
               </CommandList>
-              <div className="p-2 border-t mt-1 flex justify-between">
-                <div className='flex gap-1'>
-                  <Button variant="ghost" size="sm" onClick={() => setTempSelection([])}>清空</Button>
-                  <Button variant="ghost" size="sm" onClick={() => setTempSelection(businessTypes)}>全选</Button>
-                  <Button variant="ghost" size="sm" onClick={handleInvert}>反选</Button>
+              <div className="p-2 border-t flex justify-between">
+                <div className='flex items-center gap-1'>
+                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setTempSelection([])}>清空</Button>
+                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setTempSelection(businessTypes)}>全选</Button>
+                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={handleInvert}>反选</Button>
                 </div>
-                <div className="flex gap-2">
-                    <Button variant="ghost" size="sm" onClick={handleCancel}>取消</Button>
-                    <Button variant="default" size="sm" onClick={handleApply}>应用</Button>
+                <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="sm" className="h-8" onClick={handleCancel}>取消</Button>
+                    <Button variant="default" size="sm" className="h-8" onClick={handleApply}>应用</Button>
                 </div>
               </div>
             </Command>
