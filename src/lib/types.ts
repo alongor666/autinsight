@@ -63,6 +63,7 @@ export interface DashboardData {
 export interface TrendData {
   periodId: string;
   periodLabel: string;
+  endDate: string;
   ytd_kpis: KpiValues;
   pop_kpis: KpiValues;
   vcr: number; // For color coding bars in trend chart
@@ -91,4 +92,3 @@ export interface DashboardActions {
   setSelectedBusinessTypes: (types: string[]) => void;
   reset: () => void;
 }
-```

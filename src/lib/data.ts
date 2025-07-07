@@ -10,6 +10,26 @@ export const safeDivide = (numerator: number, denominator: number): number => {
   return numerator / denominator;
 };
 
+export const getEndDateFromPeriodId = (periodId: string): string => {
+  try {
+      const [year, week] = periodId.split('-W').map(Number);
+      if (isNaN(year) || isNaN(week) || week < 1 || week > 53) return periodId;
+
+      // Using UTC to avoid timezone issues. Jan 4th is always in week 1 of any year.
+      const d = new Date(Date.UTC(year, 0, 4));
+
+      // Set date to the Saturday of the target week.
+      // Go to the first day of week 1 (Sunday) and add weeks.
+      d.setUTCDate(d.getUTCDate() - d.getUTCDay() + ((week -1) * 7) + 6);
+      
+      return d.toISOString().split('T')[0];
+  } catch (e) {
+      console.error(`Error parsing periodId: ${periodId}`, e);
+      return "N/A";
+  }
+};
+
+
 export const calculateKpis = (data: RawBusinessData): KpiValues => {
   const p = { ...data };
   
@@ -264,6 +284,7 @@ export const processTrendData = (
         return {
             periodId: current.periodId,
             periodLabel: current.periodLabel,
+            endDate: getEndDateFromPeriodId(current.periodId),
             ytd_kpis: current.kpis,
             pop_kpis: pop_kpis,
             vcr: current.kpis.variable_cost_ratio,

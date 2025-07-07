@@ -33,7 +33,14 @@ export const CustomTooltip = ({ active, payload, label, primaryKpi, formatter, s
 
     return (
       <div className="p-3 bg-background/90 border rounded-lg shadow-lg text-sm min-w-[250px] backdrop-blur-sm">
-        <p className="font-bold mb-2 border-b pb-1">{data.periodLabel || label}</p>
+        <div className="font-bold mb-2 border-b pb-1">
+          <p>{data.periodLabel || label}</p>
+          {data.endDate && (
+            <p className="text-xs font-normal text-muted-foreground">
+              (截至 {data.endDate})
+            </p>
+          )}
+        </div>
         <div className="space-y-1">
             {payload.map((p, i) => (
                 <div key={i} className="grid grid-cols-2 items-center gap-x-2">
