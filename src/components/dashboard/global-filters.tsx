@@ -8,10 +8,11 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Check, ChevronsUpDown } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Input } from '@/components/ui/input';
+import { ChevronsUpDown } from 'lucide-react';
 import type { AnalysisMode } from '@/lib/types';
-import { cn } from '@/lib/utils';
 
 export default function GlobalFilters() {
   const {
@@ -28,31 +29,25 @@ export default function GlobalFilters() {
   } = useDashboard();
   
   const [isOpen, setIsOpen] = useState(false);
-  const [tempSelection, setTempSelection] = useState<string[]>([]);
+  const [tempSelection, setTempSelection] = useState<string[]>(selectedBusinessTypes);
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
+    // When popover opens, sync temp state with global state.
+    // Also reset search query.
     if (isOpen) {
       setTempSelection(selectedBusinessTypes);
       setSearchQuery("");
     }
   }, [isOpen, selectedBusinessTypes]);
 
-  const handleSelect = (value: string) => {
-    setTempSelection(current => 
-      current.includes(value)
-        ? current.filter(item => item !== value)
-        : [...current, value]
-    );
-  };
-  
-  const handleSelectAll = () => setTempSelection(businessTypes);
-  const handleDeselectAll = () => setTempSelection([]);
-  
-  const filteredBusinessTypes = useMemo(
-    () => businessTypes.filter(bt => bt.toLowerCase().includes(searchQuery.toLowerCase())),
+  const filteredBusinessTypes = useMemo(() => 
+    businessTypes.filter(bt => bt.toLowerCase().includes(searchQuery.toLowerCase())),
     [businessTypes, searchQuery]
   );
+
+  const handleSelectAll = () => setTempSelection(businessTypes);
+  const handleDeselectAll = () => setTempSelection([]);
   
   const handleInvertSelection = () => {
     const newSelectionSet = new Set(tempSelection);
@@ -65,12 +60,12 @@ export default function GlobalFilters() {
     }
     setTempSelection(Array.from(newSelectionSet));
   };
-
-  const handleApply = () => {
+  
+  const handleConfirm = () => {
     setSelectedBusinessTypes(tempSelection);
     setIsOpen(false);
   };
-  
+
   const handleCancel = () => {
     setIsOpen(false);
   };
@@ -79,96 +74,108 @@ export default function GlobalFilters() {
 
   return (
     <div className="sticky top-16 z-30 bg-background/90 backdrop-blur-sm -mx-8 px-8 py-3 border-b">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-        <div className="flex items-center gap-4">
-          <Select value={currentPeriodId} onValueChange={setPeriod}>
-            <SelectTrigger className="w-48">
-              <SelectValue placeholder="选择当前周期" />
-            </SelectTrigger>
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+        <div className="space-y-1">
+          <Label>当前周期</Label>
+          <Select value={currentPeriodId} onValueChange={setPeriod} disabled={periods.length === 0}>
+            <SelectTrigger><SelectValue placeholder="选择周期" /></SelectTrigger>
             <SelectContent>
-              {periods.map(p => <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}
+              {periods.map(period => (
+                <SelectItem key={period.id} value={period.id}>{period.label}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
-          
-          <span className="text-muted-foreground">对比</span>
-          
+        </div>
+        
+        <div className="space-y-1">
+          <Label>对比周期</Label>
           <Select value={comparePeriodId || ''} onValueChange={setComparePeriod} disabled={analysisMode !== 'comparison'}>
-            <SelectTrigger className="w-48" disabled={analysisMode !== 'comparison'}>
-              <SelectValue placeholder="选择对比周期" />
-            </SelectTrigger>
+            <SelectTrigger><SelectValue placeholder="选择周期" /></SelectTrigger>
             <SelectContent>
-              {periods.map(p => <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}
+              {periods.map(period => (
+                <SelectItem key={period.id} value={period.id} disabled={period.id === currentPeriodId}>{period.label}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
 
-        <RadioGroup value={analysisMode} onValueChange={(v) => setAnalysisMode(v as AnalysisMode)} className="flex items-center gap-4">
-          <div className="flex items-center space-x-2">
-            <RadioGroupItem value="ytd" id="ytd" />
-            <Label htmlFor="ytd" className="font-normal cursor-pointer">年累计</Label>
-          </div>
-          <div className="flex items-center space-x-2">
-            <RadioGroupItem value="pop" id="pop" />
-            <Label htmlFor="pop" className="font-normal cursor-pointer">当周</Label>
-          </div>
-          <div className="flex items-center space-x-2">
-            <RadioGroupItem value="comparison" id="comparison" />
-            <Label htmlFor="comparison" className="font-normal cursor-pointer">自定义对比</Label>
-          </div>
-        </RadioGroup>
+        <div className="space-y-1">
+            <Label>业务类型</Label>
+             <Popover open={isOpen} onOpenChange={setIsOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" role="combobox" className="w-full justify-between" disabled={businessTypes.length === 0}>
+                  <span className="truncate">
+                    {selectedBusinessTypes.length === 0 ? "所有业务类型" : 
+                    selectedBusinessTypes.length === businessTypes.length ? "所有业务类型" : 
+                    `${selectedBusinessTypes.length} 个已选`}
+                  </span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                <div className="p-2 border-b">
+                  <Input 
+                    placeholder="搜索业务类型..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+                <div className="p-2 border-b flex justify-between">
+                    <Button variant="link" size="sm" className="h-auto p-0" onClick={handleSelectAll}>全选</Button>
+                    <Button variant="link" size="sm" className="h-auto p-0" onClick={handleInvertSelection}>反选</Button>
+                    <Button variant="link" size="sm" className="h-auto p-0" onClick={handleDeselectAll}>清空</Button>
+                </div>
+                <ScrollArea className="h-64">
+                    <div className="p-2 space-y-1">
+                    {filteredBusinessTypes.length > 0 ? filteredBusinessTypes.map((line) => (
+                        <div key={line} className="flex items-center space-x-2 p-1 rounded-md hover:bg-muted">
+                        <Checkbox
+                            id={`temp-${line}`}
+                            checked={tempSelection.includes(line)}
+                            onCheckedChange={(checked) => {
+                            setTempSelection(current => 
+                                checked
+                                ? [...current, line]
+                                : current.filter(id => id !== line)
+                            );
+                            }}
+                        />
+                        <Label htmlFor={`temp-${line}`} className="text-sm font-normal flex-1 cursor-pointer">
+                            {line}
+                        </Label>
+                        </div>
+                    )) : <p className="text-sm text-center text-muted-foreground p-4">无匹配结果</p>}
+                    </div>
+                </ScrollArea>
+                 <div className="p-2 border-t flex justify-end gap-2">
+                    <Button variant="outline" size="sm" onClick={handleCancel}>取消</Button>
+                    <Button size="sm" onClick={handleConfirm}>确认</Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+        </div>
 
-        <Popover open={isOpen} onOpenChange={setIsOpen}>
-          <PopoverTrigger asChild>
-            <Button variant="outline" role="combobox" aria-expanded={isOpen} className="w-64 justify-between">
-              {selectedBusinessTypes.length === 0 
-                ? "所有业务类型" 
-                : selectedBusinessTypes.length === businessTypes.length
-                ? "所有业务类型"
-                : selectedBusinessTypes.length === 1
-                ? selectedBusinessTypes[0]
-                : `${selectedBusinessTypes.length} 个业务类型已选`}
-              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-72 p-0">
-            <Command>
-              <CommandInput 
-                placeholder="搜索业务类型..."
-                value={searchQuery}
-                onValueChange={setSearchQuery}
-              />
-              <CommandList>
-                <CommandEmpty>未找到业务类型。</CommandEmpty>
-                <CommandGroup>
-                  {filteredBusinessTypes.map((bt) => (
-                    <CommandItem
-                      key={bt}
-                      value={bt}
-                      onSelect={() => handleSelect(bt)}
-                      onPointerDown={(e) => e.preventDefault()}
-                    >
-                      <Check
-                        className={cn("mr-2 h-4 w-4", tempSelection.includes(bt) ? "opacity-100" : "opacity-0")}
-                      />
-                      {bt}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-              <div className="p-2 border-t flex justify-between">
-                <div className='flex items-center gap-1'>
-                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={handleDeselectAll}>清空</Button>
-                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={handleSelectAll}>全选</Button>
-                  <Button variant="ghost" size="sm" className="text-xs h-7" onClick={handleInvertSelection}>反选</Button>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="sm" className="h-8" onClick={handleCancel}>取消</Button>
-                    <Button variant="default" size="sm" className="h-8" onClick={handleApply}>应用</Button>
-                </div>
+        <div className="space-y-1">
+            <Label>分析模式</Label>
+            <RadioGroup
+              value={analysisMode}
+              onValueChange={(v) => setAnalysisMode(v as AnalysisMode)}
+              className="flex items-center space-x-4 h-10"
+            >
+              <div className="flex items-center space-x-1">
+                <RadioGroupItem value="ytd" id="ytd" />
+                <Label htmlFor="ytd" className="font-normal text-sm cursor-pointer">年累计</Label>
               </div>
-            </Command>
-          </PopoverContent>
-        </Popover>
+              <div className="flex items-center space-x-1">
+                <RadioGroupItem value="pop" id="pop" />
+                <Label htmlFor="pop" className="font-normal text-sm cursor-pointer">当周</Label>
+              </div>
+              <div className="flex items-center space-x-1">
+                <RadioGroupItem value="comparison" id="comparison" />
+                <Label htmlFor="comparison" className="font-normal text-sm cursor-pointer">对比</Label>
+              </div>
+            </RadioGroup>
+        </div>
       </div>
     </div>
   );

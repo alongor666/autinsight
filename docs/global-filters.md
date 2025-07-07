@@ -50,9 +50,10 @@
 #### **选择操作的实现细节**
 
 - **点选/单选 (Single Item Selection)**:
-  - **组件**: 使用 `cmdk` 的 `CommandItem` 实现。
-  - **实现逻辑**: 每个 `CommandItem` 的 `onSelect` 事件都绑定到 `handleSelect` 函数。
-    - 该函数会判断传入的业务线ID是否存在于 `tempSelection` 数组中，如果存在则移除，如果不存在则添加，从而实现勾选/取消勾选的切换。
+  - **组件**: 每一个业务类型都是一个独立的 `Checkbox` 组件。
+  - **实现逻辑**: 每个 `Checkbox` 的 `onCheckedChange` 事件都绑定了一个回调函数。
+    - 当用户**勾选**一个未选项时 (`checked` 为 `true`)，该业务线的ID会被添加到 `tempSelection` 数组中。
+    - 当用户**取消勾选**一个已选项时 (`checked` 为 `false`)，该业务线的ID会从 `tempSelection` 数组中被移除。
 
 - **全选 (Select All)**:
   - **组件**: “全选” `Button`。
@@ -64,11 +65,10 @@
 
 - **反选 (Invert Selection)**:
   - **组件**: “反选” `Button`。
-  - **实现逻辑**: 这是最复杂的逻辑，因为它需要**只反转当前搜索结果中可见的项**，同时保持被搜索隐藏的项的选择状态不变。`handleInvertSelection` 函数的实现步骤如下：
-    1.  **识别可见项**: 首先，通过 `searchQuery` 筛选出当前在列表中可见的业务类型 `filteredBusinessTypes`。
-    2.  **保留隐藏项**: 创建一个新的 `newSelection` 数组，它首先包含所有**已被选中、但在当前搜索结果中不可见**的项。这确保了用户的搜索操作不会意外清除掉那些被隐藏的已选项。
-    3.  **反选可见项**: 遍历所有可见的 `filteredBusinessTypes`。对于其中的每一项，如果它**不**在 `tempSelection` 中（即，它在可见项中是未选状态），则将它加入 `newSelection`。
-    4.  **更新状态**: 最后，调用 `setTempSelection(newSelection)`，用这个精确计算出的新数组来更新临时选择状态。
+  - **实现逻辑**: 该逻辑只反转当前搜索结果中可见的项，同时保持被搜索隐藏的项的选择状态不变。`handleInvertSelection` 函数的实现步骤如下：
+    1.  **识别可见项**: 首先，通过 `searchQuery` 筛选出当前在列表中可见的业务类型。
+    2.  **切换可见项状态**: 遍历所有可见的业务类型，在 `tempSelection` 集合中进行添加或删除操作。
+    3.  **更新状态**: 最后，调用 `setTempSelection()`，用这个精确计算出的新数组来更新临时选择状态。
 
 - **确认与取消**:
   - 点击**“应用”**按钮：调用 `setSelectedBusinessTypes(tempSelection)`，将精心修改过的临时选择正式应用到全局状态，此时才会触发整个仪表盘的数据重算。
