@@ -48,6 +48,10 @@ export default function GlobalFilters() {
     setIsOpen(false);
   };
   
+  const handleCancel = () => {
+    setIsOpen(false);
+  };
+
   const filteredBusinessTypes = useMemo(
     () => businessTypes.filter(bt => bt.toLowerCase().includes(searchQuery.toLowerCase())),
     [businessTypes, searchQuery]
@@ -87,7 +91,7 @@ export default function GlobalFilters() {
           <span className="text-muted-foreground">对比</span>
           
           <Select value={comparePeriodId || ''} onValueChange={setComparePeriod} disabled={analysisMode !== 'comparison'}>
-            <SelectTrigger className="w-48">
+            <SelectTrigger className="w-48" disabled={analysisMode !== 'comparison'}>
               <SelectValue placeholder="选择对比周期" />
             </SelectTrigger>
             <SelectContent>
@@ -100,15 +104,15 @@ export default function GlobalFilters() {
         <RadioGroup value={analysisMode} onValueChange={(v) => setAnalysisMode(v as AnalysisMode)} className="flex items-center gap-4">
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="ytd" id="ytd" />
-            <Label htmlFor="ytd" className="font-normal">年累计 YTD</Label>
+            <Label htmlFor="ytd" className="font-normal cursor-pointer">年累计 YTD</Label>
           </div>
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="pop" id="pop" />
-            <Label htmlFor="pop" className="font-normal">当期 PoP</Label>
+            <Label htmlFor="pop" className="font-normal cursor-pointer">当期 PoP</Label>
           </div>
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="comparison" id="comparison" />
-            <Label htmlFor="comparison" className="font-normal">自定义对比</Label>
+            <Label htmlFor="comparison" className="font-normal cursor-pointer">自定义对比</Label>
           </div>
         </RadioGroup>
 
@@ -162,7 +166,10 @@ export default function GlobalFilters() {
                   <Button variant="ghost" size="sm" onClick={() => setTempSelection(businessTypes)}>全选</Button>
                   <Button variant="ghost" size="sm" onClick={handleInvert}>反选</Button>
                 </div>
-                <Button variant="default" size="sm" onClick={handleApply}>应用</Button>
+                <div className="flex gap-2">
+                    <Button variant="ghost" size="sm" onClick={handleCancel}>取消</Button>
+                    <Button variant="default" size="sm" onClick={handleApply}>应用</Button>
+                </div>
               </div>
             </Command>
           </PopoverContent>

@@ -7,6 +7,7 @@ import Papa from 'papaparse';
 import { UploadCloud, FileText, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { RawBusinessData } from '@/lib/types';
+import Link from 'next/link';
 
 interface DataUploadProps {
   onUpload: (data: RawBusinessData[], fileName: string) => void;
@@ -69,16 +70,18 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
   });
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-secondary/50">
+    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-background">
         <div className="w-full max-w-3xl text-center">
-            <h1 className="text-4xl font-bold text-primary mb-2">InsurDash</h1>
+            <Link href="/" className="inline-block">
+                <h1 className="text-4xl font-bold text-primary mb-2">InsurDash</h1>
+            </Link>
             <p className="text-muted-foreground mb-8">纯前端、用户数据驱动的革新性车险经营分析仪表盘</p>
             
             <div
                 {...getRootProps()}
                 className={`relative w-full p-10 border-2 border-dashed rounded-lg cursor-pointer transition-colors duration-300
                 ${isDragActive ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}
-                ${isLoading ? 'cursor-wait' : ''}`}
+                ${isLoading ? 'cursor-wait bg-muted/50' : ''}`}
             >
                 <input {...getInputProps()} />
                 {isLoading ? (
@@ -107,7 +110,7 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
             </div>
 
             {error && (
-                <p className="mt-4 text-sm text-destructive">{error}</p>
+                <p className="mt-4 text-sm text-destructive text-left p-4 bg-destructive/10 border border-destructive/20 rounded-md">{error}</p>
             )}
 
             <div className="mt-8 text-left p-6 bg-card rounded-lg border">
@@ -118,6 +121,9 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
                 </code>
                  <p className="text-sm text-muted-foreground mt-4">`period_id` 示例: `2024-W26` (年-W周)</p>
             </div>
+             <Button variant="link" asChild className="mt-8">
+                <Link href="/">返回仪表盘</Link>
+            </Button>
         </div>
     </div>
   );

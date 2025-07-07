@@ -1,7 +1,7 @@
 // src/components/dashboard/dashboard-header.tsx
 "use client";
 
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { Button } from '@/components/ui/button';
 import { Car, FileUp, RotateCcw } from 'lucide-react';
@@ -20,14 +20,13 @@ import {
 
 export default function DashboardHeader() {
   const { reset, status } = useDashboard();
-  const router = useRouter();
 
   return (
     <header className="sticky top-0 z-40 flex items-center justify-between h-16 px-4 md:px-6 bg-background/80 backdrop-blur-sm border-b">
-      <div className="flex items-center gap-2">
+      <Link href="/" className="flex items-center gap-2">
         <Car className="h-6 w-6 text-primary" />
         <h1 className="text-xl font-semibold text-primary">InsurDash</h1>
-      </div>
+      </Link>
       <div className="flex items-center gap-2">
         {status !== 'initial' && (
           <AlertDialog>
@@ -46,14 +45,18 @@ export default function DashboardHeader() {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>取消</AlertDialogCancel>
-                <AlertDialogAction onClick={reset}>确认清除</AlertDialogAction>
+                <AlertDialogAction onClick={reset} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                  确认清除
+                </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
         )}
-        <Button variant="outline" size="sm" onClick={() => router.push('/upload')}>
-          <FileUp className="mr-2 h-4 w-4" />
-          上传新文件
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/upload">
+            <FileUp className="mr-2 h-4 w-4" />
+            上传新文件
+          </Link>
         </Button>
       </div>
     </header>

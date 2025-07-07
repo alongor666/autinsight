@@ -38,16 +38,11 @@ export default function DashboardPage() {
       if (storedDataString) {
         const storedData = JSON.parse(storedDataString);
         const data: RawBusinessData[] = storedData.data;
-        const fileName: string = storedData.fileName;
-
-        if (data && data.length > 0) {
-          if (data.length === 0) {
-            setState(s => ({ ...s, status: 'error', error: '无效的文件数据' }));
-            return;
-          }
+        
+        if (data && Array.isArray(data) && data.length > 0) {
           const { periods, businessTypes } = extractFilterOptions(data);
           if (periods.length === 0) {
-            setState(s => ({ ...s, status: 'error', error: 'CSV缺少关键列' }));
+            setState(s => ({ ...s, status: 'error', error: 'CSV缺少关键的周期列(period_id, period_label)。' }));
             return;
           }
 
@@ -66,13 +61,16 @@ export default function DashboardPage() {
             selectedBusinessTypes: searchParams.getAll('bt') || [],
             error: null,
           }));
+        } else {
+           setState(s => ({ ...s, status: 'error', error: '存储的数据格式无效或为空。' }));
+           localStorage.removeItem('insurDashData');
         }
       } else {
         setState(s => ({ ...s, status: 'initial' }));
       }
     } catch (e) {
       console.error("Failed to load or parse data from localStorage", e);
-      setState(s => ({ ...s, status: 'error', error: '无法加载本地数据' }));
+      setState(s => ({ ...s, status: 'error', error: '无法加载本地数据，数据可能已损坏。' }));
       localStorage.removeItem('insurDashData');
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -81,12 +79,12 @@ export default function DashboardPage() {
 
   const reset = useCallback(() => {
     localStorage.removeItem('insurDashData');
+    router.push(pathname);
     setState({
       status: 'initial', rawData: null, error: null, periods: [], businessTypes: [],
       currentPeriodId: null, comparePeriodId: null, analysisMode: 'ytd',
       selectedBusinessTypes: [], processedData: null, trendData: null,
     });
-    router.push(pathname);
     toast({
         title: "数据已清除",
         description: "所有本地存储的仪表盘数据已被移除。",
@@ -121,7 +119,7 @@ export default function DashboardPage() {
         title: "数据处理异常",
         description: `计算指标时发生错误: ${errorMessage}`,
       });
-      setState(s => ({ ...s, error: '数据处理失败', status: 'error' }));
+      setState(s => ({ ...s, error: `数据处理失败: ${errorMessage}`, status: 'error' }));
     }
 
   }, [state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, state.status, toast]);
@@ -131,15 +129,20 @@ export default function DashboardPage() {
     const { status, currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes } = state;
     if (status !== 'ready' || state.rawData === null) return;
 
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(searchParams);
     if (currentPeriodId) params.set('p', currentPeriodId);
-    if (analysisMode === 'comparison' && comparePeriodId) params.set('cp', comparePeriodId);
+    if (analysisMode === 'comparison' && comparePeriodId) {
+      params.set('cp', comparePeriodId);
+    } else {
+      params.delete('cp');
+    }
     if (analysisMode) params.set('m', analysisMode);
+    params.delete('bt');
     selectedBusinessTypes.forEach(bt => params.append('bt', bt));
     
     // prevent infinite loop by comparing strings
     if (params.toString() !== searchParams.toString()) {
-        router.push(`${pathname}?${params.toString()}`, { scroll: false });
+        router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     }
   }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, pathname, router, searchParams]);
 

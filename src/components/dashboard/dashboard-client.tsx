@@ -15,7 +15,7 @@ import { UploadCloud, AlertCircle } from 'lucide-react';
 
 function InitialScreen() {
     return (
-        <div className="flex flex-col items-center justify-center h-full text-center">
+        <div className="flex-1 flex flex-col items-center justify-center text-center p-4">
             <UploadCloud className="w-24 h-24 text-muted-foreground/50 mb-4" />
             <h2 className="text-2xl font-bold mb-2">欢迎来到 InsurDash</h2>
             <p className="text-muted-foreground mb-6 max-w-md">
@@ -33,10 +33,10 @@ function InitialScreen() {
 
 function ErrorScreen({ error }: { error: string | null }) {
     return (
-        <div className="flex flex-col items-center justify-center h-full text-center">
+        <div className="flex-1 flex flex-col items-center justify-center text-center p-4">
             <AlertCircle className="w-24 h-24 text-destructive/50 mb-4" />
             <h2 className="text-2xl font-bold mb-2 text-destructive">发生错误</h2>
-            <p className="text-muted-foreground mb-6 max-w-md">
+            <p className="text-muted-foreground mb-6 max-w-lg">
                 {error || "抱歉，加载仪表盘时出现问题。"}
             </p>
             <Button asChild size="lg" variant="destructive">
@@ -49,14 +49,9 @@ function ErrorScreen({ error }: { error: string | null }) {
     )
 }
 
-export default function DashboardClient() {
-  const { status, processedData, trendData, error } = useDashboard();
-
-  if (status === 'loading') {
+function LoadingScreen() {
     return (
-      <div className="flex flex-col h-screen bg-secondary/50">
-        <DashboardHeader />
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 space-y-6">
+        <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
             <Skeleton className="h-14 w-full" />
             <div className="space-y-4">
                 <Skeleton className="h-8 w-48" />
@@ -75,34 +70,46 @@ export default function DashboardClient() {
                     <Skeleton className="h-96" />
                 </CardContent>
             </Card>
-        </main>
-      </div>
-    );
-  }
+        </div>
+    )
+}
+
+export default function DashboardClient() {
+  const { status, processedData, trendData, error } = useDashboard();
 
   const hasData = status === 'ready' && processedData && trendData;
+
+  const renderContent = () => {
+    switch (status) {
+        case 'loading':
+            return <LoadingScreen />;
+        case 'ready':
+            return (
+                <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
+                    <GlobalFilters />
+                    <KpiCardGrid />
+                    <ChartsSection />
+                    <DataTable />
+                </div>
+            );
+        case 'initial':
+            return <InitialScreen />;
+        case 'error':
+            return <ErrorScreen error={error} />;
+        default:
+             return (
+                <div className="flex-1 flex items-center justify-center">
+                   <p className="text-muted-foreground">正在准备仪表盘...</p>
+                </div>
+              );
+    }
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-secondary/50">
       <DashboardHeader />
-      <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 flex flex-col">
-        {hasData ? (
-          <>
-            <GlobalFilters />
-            <KpiCardGrid />
-            <ChartsSection />
-            <DataTable />
-          </>
-        ) : status === 'initial' ? (
-          <InitialScreen />
-        ) : status === 'error' ? (
-          <ErrorScreen error={error} />
-        ) : (
-          // This is a fallback for unexpected states, shouldn't be reached.
-          <div className="flex-1 flex items-center justify-center">
-             <p className="text-muted-foreground">正在准备仪表盘...</p>
-          </div>
-        )}
+      <main className="flex-1 flex flex-col">
+        {renderContent()}
       </main>
     </div>
   );
