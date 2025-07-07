@@ -1,7 +1,7 @@
 // src/components/dashboard/global-filters.tsx
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -28,6 +28,7 @@ export default function GlobalFilters() {
   
   const [isOpen, setIsOpen] = useState(false);
   const [tempSelection, setTempSelection] = useState<string[]>(selectedBusinessTypes);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Sync temp state if global state changes from outside
   useEffect(() => {
@@ -38,12 +39,33 @@ export default function GlobalFilters() {
   useEffect(() => {
     if (isOpen) {
       setTempSelection(selectedBusinessTypes);
+      setSearchQuery("");
     }
   }, [isOpen, selectedBusinessTypes]);
 
   const handleApply = () => {
     setSelectedBusinessTypes(tempSelection);
     setIsOpen(false);
+  };
+  
+  const filteredBusinessTypes = useMemo(
+    () => businessTypes.filter(bt => bt.toLowerCase().includes(searchQuery.toLowerCase())),
+    [businessTypes, searchQuery]
+  );
+
+  const handleInvert = () => {
+    const visibleSet = new Set(filteredBusinessTypes);
+    const selectionSet = new Set(tempSelection);
+
+    visibleSet.forEach(item => {
+      if (selectionSet.has(item)) {
+        selectionSet.delete(item);
+      } else {
+        selectionSet.add(item);
+      }
+    });
+    
+    setTempSelection(Array.from(selectionSet));
   };
   
   if (!currentPeriodId) return null;
@@ -106,11 +128,15 @@ export default function GlobalFilters() {
           </PopoverTrigger>
           <PopoverContent className="w-72 p-0">
             <Command>
-              <CommandInput placeholder="搜索业务类型..." />
+              <CommandInput 
+                placeholder="搜索业务类型..."
+                value={searchQuery}
+                onValueChange={setSearchQuery}
+              />
               <CommandList>
                 <CommandEmpty>未找到业务类型。</CommandEmpty>
                 <CommandGroup>
-                  {businessTypes.map((bt) => (
+                  {filteredBusinessTypes.map((bt) => (
                     <CommandItem
                       key={bt}
                       value={bt}
@@ -134,6 +160,7 @@ export default function GlobalFilters() {
                 <div className='flex gap-1'>
                   <Button variant="ghost" size="sm" onClick={() => setTempSelection([])}>清空</Button>
                   <Button variant="ghost" size="sm" onClick={() => setTempSelection(businessTypes)}>全选</Button>
+                  <Button variant="ghost" size="sm" onClick={handleInvert}>反选</Button>
                 </div>
                 <Button variant="default" size="sm" onClick={handleApply}>应用</Button>
               </div>
