@@ -2,16 +2,30 @@
 "use client";
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useDashboard } from '@/hooks/use-dashboard';
 import DashboardHeader from './dashboard-header';
 import GlobalFilters from './global-filters';
 import KpiCardGrid from './kpi-grid';
-import ChartsSection from './charts/charts-section';
 import DataTable from './data-table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UploadCloud, AlertCircle } from 'lucide-react';
+
+const ChartsSection = dynamic(() => import('./charts/charts-section'), {
+    ssr: false,
+    loading: () => (
+        <Card>
+            <CardHeader>
+                <Skeleton className="h-10 w-1/2" />
+            </CardHeader>
+            <CardContent>
+                <Skeleton className="h-96" />
+            </CardContent>
+        </Card>
+    ),
+});
 
 function InitialScreen() {
     return (
