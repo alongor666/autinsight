@@ -1,7 +1,7 @@
-import type {NextConfig} from 'next';
+import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  output: 'export', // ⭐️ 关键配置：启用静态导出
   typescript: {
     ignoreBuildErrors: true,
   },
