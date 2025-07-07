@@ -40,15 +40,15 @@ InsurDash 是一款安全、交互式、高性能的纯前端车险经营分析�
 
 数据源: 用户上传的 CSV 文件
 
-部署: Firebase App Hosting
+部署: Firebase Hosting (通过Firebase CLI部署)
 
 5.2. 数据流架构 (纯前端、用户数据驱动模式) (D-Data Flow)
 graph TD
     subgraph "全球用户访问"
         User[👩‍💼 用户浏览器]
     end
-    subgraph "Firebase App Hosting 全球CDN"
-        Pages[🌍 App Hosting]
+    subgraph "Firebase Hosting 全球CDN"
+        Pages[🌍 Firebase Hosting]
     end
     subgraph "InsurDash 应用内部 (纯前端)"
         FileUpload[⬆️ /upload 页面]
@@ -231,27 +231,18 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 详见模块文档: [[docs/chart-pareto.md]]
 
 8. 部署与复刻 (Deployment & Replication)
-本项目已针对 Firebase App Hosting 进行了优化，实现了零配置的无缝部署。
+本项目已针对 Firebase 进行了优化，需通过 Firebase CLI 进行部署。
 
-### 8.1. 部署流程
-1.  **连接仓库**: 在您的 Firebase 项目中，创建一个新的 App Hosting 后端，并将其连接到您的 GitHub 仓库。
-2.  **自动部署**: 连接后，Firebase 将自动检测 `apphosting.yaml` 配置文件。后续所有到主分支的推送都将自动触发构建和部署。
-3.  **无需配置**: 本项目不需要在 Firebase 控制台中设置任何额外的生产环境变量。
+### 8.1. 核心配置文件
+- **`firebase.json`**: 这是 Firebase 的核心配置文件，它告诉 Firebase CLI 如何部署您的应用。我们的配置利用了 Firebase 对 Next.js 的框架感知托管能力，能自动处理构建和后端函数。
+- **`.firebaserc`**: 此文件用于定义项目别名，将您的本地代码库连接到特定的 Firebase 项目。
+
+### 8.2. 部署流程
+1. **安装 Firebase CLI**: 如果您尚未安装，请根据官方文档 [[docs/firebase-cli.md]] 进行安装和登录。
+2. **初始化连接**: 在项目根目录下，使用 `firebase use --add` 命令将您的本地项目与您的 Firebase 项目ID关联起来。
+3. **执行部署**: 运行 `firebase deploy` 命令。CLI 将读取 `firebase.json` 配置，自动构建您的Next.js应用，并将其部署到 Firebase Hosting。
 
 详见部署指南: [[docs/deployment.md]]
-
-### 8.2. apphosting.yaml
-此文件是 Firebase App Hosting 的核心配置文件，它定义了应用的构建和运行方式。
-```yaml
-# Settings to manage and configure a Firebase App Hosting backend.
-# https://firebase.google.com/docs/app-hosting/configure
-
-runConfig:
-  # Increase this value if you'd like to automatically spin up
-  # more instances in response to increased traffic.
-  maxInstances: 1
-```
-此配置确保了应用的稳定运行，并允许根据流量自动扩展。
 
 ### 8.3. Firebase CLI 参考 (Firebase CLI Reference)
 对于更高级的部署操作、本地模拟或CI/CD集成，您可以直接使用 Firebase 命令行工具 (CLI)。
@@ -299,3 +290,4 @@ runConfig:
 存储位置: 所有已解决问题的结构化分析文档，都以独立的 Markdown 文件形式，统一存储在项目的 /docs/issue-kb/ 目录下。
 
 详细规范: 关于问题记录的统一模板、标签系统、和具体操作流程，请参考知识库的入口文档：[[docs/issue-kb/troublesolve.md]]。
+
