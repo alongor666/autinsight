@@ -20,6 +20,14 @@ export default function KpiCard({ kpiId, value, previousValue }: KpiCardProps) {
 
   const comparison = getComparisonMetrics(value, previousValue, kpiId);
   
+  const colorClass = comparison.change === '新增'
+    ? 'text-accent'
+    : comparison.isBetter === null 
+    ? 'text-muted-foreground'
+    : comparison.isBetter 
+    ? 'text-green-600' 
+    : 'text-red-600';
+
   const TrendIcon = () => {
     // If the change is negligible, show a neutral icon.
     if (Math.abs(comparison.diff) < 1e-6) {
@@ -30,18 +38,16 @@ export default function KpiCard({ kpiId, value, previousValue }: KpiCardProps) {
     const Icon = comparison.diff > 0 ? ArrowUp : ArrowDown;
     
     // Icon color is based on business logic (is the change good or bad?).
-    const colorClass = comparison.isBetter === null 
+     const iconColorClass = comparison.change === '新增'
+      ? 'text-accent'
+      : comparison.isBetter === null 
       ? 'text-muted-foreground'
       : comparison.isBetter 
       ? 'text-green-500' 
       : 'text-red-500';
 
-    return <Icon className={`h-4 w-4 ${colorClass}`} />;
+    return <Icon className={`h-4 w-4 ${iconColorClass}`} />;
   };
-
-  const changeColorClass = comparison.isBetter === null ? 'text-muted-foreground'
-    : comparison.isBetter ? 'text-green-600'
-    : 'text-red-600';
 
   return (
     <TooltipProvider>
@@ -54,7 +60,7 @@ export default function KpiCard({ kpiId, value, previousValue }: KpiCardProps) {
             <CardContent>
               <div className="text-2xl font-bold">{formatKpiValue(value, kpiId)}</div>
               <div className="flex items-center text-xs text-muted-foreground">
-                <p className={`font-semibold ${changeColorClass}`}>
+                <p className={`font-semibold ${colorClass}`}>
                     <span className="inline-flex items-center">
                         <TrendIcon />
                         {comparison.change}

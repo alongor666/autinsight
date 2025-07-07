@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { formatKpiValue } from '@/lib/data';
 import { KPIS, KPI_GRID_LAYOUT } from '@/lib/kpi-config';
 import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
+import { getDynamicColorByVCR } from '@/lib/colors';
 
 export default function DataTable() {
   const { processedData } = useDashboard();
@@ -74,14 +75,23 @@ export default function DataTable() {
                 {sortedData.length > 0 ? (
                     sortedData.map((row) => (
                     <TableRow key={row.businessType}>
-                        {headers.map(key => (
-                             <TableCell key={key} className={key !== 'businessType' ? 'text-right' : 'sticky left-0 bg-background font-medium'}>
-                                {key === 'businessType' 
-                                    ? row.businessType 
-                                    : formatKpiValue(row.kpis[key], key)
-                                }
-                             </TableCell>
-                        ))}
+                        {headers.map(key => {
+                            const kpiDef = (key !== 'businessType') && KPIS[key as KpiKey];
+                            const isRatio = kpiDef && kpiDef.type === 'ratio';
+                            const colorStyle = isRatio ? { color: getDynamicColorByVCR(row.vcr) } : {};
+
+                            return (
+                                <TableCell 
+                                    key={key} 
+                                    style={colorStyle}
+                                    className={key !== 'businessType' ? 'text-right' : 'sticky left-0 bg-background font-medium'}>
+                                    {key === 'businessType' 
+                                        ? row.businessType 
+                                        : formatKpiValue(row.kpis[key as KpiKey], key as KpiKey)
+                                    }
+                                </TableCell>
+                            )
+                        })}
                     </TableRow>
                     ))
                 ) : (
