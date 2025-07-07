@@ -139,7 +139,8 @@ export default function GlobalFilters() {
                     <CommandItem
                       key={bt}
                       value={bt}
-                      onSelect={() => handleSelect(bt)}
+                      onSelect={handleSelect}
+                      onPointerDown={(e) => e.preventDefault()}
                     >
                       <Check
                         className={cn("mr-2 h-4 w-4", tempSelection.includes(bt) ? "opacity-100" : "opacity-0")}
