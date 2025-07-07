@@ -1,1 +1,66 @@
-模块文档：数据获取与处理 (Data Pipeline)组件路径(s): src/lib/data.ts, src/lib/kpi-config.ts模块负责人: TBD最后更新: 2025-07-06文档版本: v1.2.0变更记录:v1.0.0 - 初始创建 by AI Guardianv1.1.0 - 更新为纯前端、用户数据驱动模式，移除所有后端通信，专注于本地数据处理和KPI计算。v1.2.0 - 根据最新PRD和KPI字典，优化数据模型和计算逻辑描述。1. 核心目标 (Core Objective)作为 InsurDash 的“数据引擎”，本模块的核心职责是接收用户上传的原始数据，并执行所有 KPI 指标的定义、计算、处理和转换。它确保了整个应用数据来源的单一性、计算口径的严谨一致性，以及所有操作完全在浏览器端高效完成。2. 数据源与模型数据源: 用户上传并经过前端解析的原始数据 (类型为 RawBusinessData[])。这是 InsurDash 所有分析功能的唯一数据输入。核心数据结构:RawBusinessData: 直接从用户上传的 CSV 文件解析而来的原始行数据类型。 包含以下关键字段：period_id: 周期ID (例如 '2024-W26')period_label: 周期标签 (例如 '2025年第26周')business_type: 业务类型 (例如 '非营业客车新车')premium_written: 跟单保费avg_premium_per_policy: 单均保费premium_earned: 满期保费claim_frequency: 满期出险率claim_count: 已报件数avg_loss_per_case: 案均赔款total_loss_amount: 总赔款loss_ratio: 满期赔付率expense_ratio: 费用率variable_cost_ratio: 变动成本率avg_commercial_index: 商业险平均自主系数expense_amount_raw: 原始费用额totals_for_period: 周期总计信息 (可能为JSON字符串，需在处理时解析)ProcessedBusinessData: 经过 KPI 计算后的业务线数据类型，包含所有派生指标。DashboardData: 最终传递给 UI 组件的完整数据包，包含按业务线细分的数据和汇总数据。TrendData: 用于趋势图的、包含多个周期数据点的数据结构。配置中心:src/lib/kpi-config.ts: 指标的血缘地图。它定义了所有 KPI 的 ID、名称、单位、类型（金额/比率等）和好坏趋势（positiveChangeIs）。3. 核心功能与交互逻辑本模块是纯逻辑模块，不包含任何 UI 元素。其核心功能由一系列精心设计的导出函数构成：3.1. 数据提取与预处理 (New Focus)extractFilterOptions(rawData): 新增核心函数。接收用户上传的 rawData，智能地从中提取所有不重复的 period_id (及其对应的 period_label) 和 business_type 列表。这些列表将用于动态填充全局筛选器，确保筛选选项始终与用户数据同步。filterRawData(rawData, filters): 新增核心函数。根据用户在全局筛选器中选择的条件（当前周期、对比周期、分析模式、选定业务类型），从完整的 rawData 中高效筛选出相关的数据子集。getRawDataForTrend(rawData, endPeriod, count): 修改函数。根据指定的结束周期和所需的历史周期数量，从 rawData 中精确提取一个连续的时间序列原始数据，为趋势分析提供基础。3.2. 数据处理与计算 (Modified & Enhanced)processDashboardData(filteredRawData, analysisMode, currentPeriod, comparePeriod): 核心处理函数。它接收经过筛选的原始数据和用户当前的分析模式及周期选择，执行以下关键操作：模式适配: 根据 analysisMode (ytd, pop, comparison) 智能适配数据口径：ytd 模式: 对比当前周期与上一连续周期的 YTD 值。pop 模式: 对比当前周期与其上一连续周期的“当周发生额”。comparison 模式: 对比当前周期和用户自由选择的对比周期的 YTD 值。KPI 计算: 对每个业务线的数据调用 calculateKpis 函数，计算所有 16 个核心 KPI。数据聚合: 对筛选后的所有业务线数据进行聚合，计算出汇总层级的 KPI。结构化输出: 返回一个结构化的 DashboardData 对象，包含按业务线细分的数据和汇总数据，供 UI 组件直接消费。processTrendData(trendRawData): 专门为趋势图处理数据。它接收一个时间序列的原始数据，并为每个历史时间点计算 YTD 和 PoP 两种模式下的 KPI，为趋势图提供双维度数据。calculateKpis(singleRawDataRow): 核心计算引擎。接收单条 RawBusinessData，根据 kpi-config.ts 中定义的计算逻辑，精确计算并返回所有 16 个核心 KPI 的值。此函数是所有指标准确性的源头。aggregateRawData(dataRows): 将多条业务线数据聚合成一条总和数据，并正确计算加权平均指标（如单均保费、各类比率）。calculatePeriodOverPeriod(currentYTD, previousYTD): 计算“当周发生额”，即 当前周期YTD - 上一周期YTD。4. 关系图谱 (Relationship Map)关联全局宪法 PRD.md:本模块是 PRD.md §5.3 中定义的核心数据模型的直接实现，现在其数据源明确指向用户上传数据。所有 KPI 的计算逻辑严格遵循 PRD.md §9 中的指标字典。对应 PRD.md §7.1 中功能 F-REQ-01。与其他模块的交互:被依赖:dashboard-context.md: 强依赖，调用本模块的数据处理函数来驱动整个应用的数据流。不再依赖: 传统后端服务（如 Supabase）。5. 修改与维护指南修改 KPI 计算口径: 唯一且最关键的修改点是 src/lib/data.ts 中的 calculateKpis 函数。任何关于指标计算逻辑的变更都应在此处进行，以保证全局一致性和数据准确性。新增 KPI:在 src/lib/types.ts 中为 KpiKey 添加新的 ID。在 src/lib/kpi-config.ts 的 KPIS 对象中添加新指标的完整定义（包括名称、单位、类型和好坏趋势）。在 calculateKpis 函数中添加新指标的精确计算逻辑。风险点: 本模块是整个应用的数据基石，任何修改都可能对所有图表和指标卡片产生深远影响。修改后需要进行全面的回归测试，以确保数据流的完整性和计算的准确性。特别要确保对用户上传数据的健壮处理，包括对缺失值、不一致数据类型、异常值等的优雅处理和容错机制。
+模块文档：数据获取与处理 (Data Pipeline)
+组件路径(s): src/lib/data.ts, src/lib/kpi-config.ts
+
+模块负责人: TBD
+
+最后更新: 2025-07-07
+
+文档版本: v1.3.0
+
+变更记录:
+- v1.0.0 - 初始创建 by AI Guardian
+- v1.1.0 - 更新为纯前端、用户数据驱动模式，移除所有后端通信。
+- v1.2.0 - 根据最新PRD和KPI字典，优化数据模型和计算逻辑描述。
+- v1.3.0 - 明确数据管道在新的 localStorage 架构下的角色。
+
+## 1. 核心目标 (Core Objective)
+作为 InsurDash 的**纯逻辑“数据处理引擎”**，本模块的核心职责是接收由上层业务逻辑（`DashboardPage`）传入的原始数据数组，并对其执行所有 KPI 指标的计算、处理和转换。
+
+它是一个**无状态、与数据源完全解耦**的模块，确保了整个应用数据计算口径的严谨一致性，以及所有操作完全在浏览器端高效完成。
+
+## 2. 数据源与模型
+- **数据输入**: `RawBusinessData[]`。此数据由 `DashboardPage` 组件在初始化时从浏览器 `localStorage` 中加载，并在用户交互时传入本模块的各个处理函数。
+- **核心数据结构**:
+  - `RawBusinessData`: 直接从用户上传的 CSV 文件解析而来的原始行数据类型。
+  - `ProcessedBusinessData`: 经过 KPI 计算后的业务线数据类型。
+  - `DashboardData`: 最终传递给 UI 组件的完整数据包。
+  - `TrendData`: 用于趋势图的、包含多个周期数据点的数据结构。
+- **配置中心**: `src/lib/kpi-config.ts` 定义了所有 KPI 的元数据。
+
+## 3. 核心功能与交互逻辑
+本模块是纯逻辑模块，不包含任何 UI 元素。其核心功能由一系列精心设计的导出函数构成，这些函数现在由 `DashboardPage` 在适当的时机（如应用初始化、用户更改筛选器）调用。
+
+### 3.1. 数据提取与预处理
+- `extractFilterOptions(rawData)`: 接收完整的原始数据集，智能地从中提取所有不重复的周期和业务类型列表，供 `DashboardPage` 用于初始化筛选器。
+- `processDashboardData(...)` 中的内部逻辑会根据用户选择的条件，从完整的 `rawData` 中高效筛选出相关的数据子集。
+
+### 3.2. 数据处理与计算 (核心引擎)
+- `processDashboardData(allRawData, ...)`: **核心处理函数**。它接收完整的原始数据和用户当前的筛选条件，执行以下关键操作：
+  - **模式适配**: 根据 `analysisMode` (ytd, pop, comparison) 智能适配数据口径。
+  - **KPI 计算**: 对每个业务线的数据调用 `calculateKpis` 函数。
+  - **数据聚合**: 对筛选后的所有业务线数据进行聚合。
+  - **结构化输出**: 返回一个结构化的 `DashboardData` 对象。
+
+- `processTrendData(allRawData, ...)`: 专门为趋势图处理数据。它接收完整的原始数据集和筛选条件，计算出用于图表的时间序列数据。
+
+- `calculateKpis(singleRawDataRow)`: **核心计算引擎**。接收单条 `RawBusinessData`，根据 `kpi-config.ts` 的定义，精确计算并返回所有核心 KPI 的值。
+
+- `aggregateRawData(...)`, `calculatePeriodOverPeriod(...)`: 辅助聚合和计算函数。
+
+## 4. 关系图谱 (Relationship Map)
+- **关联全局宪法 `PRD.md`**:
+  - 本模块是 `PRD.md §5.3` 中定义的核心数据模型的直接实现。
+  - 所有 KPI 的计算逻辑严格遵循 `PRD.md §9` 中的指标字典。
+  - 对应 `PRD.md §7.1` 中功能 `F-REQ-01`。
+- **与其他模块的交互**:
+  - **被依赖**:
+    - `dashboard-context.md` (通过 `src/app/page.tsx`): 强依赖。`DashboardPage` 组件调用本模块的数据处理函数来驱动整个应用的数据流。
+  - **不再依赖**: 无任何外部依赖，是独立的纯函数模块。
+
+## 5. 修改与维护指南
+- **修改 KPI 计算口径**: 唯一且最关键的修改点是 `src/lib/data.ts` 中的 `calculateKpis` 函数。
+- **新增 KPI**:
+  1. 在 `src/lib/types.ts` 中为 `KpiKey` 添加新的 ID。
+  2. 在 `src/lib/kpi-config.ts` 的 `KPIS` 对象中添加新指标的完整定义。
+  3. 在 `calculateKpis` 函数中添加新指标的精确计算逻辑。
+- **风险点**: 作为数据基石，任何修改都可能对所有图表和指标卡片产生深远影响。修改后需要进行全面的回归测试。
