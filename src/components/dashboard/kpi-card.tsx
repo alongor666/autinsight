@@ -60,6 +60,8 @@ export default function KpiCard({ kpiId, value, previousValue, allKpis }: KpiCar
 
     return <Icon className={`h-4 w-4 ${iconColorClass}`} />;
   };
+  
+  const showUnitInTitle = kpi.type === 'amount' || kpi.type === 'count' || kpi.type === 'average';
 
   return (
     <TooltipProvider>
@@ -67,7 +69,10 @@ export default function KpiCard({ kpiId, value, previousValue, allKpis }: KpiCar
         <TooltipTrigger asChild>
           <Card className={cn("transition-colors duration-300", statusBgClass)}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-current/70">{kpi.name}</CardTitle>
+              <CardTitle className="text-sm font-medium text-current/70">
+                {kpi.name}
+                {showUnitInTitle && <span className="ml-1 font-normal text-current/50">({kpi.unit})</span>}
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{formatKpiValue(value, kpiId)}</div>
