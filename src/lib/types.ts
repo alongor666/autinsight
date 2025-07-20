@@ -6,8 +6,8 @@ export type KpiKey =
   | 'premium_earned_ratio' | 'expense_ratio' | 'loss_ratio' | 'avg_loss_per_case' 
   | 'claim_frequency' | 'variable_cost_ratio' | 'marginal_contribution_ratio' 
   | 'marginal_contribution_amount' | 'premium_share' | 'avg_commercial_index'
-  // 新增内部KPI
-  | 'premium_achievement_rate' | 'time_progress';
+  // 核心战略KPI
+  | 'premium_time_progress_achievement_rate';
 
 export type KpiType = 'amount' | 'ratio' | 'count' | 'average' | 'index';
 export type KpiChangeDirection = 'positive' | 'negative';
@@ -54,7 +54,6 @@ export interface ProcessedBusinessData {
 export interface PeriodSummary {
   periodId: string;
   kpis: KpiValues;
-  // 用于动态决定是显示“保费占比”还是“保费达成率”
   dynamicKpiId: KpiKey; 
   byBusinessType: ProcessedBusinessData[];
 }

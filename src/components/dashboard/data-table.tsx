@@ -50,15 +50,15 @@ export default function DataTable() {
   
   // Use a Set to guarantee uniqueness of keys, preventing React errors.
   const headers = useMemo(() => {
-    const headerSet = new Set<KpiKey | 'businessType'>(['businessType', ...KPI_GRID_LAYOUT]);
+    const headerSet = new Set<KpiKey | 'businessType'>(['businessType']);
+    
+    KPI_GRID_LAYOUT.forEach(key => headerSet.add(key));
     
     // Ensure the dynamic KPI from the summary is also included if not already present
     if (processedData?.summary.dynamicKpiId) {
         headerSet.add(processedData.summary.dynamicKpiId);
     }
-    // And ensure the placeholder is also there if dynamic one isn't for some reason
-    headerSet.add('premium_achievement_rate'); 
-
+    
     return Array.from(headerSet);
   }, [processedData?.summary.dynamicKpiId]);
 

@@ -18,7 +18,7 @@ export default function KpiCardGrid() {
   const dynamicKpiId = processedData.summary.dynamicKpiId;
 
   // Find the placeholder KPI and replace it with the dynamic one
-  const placeholderIndex = layout.findIndex(id => id === 'premium_achievement_rate' || id === 'premium_share');
+  const placeholderIndex = layout.findIndex(id => id === 'premium_time_progress_achievement_rate' || id === 'premium_share');
   if (placeholderIndex !== -1) {
     layout[placeholderIndex] = dynamicKpiId;
   }

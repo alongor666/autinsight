@@ -118,16 +118,11 @@ export function getKpiCardStatus(kpiId: KpiKey, kpis: KpiValues): KpiStatus {
              if (value <= 80) return 'warning';
              return 'danger';
 
-        case 'premium_achievement_rate':
-            const timeProgress = kpis.time_progress;
-            if (timeProgress === null || timeProgress === undefined) return 'neutral';
-            
-            const diff = value - timeProgress;
-            
-            if (diff >= 5) return 'excellent';    // 达成率超过时间进度5个点及以上
-            if (diff >= -2) return 'healthy';     // 达成率紧跟或略微落后时间进度
-            if (diff >= -10) return 'warning';    // 达成率落后时间进度超过2个点
-            return 'danger';                      // 达成率严重落后时间进度
+        case 'premium_time_progress_achievement_rate':
+            if (value >= 105) return 'excellent'; // Progress is >5% ahead of schedule
+            if (value >= 98) return 'healthy';   // Progress is close to schedule (-2% to +5%)
+            if (value >= 90) return 'warning';   // Progress is falling behind (-10% to -2%)
+            return 'danger';                     // Progress is significantly behind (<-10%)
 
         default:
             return 'neutral';

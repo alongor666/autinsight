@@ -50,7 +50,7 @@ const generateKpiTable = (params: AiTextGeneratorParams) => {
     
     const layout = [...KPI_GRID_LAYOUT];
     const dynamicKpiId = processedData.summary.dynamicKpiId;
-    const placeholderIndex = layout.findIndex(id => id === 'premium_achievement_rate' || id === 'premium_share');
+    const placeholderIndex = layout.findIndex(id => id === 'premium_time_progress_achievement_rate' || id === 'premium_share');
     if (placeholderIndex !== -1 && dynamicKpiId) {
       layout[placeholderIndex] = dynamicKpiId;
     }
@@ -72,7 +72,7 @@ const findNegativeTrends = (params: AiTextGeneratorParams): { kpiId: KpiKey; imp
     const { processedData } = params;
     if (!processedData) return [];
 
-    const kpisToEvaluate: KpiKey[] = ['variable_cost_ratio', 'loss_ratio', 'marginal_contribution_amount', 'total_loss_amount', 'claim_count', 'premium_achievement_rate'];
+    const kpisToEvaluate: KpiKey[] = ['variable_cost_ratio', 'loss_ratio', 'marginal_contribution_amount', 'total_loss_amount', 'claim_count', 'premium_time_progress_achievement_rate'];
     
     return kpisToEvaluate.map(kpiId => {
         const kpi = KPIS[kpiId];
@@ -116,8 +116,8 @@ const findTopContributors = (
         });
 
     switch (targetKpi) {
-        case 'premium_achievement_rate': {
-            if (summary.dynamicKpiId !== 'premium_achievement_rate') {
+        case 'premium_time_progress_achievement_rate': {
+            if (summary.dynamicKpiId !== 'premium_time_progress_achievement_rate') {
                 break;
             }
             const premiumDiffs = calculateDiffs('premium_written');
@@ -213,7 +213,7 @@ const generateDiagnosticReport = (params: AiTextGeneratorParams) => {
         report += `| **${business.businessType}** | | | | |\n`;
         
         const kpisForDrillDown: KpiKey[] = [
-            kpiId === 'premium_achievement_rate' ? 'premium_written' : kpiId, 
+            kpiId === 'premium_time_progress_achievement_rate' ? 'premium_written' : kpiId, 
             'premium_written', 
             'total_loss_amount', 
             'variable_cost_ratio', 

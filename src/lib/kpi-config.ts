@@ -29,8 +29,7 @@ export const KPIS: Record<KpiKey, Kpi> = {
   
   // 动态/内部 KPIs
   premium_share: { id: 'premium_share', name: '保费占比', shortName: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围跟单保费占总保费的比例。' },
-  premium_achievement_rate: { id: 'premium_achievement_rate', name: '保费达成率', shortName: '保费达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计跟单保费相对于年度目标的完成比例。' },
-  time_progress: { id: 'time_progress', name: '时间进度', shortName: '时间进度', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '2025年已过去的时间比例，通过自然日计算。' },
+  premium_time_progress_achievement_rate: { id: 'premium_time_progress_achievement_rate', name: '保费时间进度达成率', shortName: '时间进度达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '保费达成率与时间进度的比值，反映保费任务完成进度是超前还是落后于时间。' },
   
   // 不再展示的 KPI
   avg_commercial_index: { id: 'avg_commercial_index', name: '商业险平均自主系数', shortName: '自主系数', unit: '-', type: 'index', positiveChangeIs: 'decrease', description: '反映定价折扣力度，越低说明折扣越大。' },
@@ -43,7 +42,7 @@ export const KPIS: Record<KpiKey, Kpi> = {
 // 新的KPI看板布局
 export const KPI_GRID_LAYOUT: KpiKey[] = [
   // --- 一级指标 ---
-  'marginal_contribution_ratio', 'variable_cost_ratio', 'premium_achievement_rate', 'premium_earned_ratio',
+  'marginal_contribution_ratio', 'variable_cost_ratio', 'premium_time_progress_achievement_rate', 'premium_earned_ratio',
   // --- 二级指标 ---
   'premium_written', 'marginal_contribution_amount', 'total_loss_amount', 'expense_amount',
   'loss_ratio', 'expense_ratio', 'premium_earned', 'policy_count',
@@ -52,7 +51,7 @@ export const KPI_GRID_LAYOUT: KpiKey[] = [
 ];
 
 export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)
-  .filter(k => k.id !== 'avg_commercial_index' && k.id !== 'time_progress')
+  .filter(k => k.id !== 'avg_commercial_index')
   .map(k => k.id);
 
 export const DONUT_PARETO_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count').map(k => k.id);

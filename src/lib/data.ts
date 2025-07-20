@@ -4,7 +4,7 @@ import { KPIS, PREMIUM_TARGET_2025 } from "./kpi-config";
 import type { RawBusinessData, KpiValues, DashboardData, AnalysisMode, TrendData, ProcessedBusinessData, KpiKey, PeriodSummary } from "./types";
 
 export const safeDivide = (numerator: number, denominator: number): number => {
-  if (denominator === 0 || !isFinite(denominator)) {
+  if (denominator === 0 || !isFinite(denominator) || isNaN(denominator)) {
     return 0;
   }
   return numerator / denominator;
@@ -72,10 +72,13 @@ export const calculateKpis = (data: RawBusinessData, totalPremiumWrittenInScope:
   const marginal_contribution_ratio = 100 - variable_cost_ratio;
   const marginal_contribution_amount = p.premium_earned * (marginal_contribution_ratio / 100);
 
-  // --- 新增或修改的KPI计算 ---
   const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
+  
+  // New combined KPI
   const premium_achievement_rate = safeDivide(p.premium_written, PREMIUM_TARGET_2025) * 100;
   const time_progress = calculateTimeProgress(p.period_id);
+  const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate, time_progress) * 100;
+
 
   return {
     premium_written: p.premium_written,
@@ -94,8 +97,7 @@ export const calculateKpis = (data: RawBusinessData, totalPremiumWrittenInScope:
     marginal_contribution_ratio,
     marginal_contribution_amount,
     premium_share,
-    premium_achievement_rate,
-    time_progress,
+    premium_time_progress_achievement_rate,
     avg_commercial_index: p.avg_commercial_index,
   };
 };
@@ -230,7 +232,7 @@ export const processDashboardData = (
     
     const { businessTypes } = extractFilterOptions(allRawData);
     const isOverallSelection = selectedBusinessTypes.length === 0 || selectedBusinessTypes.length === businessTypes.length;
-    const dynamicKpiId: KpiKey = isOverallSelection ? 'premium_achievement_rate' : 'premium_share';
+    const dynamicKpiId: KpiKey = isOverallSelection ? 'premium_time_progress_achievement_rate' : 'premium_share';
 
     const totalPremiumAllTypesCurrentPeriod = allRawData
         .filter(d => d.period_id === currentPeriodId)
@@ -369,7 +371,7 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
 
     const changePrefix = diff > 0 ? '+' : '';
     let changeText = `${changePrefix}${formatKpiValue(diff, kpiId)}`;
-    if (kpi.unit === '%') {
+    if (kpi.unit === '%' && kpiId !== 'premium_time_progress_achievement_rate') {
       changeText = `${changePrefix}${diff.toFixed(1)} p.p.`
     }
     

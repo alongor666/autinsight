@@ -2,7 +2,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue, getComparisonMetrics } from '@/lib/data';
@@ -95,11 +95,6 @@ export default function KpiCard({ kpiId, value, previousValue, allKpis }: KpiCar
           <div className="grid grid-cols-2 gap-x-2 text-xs">
               <span>当期值:</span><span className="text-right">{formatKpiValue(value, kpiId)}</span>
               <span>对比值:</span><span className="text-right">{formatKpiValue(previousValue, kpiId)}</span>
-              {kpiId === 'premium_achievement_rate' && (
-                  <>
-                    <span>时间进度:</span><span className="text-right">{formatKpiValue(allKpis.time_progress, 'time_progress')}</span>
-                  </>
-              )}
           </div>
         </TooltipContent>
       </Tooltip>
