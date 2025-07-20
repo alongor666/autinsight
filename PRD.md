@@ -207,7 +207,8 @@ F-REQ-06: 详细数据表 (Detailed Data Table): 仪表盘底部的可排序、�
 
 详见模块文档: [[docs/data-table.md]]
 
-F-REQ-07: AI辅助分析 (AI Analysis Helper): 生成结构化 Markdown 文本（包含核心指标和图表详细数据），供用户复制粘贴到外部 LLM 进行深度分析。
+F-REQ-07: AI辅助分析 (AI Analysis Helper): 
+升维为“**智能诊断医生**”。不再简单打包数据，而是主动识别全局数据中**恶化最严重的核心指标**，并**自动下钻**到导致该问题的**前三大影响业务**，最终生成一份高度聚焦、附带优化分析指令的结构化Markdown报告，供用户复制到外部LLM进行深度分析。
 
 详见模块文档: [[docs/ai-helper.md]]
 
