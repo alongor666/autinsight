@@ -48,7 +48,20 @@ export default function DataTable() {
     setSortConfig({ key, direction });
   };
   
-  const headers = ['businessType', ...KPI_GRID_LAYOUT, 'premium_achievement_rate'] as const;
+  // Use a Set to guarantee uniqueness of keys, preventing React errors.
+  const headers = useMemo(() => {
+    const headerSet = new Set<KpiKey | 'businessType'>(['businessType', ...KPI_GRID_LAYOUT]);
+    
+    // Ensure the dynamic KPI from the summary is also included if not already present
+    if (processedData?.summary.dynamicKpiId) {
+        headerSet.add(processedData.summary.dynamicKpiId);
+    }
+    // And ensure the placeholder is also there if dynamic one isn't for some reason
+    headerSet.add('premium_achievement_rate'); 
+
+    return Array.from(headerSet);
+  }, [processedData?.summary.dynamicKpiId]);
+
 
   return (
     <Card>
@@ -61,14 +74,17 @@ export default function DataTable() {
             <Table className="min-w-full">
                 <TableHeader>
                 <TableRow>
-                    {headers.map(key => (
+                    {headers.map(key => {
+                      if (!key || (key !== 'businessType' && !KPIS[key])) return null;
+                      return (
                         <TableHead key={key} className={key !== 'businessType' ? 'text-right' : 'sticky left-0 bg-background'}>
                             <Button variant="ghost" onClick={() => requestSort(key)} className="px-2">
-                                {key === 'businessType' ? '业务类型' : KPIS[key].shortName || KPIS[key].name}
+                                {key === 'businessType' ? '业务类型' : KPIS[key as KpiKey].shortName || KPIS[key as KpiKey].name}
                                 <ArrowUpDown className="ml-2 h-3 w-3" />
                             </Button>
                         </TableHead>
-                    ))}
+                      )
+                    })}
                 </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -76,6 +92,7 @@ export default function DataTable() {
                     sortedData.map((row) => (
                     <TableRow key={row.businessType}>
                         {headers.map(key => {
+                            if (!key || (key !== 'businessType' && !KPIS[key])) return null;
                             const kpiDef = (key !== 'businessType') && KPIS[key as KpiKey];
                             const isRatio = kpiDef && kpiDef.type === 'ratio';
                             const colorStyle = isRatio ? { color: getDynamicColorByVCR(row.vcr) } : {};
