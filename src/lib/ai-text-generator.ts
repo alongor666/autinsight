@@ -2,7 +2,7 @@
 
 import { formatKpiValue, getComparisonMetrics } from "./data";
 import { KPIS } from "./kpi-config";
-import type { DashboardState, ProcessedBusinessData, KpiKey, TrendData, KpiValues, PeriodSummary } from "./types";
+import type { DashboardState, ProcessedBusinessData, KpiKey, TrendData, PeriodSummary } from "./types";
 
 interface AiTextGeneratorParams extends DashboardState {
   activeChart: string;
@@ -32,13 +32,32 @@ const generateHeader = (params: AiTextGeneratorParams) => {
  * This is the foundational data source for all AI analysis.
  */
 const getPeriodOverPeriodData = (params: AiTextGeneratorParams): { current: PeriodSummary | null, previous: PeriodSummary | null } => {
-    if (params.analysisMode !== 'pop' || !params.processedData || !params.processedData.popSummary || !params.processedData.comparePopSummary) {
+    // We need trendData because it contains a clean list of historical PoP data
+    if (!params.trendData || params.trendData.length < 2) {
         return { current: null, previous: null };
     }
-    return { 
-        current: params.processedData.popSummary, 
-        previous: params.processedData.comparePopSummary 
+
+    const currentTrend = params.trendData[params.trendData.length - 1];
+    const previousTrend = params.trendData[params.trendData.length - 2];
+    
+    if (!currentTrend || !previousTrend) return { current: null, previous: null };
+    
+    // The data structure we need for analysis is PeriodSummary
+    const currentSummary: PeriodSummary = {
+        periodId: currentTrend.periodId,
+        kpis: currentTrend.pop_kpis,
+        byBusinessType: currentTrend.pop_byBusinessType,
+        dynamicKpiId: params.processedData?.summary.dynamicKpiId || 'premium_share'
     };
+
+    const previousSummary: PeriodSummary = {
+        periodId: previousTrend.periodId,
+        kpis: previousTrend.pop_kpis,
+        byBusinessType: previousTrend.pop_byBusinessType,
+        dynamicKpiId: params.processedData?.summary.dynamicKpiId || 'premium_share'
+    };
+
+    return { current: currentSummary, previous: previousSummary };
 };
 
 /**
@@ -65,7 +84,6 @@ const findWorseningTrends = (currentSummary: PeriodSummary, previousSummary: Per
         const currentValue = currentSummary.kpis[kpiId];
         const previousValue = previousSummary.kpis[kpiId];
         
-        // Ensure values are valid before comparing
         if (currentValue === null || previousValue === null || !isFinite(currentValue) || !isFinite(previousValue)) {
             return;
         }
@@ -91,9 +109,9 @@ const findWorseningTrends = (currentSummary: PeriodSummary, previousSummary: Per
 
 /**
  * Generic drill-down analysis engine.
- * Finds the top 3 contributors for a given KPI's worsening trend.
+ * Finds the top 3 contributors for a given KPI's change.
  */
-const generateDrillDownAnalysis = (
+const generateSimpleDrillDown = (
     kpiId: KpiKey,
     changeType: 'increase' | 'decrease', // 'increase' means higher is worse, 'decrease' means lower is worse
     currentByBusiness: ProcessedBusinessData[],
@@ -113,12 +131,12 @@ const generateDrillDownAnalysis = (
             currentValue,
             previousValue,
         };
-    }).filter(d => Math.abs(d.diff) > 1e-6); // Filter out negligible changes
+    }).filter(d => Math.abs(d.diff) > 1e-6);
 
     if (changeType === 'increase') {
-        diffs.sort((a, b) => b.diff - a.diff); // Higher is worse
+        diffs.sort((a, b) => b.diff - a.diff); // Higher diff is worse
     } else {
-        diffs.sort((a, b) => a.diff - b.diff); // Lower is worse
+        diffs.sort((a, b) => a.diff - b.diff); // Lower diff (more negative) is worse
     }
 
     const top3 = diffs.slice(0, 3);
@@ -126,9 +144,10 @@ const generateDrillDownAnalysis = (
     if (top3.length === 0) {
         return { text: ``, kpiIds: [] };
     }
-
-    let markdown = `### ${kpi.name} ${changeType === 'increase' ? '上涨' : '下降'} Top 3 业务归因\n\n`;
-    markdown += `| 业务类型 | 本周值 | 上周值 | 变化 |\n`;
+    
+    let subHeader = `### ${kpi.name} ${changeType === 'increase' ? '上涨' : '下降'} Top 3 业务归因\n\n`;
+    let markdown = subHeader;
+    markdown += `| 业务类型 | 本周${kpi.shortName || kpi.name} | 上周${kpi.shortName || kpi.name} | 变化 |\n`;
     markdown += `|:---|---:|---:|---:|\n`;
     top3.forEach(item => {
         const comparison = getComparisonMetrics(item.currentValue, item.previousValue, kpiId);
@@ -137,6 +156,53 @@ const generateDrillDownAnalysis = (
 
     return { text: markdown + '\n', kpiIds: [kpiId] };
 };
+
+const generateLossRatioDrillDown = (
+    current: PeriodSummary,
+    previous: PeriodSummary
+): { text: string, kpiIds: KpiKey[] } => {
+    let markdown = "### 满期赔付率恶化深度诊断\n";
+    const allKpiIds = new Set<KpiKey>(['loss_ratio', 'total_loss_amount', 'premium_earned']);
+
+    // Layer 1: Diagnose root cause (loss amount vs earned premium)
+    const lossAmountChange = current.kpis.total_loss_amount - previous.kpis.total_loss_amount;
+    const earnedPremiumChange = current.kpis.premium_earned - previous.kpis.premium_earned;
+    
+    // Using relative change to determine primary driver
+    const lossAmountRelativeChange = Math.abs(lossAmountChange / (previous.kpis.total_loss_amount || 1));
+    const earnedPremiumRelativeChange = Math.abs(earnedPremiumChange / (previous.kpis.premium_earned || 1));
+
+    if (lossAmountChange > 0 && (earnedPremiumChange <= 0 || lossAmountRelativeChange > earnedPremiumRelativeChange)) {
+        markdown += "经诊断，赔付率恶化的主因在于**总赔款（分子）增长过快**。\n\n";
+        
+        // Layer 2: Deeper dive into loss amount drivers
+        const claimCountChange = current.kpis.claim_count - previous.kpis.claim_count;
+        const avgLossChange = current.kpis.avg_loss_per_case - previous.kpis.avg_loss_per_case;
+        
+        const claimCountRelativeChange = Math.abs(claimCountChange / (previous.kpis.claim_count || 1));
+        const avgLossRelativeChange = Math.abs(avgLossChange / (previous.kpis.avg_loss_per_case || 1));
+
+        if (claimCountChange > 0 && (avgLossChange <= 0 || claimCountRelativeChange >= avgLossRelativeChange)) {
+            markdown += "进一步分析发现，总赔款增长的核心驱动力为**已报件数（出险频率）的增加**。\n";
+            allKpiIds.add('claim_count');
+            const result = generateSimpleDrillDown('claim_count', 'increase', current.byBusinessType, previous.byBusinessType);
+            markdown += result.text.replace(/###.*?\n\n/, ''); // Remove sub-header
+        } else {
+            markdown += "进一步分析发现，总赔款增长的核心驱动力为**案均赔款（赔案严重程度）的增加**。\n";
+            allKpiIds.add('avg_loss_per_case');
+            const result = generateSimpleDrillDown('avg_loss_per_case', 'increase', current.byBusinessType, previous.byBusinessType);
+            markdown += result.text.replace(/###.*?\n\n/, ''); // Remove sub-header
+        }
+    } else {
+        markdown += "经诊断，赔付率恶化的主因在于**满期保费（分母）增长乏力或下降**。\n";
+        allKpiIds.add('premium_earned');
+        const result = generateSimpleDrillDown('premium_earned', 'decrease', current.byBusinessType, previous.byBusinessType);
+        markdown += result.text;
+    }
+
+    return { text: markdown + '\n', kpiIds: Array.from(allKpiIds) };
+};
+
 
 const generateComprehensiveReport = (params: AiTextGeneratorParams): { text: string, kpiIds: KpiKey[] } => {
     const { current, previous } = getPeriodOverPeriodData(params);
@@ -148,29 +214,39 @@ const generateComprehensiveReport = (params: AiTextGeneratorParams): { text: str
     const allKpiIds = new Set<KpiKey>();
 
     // 1. Macro Scan
-    report += "### 宏观恶化趋势扫描\n";
     const trends = findWorseningTrends(current, previous);
-    report += trends.text;
-    trends.kpiIds.forEach(id => allKpiIds.add(id));
+    if (trends.kpiIds.length > 0) {
+        report += "### 宏观恶化趋势扫描\n";
+        report += trends.text;
+        trends.kpiIds.forEach(id => allKpiIds.add(id));
+    } else {
+        report += trends.text;
+        return { text: report, kpiIds: [] };
+    }
 
     // 2. Micro Attribution
     report += '### 核心问题归因分析\n\n';
     
-    // Define analyses to run
-    const analyses: {kpi: KpiKey, changeType: 'increase' | 'decrease'}[] = [
+    if (trends.kpiIds.includes('loss_ratio')) {
+        const result = generateLossRatioDrillDown(current, previous);
+        report += result.text;
+        result.kpiIds.forEach(id => allKpiIds.add(id));
+    }
+    
+    const simpleDrillDowns: {kpi: KpiKey, changeType: 'increase' | 'decrease'}[] = [
         { kpi: 'premium_written', changeType: 'decrease' },
         { kpi: 'claim_count', changeType: 'increase' },
         { kpi: 'avg_premium_per_policy', changeType: 'decrease' },
-        { kpi: 'loss_ratio', changeType: 'increase' },
-        { kpi: 'expense_ratio', changeType: 'increase' },
-        { kpi: 'variable_cost_ratio', changeType: 'increase' },
     ];
 
-    analyses.forEach(analysis => {
-        const result = generateDrillDownAnalysis(analysis.kpi, analysis.changeType, current.byBusinessType, previous.byBusinessType);
-        if (result.text) {
-             report += result.text;
-             result.kpiIds.forEach(id => allKpiIds.add(id));
+    simpleDrillDowns.forEach(analysis => {
+        // Only run simple drill-down if it was identified as worsening and not handled by a complex one
+        if (trends.kpiIds.includes(analysis.kpi) && !allKpiIds.has(analysis.kpi)) {
+             const result = generateSimpleDrillDown(analysis.kpi, analysis.changeType, current.byBusinessType, previous.byBusinessType);
+             if (result.text) {
+                 report += result.text;
+                 result.kpiIds.forEach(id => allKpiIds.add(id));
+             }
         }
     });
 
