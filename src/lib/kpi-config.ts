@@ -42,16 +42,16 @@ export const KPIS: Record<KpiKey, Kpi> = {
 // 新的、基于业务逻辑联动的战略性KPI看板布局
 export const KPI_GRID_LAYOUT: KpiKey[] = [
   // --- 第一行: 核心战略与盈利能力 (一级指标) ---
-  'premium_time_progress_achievement_rate', 'marginal_contribution_ratio', 'variable_cost_ratio', 'premium_written',
+  'marginal_contribution_ratio', 'premium_written', 'premium_time_progress_achievement_rate', 'variable_cost_ratio',
   
   // --- 第二行: 盈利能力诊断 (边贡的构成) ---
   'marginal_contribution_amount', 'premium_earned', 'total_loss_amount', 'expense_amount',
 
   // --- 第三行: 成本结构诊断 (变动成本的构成) ---
-  'loss_ratio', 'expense_ratio', 'premium_earned_ratio', 'policy_count',
+  'premium_earned_ratio', 'policy_count', 'loss_ratio', 'expense_ratio',
 
   // --- 第四行: 赔付与定价诊断 (赔付率的构成) ---
-  'claim_count', 'avg_loss_per_case', 'claim_frequency', 'avg_premium_per_policy',
+  'avg_premium_per_policy', 'claim_count', 'avg_loss_per_case', 'claim_frequency',
 ];
 
 export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)
