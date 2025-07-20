@@ -62,6 +62,8 @@ export interface DashboardData {
   byBusinessType: ProcessedBusinessData[];
   summary: PeriodSummary;
   compareSummary: PeriodSummary;
+  popSummary: PeriodSummary | null;
+  comparePopSummary: PeriodSummary | null;
 }
 
 export interface TrendData {
@@ -70,6 +72,8 @@ export interface TrendData {
   endDate: string;
   ytd_kpis: KpiValues;
   pop_kpis: KpiValues;
+  ytd_byBusinessType: ProcessedBusinessData[];
+  pop_byBusinessType: ProcessedBusinessData[];
   vcr: number; // For color coding bars in trend chart
 }
 

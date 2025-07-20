@@ -1,8 +1,8 @@
 // src/lib/ai-text-generator.ts
 
-import { formatKpiValue, getComparisonMetrics, safeDivide } from "./data";
-import { KPIS, KPI_GRID_LAYOUT } from "./kpi-config";
-import type { DashboardState, ProcessedBusinessData, KpiKey, PeriodSummary, DashboardData } from "./types";
+import { formatKpiValue, getComparisonMetrics } from "./data";
+import { KPIS } from "./kpi-config";
+import type { DashboardState, ProcessedBusinessData, KpiKey, TrendData, KpiValues, PeriodSummary } from "./types";
 
 interface AiTextGeneratorParams extends DashboardState {
   activeChart: string;
@@ -10,257 +10,179 @@ interface AiTextGeneratorParams extends DashboardState {
 }
 
 const generateHeader = (params: AiTextGeneratorParams) => {
-  const { currentPeriodId, comparePeriodId, analysisMode, periods, selectedBusinessTypes } = params;
+  const { currentPeriodId, comparePeriodId, analysisMode, periods } = params;
   const currentPeriodLabel = periods.find(p => p.id === currentPeriodId)?.label || 'N/A';
-  const comparePeriodLabel = periods.find(p => p.id === comparePeriodId)?.label || 'N/A';
   
-  let analysisTitle = '';
-  switch (analysisMode) {
-    case 'ytd':
-      analysisTitle = `YTD分析: ${currentPeriodLabel} vs ${comparePeriodId}`;
-      break;
-    case 'pop':
-      analysisTitle = `当周分析: ${currentPeriodLabel} vs 上一期`;
-      break;
-    case 'comparison':
-      analysisTitle = `自定义对比: ${currentPeriodLabel} vs ${comparePeriodLabel}`;
-      break;
-  }
-
-  const businessScope = selectedBusinessTypes.length === 0 || selectedBusinessTypes.length === params.businessTypes.length 
+  const businessScope = params.selectedBusinessTypes.length === 0 || params.selectedBusinessTypes.length === params.businessTypes.length 
     ? '所有业务 (车险整体)' 
-    : selectedBusinessTypes.join(', ');
+    : params.selectedBusinessTypes.join(', ');
 
   return `
-# 车险经营分析报告
+# 车险经营分析报告 (当周分析)
 
 ## 1. 分析背景
-- **分析维度**: ${analysisTitle}
+- **分析周期**: ${currentPeriodLabel}
 - **业务范围**: ${businessScope}
 `;
 };
 
-const generateKpiTable = (params: AiTextGeneratorParams) => {
-    const { processedData } = params;
-    if (!processedData) return 'KPI数据加载失败...';
 
-    let table = `## 2. 核心指标看板 (KPIs)\n\n`;
-    table += `| 指标名称 | 当前值 | 对比值 | 绝对值变化 | 百分比变化 |\n`;
-    table += `|:---|---:|---:|---:|---:|\n`;
-    
-    const layout = [...KPI_GRID_LAYOUT];
-    const dynamicKpiId = processedData.summary.dynamicKpiId;
-    const placeholderIndex = layout.findIndex(id => id === 'premium_time_progress_achievement_rate' || id === 'premium_share');
-    if (placeholderIndex !== -1 && dynamicKpiId) {
-      layout[placeholderIndex] = dynamicKpiId;
+// =================================================================
+// New Analysis Engine - Start
+// =================================================================
+
+/**
+ * Extracts the data for the current and previous week from trendData.
+ * The core data source for the new "Week over Week" analysis.
+ */
+const getWeekOverWeekData = (params: AiTextGeneratorParams): { current: TrendData | null, previous: TrendData | null } => {
+    if (!params.trendData || params.trendData.length < 2) {
+        return { current: null, previous: null };
     }
+    // trendData is sorted descending by date, so the latest is at index 0
+    const current = params.trendData[0];
+    const previous = params.trendData[1];
+    return { current, previous };
+};
 
-    layout.forEach(kpiId => {
+/**
+ * Finds all worsening macro-level KPIs.
+ */
+const findWorseningTrends = (currentSummary: PeriodSummary, previousSummary: PeriodSummary): string => {
+    let worseningKpis: { name: string; change: string }[] = [];
+    
+    const kpisToEvaluate: KpiKey[] = [
+        'premium_time_progress_achievement_rate',
+        'premium_written',
+        'claim_count',
+        'avg_premium_per_policy',
+        'variable_cost_ratio',
+        'marginal_contribution_amount',
+    ];
+
+    kpisToEvaluate.forEach(kpiId => {
         const kpi = KPIS[kpiId];
         if (!kpi) return;
-        const current = processedData.summary.kpis[kpiId];
-        const compare = processedData.compareSummary.kpis[kpiId];
-        const comparison = getComparisonMetrics(current, compare, kpiId);
 
-        table += `| ${kpi.name} | ${formatKpiValue(current, kpiId)} | ${formatKpiValue(compare, kpiId)} | ${comparison.change} | ${comparison.changePerc} |\n`;
+        const currentValue = currentSummary.kpis[kpiId];
+        const previousValue = previousSummary.kpis[kpiId];
+        const comparison = getComparisonMetrics(currentValue, previousValue, kpiId);
+
+        if (comparison.isBetter === false) {
+            worseningKpis.push({ name: kpi.name, change: `${comparison.change} (${comparison.changePerc})` });
+        }
     });
 
-    return table;
+    if (worseningKpis.length === 0) {
+        return "当前所有核心指标趋势向好或保持平稳。\n";
+    }
+
+    let markdown = "### 宏观恶化趋势扫描\n\n本周以下核心指标出现恶化趋势：\n";
+    worseningKpis.forEach(kpi => {
+        markdown += `- **${kpi.name}**: ${kpi.change}\n`;
+    });
+
+    return markdown + '\n';
 };
 
-const findNegativeTrends = (params: AiTextGeneratorParams): { kpiId: KpiKey; impact: number; change: string; isWorse: boolean }[] => {
-    const { processedData } = params;
-    if (!processedData) return [];
 
-    const kpisToEvaluate: KpiKey[] = ['variable_cost_ratio', 'loss_ratio', 'marginal_contribution_amount', 'total_loss_amount', 'claim_count', 'premium_time_progress_achievement_rate'];
+/**
+ * Generic drill-down analysis engine.
+ * Finds the top 3 contributors for a given KPI's worsening trend.
+ */
+const generateDrillDownAnalysis = (
+    kpiId: KpiKey,
+    changeType: 'increase' | 'decrease', // 'increase' means higher is worse, 'decrease' means lower is worse
+    currentByBusiness: ProcessedBusinessData[],
+    previousByBusiness: ProcessedBusinessData[]
+): string => {
+    const kpi = KPIS[kpiId];
+    if (!kpi) return "";
     
-    return kpisToEvaluate.map(kpiId => {
-        const kpi = KPIS[kpiId];
-        const current = processedData.summary.kpis[kpiId];
-        const compare = processedData.compareSummary.kpis[kpiId];
-        const comparison = getComparisonMetrics(current, compare, kpiId);
+    const previousMap = new Map(previousByBusiness.map(d => [d.businessType, d.kpis[kpiId]]));
 
-        let impact = 0;
-        if (kpi.type === 'ratio') {
-            impact = comparison.diff; // For ratios, absolute change is a good measure of impact
-        } else if (compare !== 0) {
-            impact = safeDivide(comparison.diff, Math.abs(compare)); // For amounts, relative change
-        } else {
-            impact = comparison.diff > 0 ? Infinity : 0; // New costs/claims are high impact
-        }
-
+    const diffs = currentByBusiness.map(current => {
+        const previousValue = previousMap.get(current.businessType) || 0;
+        const currentValue = current.kpis[kpiId];
         return {
-            kpiId,
-            impact: Math.abs(impact),
-            change: comparison.change,
-            isWorse: comparison.isBetter === false
+            businessType: current.businessType,
+            diff: currentValue - previousValue,
+            currentValue,
+            previousValue,
         };
-    }).filter(trend => trend.isWorse && trend.impact > 0);
-};
+    }).filter(d => d.diff !== 0);
 
-const findTopContributors = (
-    processedData: DashboardData, 
-    targetKpi: KpiKey
-): ProcessedBusinessData[] => {
-    const { byBusinessType, summary, compareSummary } = processedData;
-    if (!byBusinessType || !compareSummary?.byBusinessType) return [];
-
-    const compareBusinessMap = new Map(compareSummary.byBusinessType.map(d => [d.businessType, d]));
-
-    const calculateDiffs = (kpi: KpiKey) => 
-        byBusinessType.map(currentData => {
-            const compareData = compareBusinessMap.get(currentData.businessType);
-            const currentValue = currentData.kpis[kpi];
-            const compareValue = compareData ? compareData.kpis[kpi] : 0;
-            return { ...currentData, diff: currentValue - compareValue };
-        });
-
-    switch (targetKpi) {
-        case 'premium_time_progress_achievement_rate': {
-            if (summary.dynamicKpiId !== 'premium_time_progress_achievement_rate') {
-                break;
-            }
-            const premiumDiffs = calculateDiffs('premium_written');
-            premiumDiffs.sort((a, b) => a.diff - b.diff); // Find largest drop
-            return premiumDiffs.slice(0, 3);
-        }
-
-        case 'marginal_contribution_ratio':
-        case 'variable_cost_ratio': {
-            const lossRatioChange = summary.kpis.loss_ratio - compareSummary.kpis.loss_ratio;
-            const expenseRatioChange = summary.kpis.expense_ratio - compareSummary.kpis.expense_ratio;
-
-            let diffs;
-            if (lossRatioChange > expenseRatioChange) {
-                diffs = calculateDiffs('total_loss_amount');
-                diffs.sort((a, b) => b.diff - a.diff); // Higher loss amount diff is worse
-            } else {
-                diffs = calculateDiffs('expense_amount');
-                diffs.sort((a, b) => b.diff - a.diff); // Higher expense amount diff is worse
-            }
-            return diffs.slice(0, 3);
-        }
-    }
-    
-    // Default logic for other KPIs
-    const diffs = calculateDiffs(targetKpi);
-    const kpi = KPIS[targetKpi];
-    if (kpi.positiveChangeIs === 'decrease') {
-        // "越低越好"的指标，diff越大越差
-        diffs.sort((a, b) => b.diff - a.diff);
+    if (changeType === 'increase') {
+        diffs.sort((a, b) => b.diff - a.diff); // Higher is worse
     } else {
-        // "越高越好"的指标，diff越小越差
-        diffs.sort((a, b) => a.diff - a.diff);
-    }
-    return diffs.slice(0, 3);
-}
-
-const generateDiagnosticReport = (params: AiTextGeneratorParams) => {
-    if (!params.processedData) return "";
-    
-    const negativeTrends = findNegativeTrends(params);
-    
-    if (params.analysisMode === 'pop') {
-        const claimCountTrend = negativeTrends.find(t => t.kpiId === 'claim_count');
-        if (claimCountTrend) {
-            negativeTrends.sort((a, b) => a.kpiId === 'claim_count' ? -1 : b.kpiId === 'claim_count' ? 1 : 0);
-        }
+        diffs.sort((a, b) => a.diff - b.diff); // Lower is worse
     }
 
-    if (negativeTrends.length === 0) {
-        return `## 3. 智能诊断与分析建议
-未发现明显恶化的核心指标，整体运营状况平稳。
-`;
+    const top3 = diffs.slice(0, 3);
+
+    if (top3.length === 0) {
+        return `*   **${kpi.name}**: 未发现明显的业务类型导致此变化。\n`;
     }
 
-    negativeTrends.sort((a,b) => b.impact - a.impact);
-    const primaryTrend = negativeTrends[0];
-    const { kpiId, change } = primaryTrend;
-    const kpiDef = KPIS[kpiId];
-
-    const topContributors = findTopContributors(params.processedData, kpiId);
-
-    if (topContributors.length === 0) {
-        return `## 3. 智能诊断与分析建议
-本次分析发现，当前最值得关注的核心问题是 **“${kpiDef.name}”** 的恶化，${kpiDef.positiveChangeIs === 'decrease' ? '上升' : '下降'}了 **${change.replace('+', '')}**。
-但未能定位到具体的业务贡献者。
-`;
-    }
-
-    let report = `
-## 3. 智能诊断与分析建议
-
-### 诊断摘要
-本次分析发现，当前最值得关注的核心问题是 **“${kpiDef.name}”** 的恶化，${kpiDef.positiveChangeIs === 'decrease' ? '上升' : '下降'}了 **${change.replace('+', '')}**。
-
-经下钻分析，导致此问题的**前三大影响业务**为：
-1.  **${topContributors[0]?.businessType || 'N/A'}**
-2.  **${topContributors[1]?.businessType || 'N/A'}**
-3.  **${topContributors[2]?.businessType || 'N/A'}**
-
-### 聚焦数据：核心影响业务详情
-
-下表为这三个业务在当前周期和对比周期的详细数据，以便进行深度分析。
-
-| 业务类型 | 指标 | 当前值 | 对比值 | 变化 |
-|:---|:---|---:|---:|---:|
-`;
-
-    topContributors.forEach(business => {
-        if (!business) return;
-        const compareData = params.processedData?.compareSummary.byBusinessType.find(d => d.businessType === business.businessType);
-        
-        report += `| **${business.businessType}** | | | | |\n`;
-        
-        const kpisForDrillDown: KpiKey[] = [
-            kpiId === 'premium_time_progress_achievement_rate' ? 'premium_written' : kpiId, 
-            'premium_written', 
-            'total_loss_amount', 
-            'variable_cost_ratio', 
-            'marginal_contribution_amount'
-        ];
-        // Ensure unique kpis
-        const uniqueKpis = [...new Set(kpisForDrillDown)];
-
-
-        uniqueKpis.forEach(drillDownKpiId => {
-            if (!KPIS[drillDownKpiId]) return;
-            const currentValue = business.kpis[drillDownKpiId];
-            const compareValue = compareData ? compareData.kpis[drillDownKpiId] : 0;
-            const metricChange = getComparisonMetrics(currentValue, compareValue, drillDownKpiId);
-            report += `| | ${KPIS[drillDownKpiId].name} | ${formatKpiValue(currentValue, drillDownKpiId)} | ${formatKpiValue(compareValue, drillDownKpiId)} | ${metricChange.change} |\n`;
-        });
+    let markdown = `### ${kpi.name} ${changeType === 'increase' ? '上涨' : '下降'} Top 3 业务类型\n\n`;
+    markdown += `| 业务类型 | 本周值 | 上周值 | 变化 |\n`;
+    markdown += `|:---|---:|---:|---:|\n`;
+    top3.forEach(item => {
+        const comparison = getComparisonMetrics(item.currentValue, item.previousValue, kpiId);
+        markdown += `| ${item.businessType} | ${formatKpiValue(item.currentValue, kpiId)} | ${formatKpiValue(item.previousValue, kpiId)} | **${comparison.change}** |\n`;
     });
 
-    report += '\n';
+    return markdown + '\n';
+};
+
+const generateComprehensiveReport = (params: AiTextGeneratorParams): string => {
+    if (params.analysisMode !== 'pop') {
+        return "AI辅助分析当前仅支持“当周”模式。请切换到“当周”分析模式以获取智能报告。";
+    }
+
+    if (!params.processedData || !params.processedData.popSummary || !params.processedData.comparePopSummary) {
+        return "无法生成报告，缺少必要的当周对比数据。";
+    }
+
+    const currentPopSummary = params.processedData.popSummary;
+    const previousPopSummary = params.processedData.comparePopSummary;
+
+    let report = "## 2. 智能诊断与分析建议\n\n";
+
+    // 1. Macro Scan
+    report += findWorseningTrends(currentPopSummary, previousPopSummary);
+
+    // 2. Micro Attribution
+    const currentByBusiness = currentPopSummary.byBusinessType;
+    const previousByBusiness = previousPopSummary.byBusinessType;
+
+    report += '### 核心问题归因分析\n\n';
+    report += generateDrillDownAnalysis('premium_written', 'decrease', currentByBusiness, previousByBusiness);
+    report += generateDrillDownAnalysis('claim_count', 'increase', currentByBusiness, previousByBusiness);
+    report += generateDrillDownAnalysis('avg_premium_per_policy', 'decrease', currentByBusiness, previousByBusiness);
+
     return report;
 }
 
+// =================================================================
+// New Analysis Engine - End
+// =================================================================
+
 const generatePrompt = () => {
     return `
-## 4. AI 分析指令
+## 3. AI 分析指令
 
-你是一名资深的车险行业数据分析师和战略顾问。请基于以上提供的"分析背景"、"核心指标看板"和全新的"智能诊断"部分，产出一份专业、深入、结构化的经营分析报告。
+你是一名顶级的车险行业数据分析师和战略顾问。请基于以上提供的"分析背景"和全新的"智能诊断与分析建议"，产出一份专业、深入、结构化的经营分析报告。
 
-**你的核心任务是：** 针对“智能诊断”中识别出的**核心问题**和**前三大影响业务**，进行深度剖析。
+**你的核心任务是：**
 
-报告应包含以下部分：
-
-1.  **问题确认与量化分析**:
-    -   首先，复述并确认本次分析的核心问题（即哪个全局指标恶化了）。
-    -   然后，结合“聚焦数据”表格，**量化分析**排名前三的业务是如何具体导致这个全局问题的。例如：“A业务的赔款增加了XX万，直接贡献了整体赔款增量的YY%”。
-
-2.  **根因下钻 (Root Cause Analysis)**:
-    -   对**每一个**核心影响业务，进行独立的根因分析。
-    -   回答关键问题：这个业务自身发生了什么？是保费规模变化、还是赔付成本失控、或是费用投入产出比降低？利用表格中的其他指标进行交叉验证。
-
-3.  **提出针对性策略建议**:
-    -   为**每一个**核心影响业务，提出1-2条具体的、可落地的策略建议。
-    -   建议必须与你的根因分析直接挂钩。例如，如果发现是案均赔款升高导致，建议应聚焦在理赔环节的风险控制或反欺诈；如果发现是费用率过高，建议则应聚焦在渠道成本优化。
-
-4.  **总结与展望**:
-    -   简要总结你的核心发现和最重要的建议。
-    -   如果可能，提出还需要关注哪些“信号”或“次要问题”，作为后续的观察点。
+1.  **解读宏观趋势**: 首先，对“宏观恶化趋势扫描”中列出的每一个指标，简要说明其恶化可能代表的业务问题。
+2.  **深度归因分析**: 其次，针对“核心问题归因分析”中的每一个表格，进行深度解读。
+    -   明确指出是哪些具体业务导致了整体指标的恶化。
+    -   尝试将不同表格中的发现联系起来，进行交叉分析。例如，“A业务的跟单保费下降，是否与其单均保费的下降有关？”或者“B业务的已报件数激增，是否是导致其成本指标恶化的主因？”
+3.  **提出综合性策略建议**:
+    -   基于你的交叉分析，为**整体业务**提出1-2条最高优先级的策略建议。
+    -   为归因分析中反复出现的**关键问题业务**（例如，某个业务同时出现在多个“Top 3”列表中），提出针对性的、可落地的改善措施。
 
 请确保你的分析语言专业、数据驱动、逻辑严谨，并以易于阅读的Markdown格式呈现。
 `;
@@ -268,12 +190,11 @@ const generatePrompt = () => {
 
 
 export const generateAiAnalysisText = (params: AiTextGeneratorParams): string => {
-    if (params.status !== 'ready' || !params.processedData) {
+    if (params.status !== 'ready') {
         return "数据尚未准备好，无法生成分析报告。";
     }
     const header = generateHeader(params);
-    const kpiTable = generateKpiTable(params);
-    const diagnosticReport = generateDiagnosticReport(params);
+    const diagnosticReport = generateComprehensiveReport(params);
     const prompt = generatePrompt();
-    return `${header}\n${kpiTable}\n${diagnosticReport}\n${prompt}`;
+    return `${header}\n${diagnosticReport}\n${prompt}`;
 };

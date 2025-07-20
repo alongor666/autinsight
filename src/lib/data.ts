@@ -246,23 +246,48 @@ export const processDashboardData = (
 
         const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
         const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+        
+        // This calculates the absolute PoP values for each KPI
+        const calculateAbsolutePop = (current: PeriodSummary, previous: PeriodSummary): PeriodSummary => {
+            const popKpis = {} as KpiValues;
+             for (const key in current.kpis) {
+                const kpiKey = key as KpiKey;
+                const kpiDef = KPIS[kpiKey];
+                 if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
+                    popKpis[kpiKey] = current.kpis[kpiKey] - (previous.kpis[kpiKey] || 0);
+                } else {
+                    popKpis[kpiKey] = current.kpis[kpiKey];
+                }
+            }
+            const byBusinessType = current.byBusinessType.map(b => {
+                const prevBusiness = previous.byBusinessType.find(pb => pb.businessType === b.businessType);
+                const popBusinessKpis = {} as KpiValues;
+                for (const key in b.kpis) {
+                     const kpiKey = key as KpiKey;
+                     const kpiDef = KPIS[kpiKey];
+                     if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
+                        popBusinessKpis[kpiKey] = b.kpis[kpiKey] - (prevBusiness?.kpis[kpiKey] || 0);
+                     } else {
+                        popBusinessKpis[kpiKey] = b.kpis[kpiKey];
+                     }
+                }
+                return { ...b, kpis: popBusinessKpis };
+            });
+            return { ...current, kpis: popKpis, byBusinessType };
+        };
+        
+        const currentPopSummary = calculateAbsolutePop(currentYtdSummary, prevYtdSummary);
+        
         const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+        const comparePopSummary = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary);
 
-        const currentPopSummaryKpis = calculatePeriodOverPeriod(currentYtdSummary.kpis, prevYtdSummary.kpis);
-        const comparePopSummaryKpis = calculatePeriodOverPeriod(prevYtdSummary.kpis, prev2YtdSummary.kpis);
-
-        const prevYtdBusinessMap = new Map(prevYtdSummary.byBusinessType.map(b => [b.businessType, b.kpis]));
-        const zeroKpis = Object.values(KPIS).reduce((acc, kpi) => ({ ...acc, [kpi.id]: 0 }), {} as KpiValues);
-
-        const byBusinessType = currentYtdSummary.byBusinessType.map(b => {
-            const prevKpis = prevYtdBusinessMap.get(b.businessType) || zeroKpis;
-            return { ...b, kpis: calculatePeriodOverPeriod(b.kpis, prevKpis) };
-        });
 
         return {
-            byBusinessType,
-            summary: { ...currentYtdSummary, kpis: currentPopSummaryKpis },
-            compareSummary: { ...prevYtdSummary, kpis: comparePopSummaryKpis },
+            byBusinessType: currentPopSummary.byBusinessType,
+            summary: currentYtdSummary,
+            compareSummary: prevYtdSummary,
+            popSummary: currentPopSummary,
+            comparePopSummary: comparePopSummary,
         };
     }
   
@@ -273,6 +298,8 @@ export const processDashboardData = (
         byBusinessType: currentDataSummary.byBusinessType,
         summary: currentDataSummary,
         compareSummary: compareDataSummary,
+        popSummary: null,
+        comparePopSummary: null,
     };
 };
 
@@ -299,20 +326,39 @@ export const processTrendData = (
         return {
             periodId: period.id,
             periodLabel: period.label,
-            kpis: calculateKpis(aggregated, totalPremiumAllTypes)
+            kpis: calculateKpis(aggregated, totalPremiumAllTypes),
+            byBusinessType: periodData.map(d => ({
+                businessType: d.business_type,
+                kpis: calculateKpis(d, totalPremiumAllTypes),
+                vcr: 0 // vcr is calculated inside calculateKpis
+            }))
         };
     });
 
     return ytdData.map((current, index) => {
         const previous = ytdData[index - 1];
         if (!previous) return null; // Skip the first (earliest) period as it has no prior for PoP
+        
         const pop_kpis = calculatePeriodOverPeriod(current.kpis, previous.kpis);
+        
+        const pop_byBusinessType = current.byBusinessType.map(b => {
+            const prevBusiness = previous.byBusinessType.find(pb => pb.businessType === b.businessType);
+            const popBusinessKpis = prevBusiness ? calculatePeriodOverPeriod(b.kpis, prevBusiness.kpis) : b.kpis;
+            return {
+                businessType: b.businessType,
+                kpis: popBusinessKpis,
+                vcr: popBusinessKpis.variable_cost_ratio
+            };
+        });
+        
         return {
             periodId: current.periodId,
             periodLabel: current.periodLabel,
             endDate: getEndDateFromPeriodId(current.periodId),
             ytd_kpis: current.kpis,
             pop_kpis: pop_kpis,
+            ytd_byBusinessType: current.byBusinessType,
+            pop_byBusinessType: pop_byBusinessType,
             vcr: current.kpis.variable_cost_ratio,
         };
     }).filter(Boolean) as TrendData[];

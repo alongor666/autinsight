@@ -57,7 +57,7 @@ export default function DashboardPage() {
             businessTypes,
             currentPeriodId: searchParams.get('p') || latestPeriod,
             comparePeriodId: searchParams.get('cp') || previousPeriod,
-            analysisMode: (searchParams.get('m') as AnalysisMode) || 'ytd',
+            analysisMode: (searchParams.get('m') as AnalysisMode) || 'pop', // Default to pop
             selectedBusinessTypes: searchParams.getAll('bt') || [],
             error: null,
           }));
@@ -114,6 +114,7 @@ export default function DashboardPage() {
       setState(s => ({ ...s, processedData: pData, trendData: tData, status: 'ready' }));
     } catch (e) {
       const errorMessage = e instanceof Error ? e.message : "未知的处理错误";
+      console.error("Error during data processing:", e);
       toast({
         variant: "destructive",
         title: "数据处理异常",
