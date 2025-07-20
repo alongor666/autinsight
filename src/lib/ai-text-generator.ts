@@ -2,7 +2,7 @@
 
 import { formatKpiValue, getComparisonMetrics, safeDivide } from "./data";
 import { KPIS, KPI_GRID_LAYOUT } from "./kpi-config";
-import type { DashboardState, ProcessedBusinessData, KpiKey, PeriodSummary } from "./types";
+import type { DashboardState, ProcessedBusinessData, KpiKey, PeriodSummary, DashboardData } from "./types";
 
 interface AiTextGeneratorParams extends DashboardState {
   activeChart: string;
@@ -72,7 +72,7 @@ const findNegativeTrends = (params: AiTextGeneratorParams): { kpiId: KpiKey; imp
     const { processedData } = params;
     if (!processedData) return [];
 
-    const kpisToEvaluate: KpiKey[] = ['variable_cost_ratio', 'loss_ratio', 'marginal_contribution_amount', 'total_loss_amount', 'claim_count'];
+    const kpisToEvaluate: KpiKey[] = ['variable_cost_ratio', 'loss_ratio', 'marginal_contribution_amount', 'total_loss_amount', 'claim_count', 'premium_achievement_rate'];
     
     return kpisToEvaluate.map(kpiId => {
         const kpi = KPIS[kpiId];
@@ -98,42 +98,65 @@ const findNegativeTrends = (params: AiTextGeneratorParams): { kpiId: KpiKey; imp
     }).filter(trend => trend.isWorse && trend.impact > 0);
 };
 
-const findTopContributors = (params: AiTextGeneratorParams, targetKpi: KpiKey): ProcessedBusinessData[] => {
-    const { processedData, compareSummary } = params.processedData!;
-    if (!processedData) return [];
+const findTopContributors = (
+    processedData: DashboardData, 
+    targetKpi: KpiKey
+): ProcessedBusinessData[] => {
+    if (!processedData?.byBusinessType) return [];
 
-    const compareMap = new Map(compareSummary.byBusinessType.map(d => [d.businessType, d]));
+    const { byBusinessType: currentPeriodBusinessData, compareSummary } = processedData;
+    const compareBusinessMap = new Map(compareSummary.byBusinessType.map(d => [d.businessType, d]));
 
-    const businessDataWithDiffs = processedData.byBusinessType.map(currentData => {
-        const compareData = compareMap.get(currentData.businessType);
+    const businessDataWithDiffs = currentPeriodBusinessData.map(currentData => {
+        const compareData = compareBusinessMap.get(currentData.businessType);
         const currentValue = currentData.kpis[targetKpi];
         const compareValue = compareData ? compareData.kpis[targetKpi] : 0;
         const diff = currentValue - compareValue;
         return { ...currentData, diff };
     });
 
-    // Sort by the absolute impact of the difference, putting negative changes (if relevant) first
-    businessDataWithDiffs.sort((a, b) => {
-        const kpi = KPIS[targetKpi];
-        // If lower is better, a positive diff is worse, so sort by descending diff
-        if (kpi.positiveChangeIs === 'decrease') {
-            return b.diff - a.diff;
-        }
-        // If higher is better, a negative diff is worse, so sort by ascending diff
-        return a.diff - b.diff;
-    });
+    // 默认排序逻辑：寻找绝对值变化最大的贡献者
+    let sortFunction = (a: { diff: number }, b: { diff: number }) => Math.abs(b.diff) - Math.abs(a.diff);
+
+    // 场景化逻辑：如果问题是保费达成率恶化，则寻找跟单保费下降最多的业务
+    if (targetKpi === 'premium_achievement_rate' && processedData.summary.dynamicKpiId === 'premium_achievement_rate') {
+        const premiumWrittenKey: KpiKey = 'premium_written';
+        const businessDataWithPremiumDiffs = currentPeriodBusinessData.map(currentData => {
+            const compareData = compareBusinessMap.get(currentData.businessType);
+            const currentValue = currentData.kpis[premiumWrittenKey];
+            const compareValue = compareData ? compareData.kpis[premiumWrittenKey] : 0;
+            const diff = currentValue - compareValue; // 我们关心下降，所以是直接的差值
+            return { ...currentData, diff };
+        });
+        
+        // 排序：寻找diff最小（即下降最多）的业务
+        businessDataWithPremiumDiffs.sort((a, b) => a.diff - b.diff);
+        return businessDataWithPremiumDiffs.slice(0, 3);
+    }
+    
+    // 默认排序：根据指标的好坏趋势决定是升序还是降序
+    const kpi = KPIS[targetKpi];
+    if (kpi.positiveChangeIs === 'decrease') {
+        // "越低越好"的指标，diff越大越差
+        sortFunction = (a, b) => b.diff - a.diff;
+    } else {
+        // "越高越好"的指标，diff越小越差
+        sortFunction = (a, b) => a.diff - b.diff;
+    }
+
+    businessDataWithDiffs.sort(sortFunction);
     
     return businessDataWithDiffs.slice(0, 3);
 }
 
 const generateDiagnosticReport = (params: AiTextGeneratorParams) => {
+    if (!params.processedData) return "";
+    
     const negativeTrends = findNegativeTrends(params);
     
-    // Prioritize claim count increase in PoP mode as per user request
     if (params.analysisMode === 'pop') {
         const claimCountTrend = negativeTrends.find(t => t.kpiId === 'claim_count');
         if (claimCountTrend) {
-            // Move claim count to the front to be picked as the primary issue
             negativeTrends.sort((a, b) => a.kpiId === 'claim_count' ? -1 : b.kpiId === 'claim_count' ? 1 : 0);
         }
     }
@@ -144,13 +167,12 @@ const generateDiagnosticReport = (params: AiTextGeneratorParams) => {
 `;
     }
 
-    // Sort by impact to find the "worst" trend
     negativeTrends.sort((a,b) => b.impact - a.impact);
     const primaryTrend = negativeTrends[0];
     const { kpiId, change } = primaryTrend;
-
     const kpiDef = KPIS[kpiId];
-    const topContributors = findTopContributors(params, kpiId);
+
+    const topContributors = findTopContributors(params.processedData, kpiId);
 
     let report = `
 ## 3. 智能诊断与分析建议
@@ -176,9 +198,18 @@ const generateDiagnosticReport = (params: AiTextGeneratorParams) => {
         
         report += `| **${business.businessType}** | | | | |\n`;
         
-        const kpisForDrillDown: KpiKey[] = [kpiId, 'premium_written', 'total_loss_amount', 'variable_cost_ratio', 'marginal_contribution_amount'];
+        const kpisForDrillDown: KpiKey[] = [
+            kpiId === 'premium_achievement_rate' ? 'premium_written' : kpiId, 
+            'premium_written', 
+            'total_loss_amount', 
+            'variable_cost_ratio', 
+            'marginal_contribution_amount'
+        ];
+        // Ensure unique kpis
+        const uniqueKpis = [...new Set(kpisForDrillDown)];
 
-        kpisForDrillDown.forEach(drillDownKpiId => {
+
+        uniqueKpis.forEach(drillDownKpiId => {
             if (!KPIS[drillDownKpiId]) return;
             const currentValue = business.kpis[drillDownKpiId];
             const compareValue = compareData ? compareData.kpis[drillDownKpiId] : 0;
