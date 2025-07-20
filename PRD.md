@@ -114,7 +114,7 @@ totals_for_period (周期总计信息，可能为JSON字符串)
 
 ### 6.1. 核心颜色系统 (Core Color System)
 
-应用中的颜色是传递信息的关键工具，而非纯粹的装饰。为了确保信息传达的准确性和一致性，我们定义了两种核心的、由数据驱动的动态颜色逻辑。
+应用中的颜色是传递信息的关键工具，而非纯粹的装饰。为了确保信息传达的准确性和一致性，我们定义了三种核心的、由数据驱动的动态颜色逻辑。
 
 #### 6.1.1. 动态风险色 (Dynamic Risk Color)
 
@@ -142,17 +142,22 @@ totals_for_period (周期总计信息，可能为JSON字符串)
     -   **绿色**: 代表积极变化（如利润增长、成本下降）。
     -   **红色**: 代表负面变化（如利润下降、成本上升）。
     -   **灰色**: 无变化。
-    -   **蓝色 (Accent)**: 新增项。
 -   **判断依据**: 每个KPI在 `src/lib/kpi-config.ts` 中都定义了 `positiveChangeIs` 属性 (`'increase'` 或 `'decrease'`)。系统会比较当前值和对比值的差异，并结合此属性来判断变化是“更好”还是“更差”。
 -   **应用范围**:
     -   **仅限于** KPI核心指标看板 (`KpiCard`) 中描述变化的文本，例如 `+1.5 p.p. (+10.5%)`。
 
-#### 6.1.3. 逻辑与优先级 (Logic & Priority)
+#### 6.1.3. KPI状态背景色 (KPI Status Background Color)
 
--   **明确分工，无直接冲突**:
-    -   **动态风险色**：其**唯一目的**是反映**单个业务线**的健康度。
-    -   **绩效指示色**：其**唯一目的**是反映指标**随时间的变化趋势**。
--   **优先级原则**: 在任何UI设计或功能迭代中，如出现潜在的颜色逻辑冲突，应遵循此优先级：**代表业务线自身健康度的“动态风险色”拥有更高的视觉优先级**。因为识别业务风险是本仪表盘的核心价值。
+-   **目标**: 反映**单个KPI的当前健康状态**。
+-   **实现逻辑**: `src/lib/colors.ts` -> `getKpiCardStatus()` + `src/components/dashboard/kpi-card.tsx`
+-   **颜色规则**:
+    -   **卓越状态**: 绿色背景
+    -   **健康状态**: 蓝色背景
+    -   **警告状态**: 黄色背景
+    -   **危险状态**: 红色背景
+-   **判断依据**: 每个核心KPI（如`变动成本率`、`保费达成率`）都有预设的、符合业务直觉的阈值。系统根据当前值落在哪一个区间来决定其状态。
+-   **应用范围**:
+    -   **仅限于** KPI核心指标看板 (`KpiCard`) 的卡片背景。
 
 ### 6.2. 布局 (Layout)
 自上而下的信息架构。顶部固定品牌标识和用户操作入口，下方粘性固定全局筛选器，核心内容区可滚动。
@@ -193,7 +198,8 @@ F-REQ-04: 全局筛选器 (Global Filters): 提供周期选择、业务类型筛
 详见模块文档: [[docs/global-filters.md]]
 
 7.3. 功能模块
-F-REQ-05: KPI核心指标看板 (KPI Grid): 以 4x4 网格展示 16 个核心指标卡片，数据来自用户上传数据计算。
+F-REQ-05: KPI核心指标看板 (KPI Grid): 
+以 4x4 网格展示核心指标卡片。布局经过精心设计，分为一、二、三级指标，并将“保费达成率”作为核心战略指标。当用户筛选“车险整体”时，动态显示“保费达成率”；筛选部分业务时，则显示“保费占比”。
 
 详见模块文档: [[docs/kpi-grid.md]]
 
@@ -234,13 +240,14 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 本项目已针对 Firebase 进行了优化，需通过 Firebase CLI 进行部署。
 
 ### 8.1. 核心配置文件
-- **`firebase.json`**: 这是 Firebase 的核心配置文件，它告诉 Firebase CLI 如何部署您的应用。我们的配置利用了 Firebase 对 Next.js 的框架感知托管能力，能自动处理构建和后端函数。
+- **`firebase.json`**: 这是 Firebase 的核心配置文件。对于我们的纯静态导出项目，它被配置为将构建后的 `out` 目录作为部署源。
 - **`.firebaserc`**: 此文件用于定义项目别名，将您的本地代码库连接到特定的 Firebase 项目。
 
 ### 8.2. 部署流程
 1. **安装 Firebase CLI**: 如果您尚未安装，请根据官方文档 [[docs/firebase-cli.md]] 进行安装和登录。
 2. **初始化连接**: 在项目根目录下，使用 `firebase use --add` 命令将您的本地项目与您的 Firebase 项目ID关联起来。
-3. **执行部署**: 运行 `firebase deploy` 命令。CLI 将读取 `firebase.json` 配置，自动构建您的Next.js应用，并将其部署到 Firebase Hosting。
+3. **构建应用**: 运行 `npm run build` 命令，Next.js会将所有静态文件生成到 `out` 目录。
+4. **执行部署**: 运行 `firebase deploy --only hosting` 命令。CLI 将读取 `firebase.json` 配置，将 `out` 目录的内容上传到 Firebase Hosting。
 
 详见部署指南: [[docs/deployment.md]]
 
@@ -269,6 +276,8 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 | 边际贡献率 | marginal_contribution_ratio | 100 - variable_cost_ratio | % | 越高越好 |
 | 边贡额 | marginal_contribution_amount | premium_earned * (marginal_contribution_ratio / 100) | 万元 | 越高越好 |
 | 保费占比 | premium_share | (当前业务范围premium_written / 全部业务premium_written) * 100 | % | 越高越好 |
+| 保费达成率 | premium_achievement_rate | (累计跟单保费 / 42000万) * 100。仅在选择车险整体时计算和显示。 | % | 越高越好 |
+| 时间进度 | time_progress | (2025年已过去天数 / 365) * 100。用于内部计算保费达成率状态。 | % | 越高越好 |
 | 商业险平均自主系数 | avg_commercial_index | (数据源) | - | 越低越好 |
 
 10. AI协作准则与要求
@@ -290,4 +299,3 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 存储位置: 所有已解决问题的结构化分析文档，都以独立的 Markdown 文件形式，统一存储在项目的 /docs/issue-kb/ 目录下。
 
 详细规范: 关于问题记录的统一模板、标签系统、和具体操作流程，请参考知识库的入口文档：[[docs/issue-kb/troublesolve.md]]。
-

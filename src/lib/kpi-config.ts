@@ -51,6 +51,8 @@ export const KPI_GRID_LAYOUT: KpiKey[] = [
   'claim_count', 'avg_loss_per_case', 'claim_frequency', 'avg_premium_per_policy',
 ];
 
-export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type !== 'index' || k.id === 'avg_commercial_index').map(k => k.id);
+export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)
+  .filter(k => k.id !== 'avg_commercial_index' && k.id !== 'time_progress')
+  .map(k => k.id);
 
 export const DONUT_PARETO_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count').map(k => k.id);

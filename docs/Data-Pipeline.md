@@ -3,15 +3,16 @@
 
 模块负责人: TBD
 
-最后更新: 2025-07-07
+最后更新: 2025-07-08
 
-文档版本: v1.3.0
+文档版本: v1.4.0
 
 变更记录:
 - v1.0.0 - 初始创建 by AI Guardian
 - v1.1.0 - 更新为纯前端、用户数据驱动模式，移除所有后端通信。
 - v1.2.0 - 根据最新PRD和KPI字典，优化数据模型和计算逻辑描述。
 - v1.3.0 - 明确数据管道在新的 localStorage 架构下的角色。
+- v1.4.0 - 新增“保费达成率”和“时间进度”两大核心KPI的计算逻辑。
 
 ## 1. 核心目标 (Core Objective)
 作为 InsurDash 的**纯逻辑“数据处理引擎”**，本模块的核心职责是接收由上层业务逻辑（`DashboardPage`）传入的原始数据数组，并对其执行所有 KPI 指标的计算、处理和转换。
@@ -39,11 +40,13 @@
   - **模式适配**: 根据 `analysisMode` (ytd, pop, comparison) 智能适配数据口径。
   - **KPI 计算**: 对每个业务线的数据调用 `calculateKpis` 函数。
   - **数据聚合**: 对筛选后的所有业务线数据进行聚合。
+  - **动态指标决策**: 根据用户选择的业务范围是否为“车险整体”，决定最终输出的动态KPI是`premium_achievement_rate`还是`premium_share`。
   - **结构化输出**: 返回一个结构化的 `DashboardData` 对象。
 
 - `processTrendData(allRawData, ...)`: 专门为趋势图处理数据。它接收完整的原始数据集和筛选条件，计算出用于图表的时间序列数据。
 
 - `calculateKpis(singleRawDataRow)`: **核心计算引擎**。接收单条 `RawBusinessData`，根据 `kpi-config.ts` 的定义，精确计算并返回所有核心 KPI 的值。
+  - **新增**：包含了对 `premium_achievement_rate` 和 `time_progress` 的计算逻辑。
 
 - `aggregateRawData(...)`, `calculatePeriodOverPeriod(...)`: 辅助聚合和计算函数。
 

@@ -48,7 +48,7 @@ export default function DataTable() {
     setSortConfig({ key, direction });
   };
   
-  const headers = ['businessType', ...KPI_GRID_LAYOUT] as const;
+  const headers = ['businessType', ...KPI_GRID_LAYOUT, 'premium_achievement_rate'] as const;
 
   return (
     <Card>
