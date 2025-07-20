@@ -102,9 +102,9 @@ const findTopContributors = (
     processedData: DashboardData, 
     targetKpi: KpiKey
 ): ProcessedBusinessData[] => {
-    if (!processedData?.byBusinessType) return [];
-
     const { byBusinessType, summary, compareSummary } = processedData;
+    if (!byBusinessType || !compareSummary?.byBusinessType) return [];
+
     const compareBusinessMap = new Map(compareSummary.byBusinessType.map(d => [d.businessType, d]));
 
     const calculateDiffs = (kpi: KpiKey) => 
@@ -118,12 +118,10 @@ const findTopContributors = (
     switch (targetKpi) {
         case 'premium_achievement_rate': {
             if (summary.dynamicKpiId !== 'premium_achievement_rate') {
-                // Fallback to default if not in "overall" view
                 break;
             }
             const premiumDiffs = calculateDiffs('premium_written');
-            // Find businesses with the largest drop in premium
-            premiumDiffs.sort((a, b) => a.diff - b.diff);
+            premiumDiffs.sort((a, b) => a.diff - b.diff); // Find largest drop
             return premiumDiffs.slice(0, 3);
         }
 
@@ -133,22 +131,18 @@ const findTopContributors = (
             const expenseRatioChange = summary.kpis.expense_ratio - compareSummary.kpis.expense_ratio;
 
             let diffs;
-            // If loss ratio increased more, it's the primary driver. Find contributors to loss amount increase.
             if (lossRatioChange > expenseRatioChange) {
                 diffs = calculateDiffs('total_loss_amount');
-                 // Higher loss amount diff is worse
-                diffs.sort((a, b) => b.diff - a.diff);
+                diffs.sort((a, b) => b.diff - a.diff); // Higher loss amount diff is worse
             } else {
-            // Otherwise, expense ratio is the driver. Find contributors to expense amount increase.
                 diffs = calculateDiffs('expense_amount');
-                // Higher expense amount diff is worse
-                diffs.sort((a, b) => b.diff - a.diff);
+                diffs.sort((a, b) => b.diff - a.diff); // Higher expense amount diff is worse
             }
             return diffs.slice(0, 3);
         }
     }
     
-    // Default logic for other KPIs (like total_loss_amount, claim_count, etc.)
+    // Default logic for other KPIs
     const diffs = calculateDiffs(targetKpi);
     const kpi = KPIS[targetKpi];
     if (kpi.positiveChangeIs === 'decrease') {
@@ -156,7 +150,7 @@ const findTopContributors = (
         diffs.sort((a, b) => b.diff - a.diff);
     } else {
         // "越高越好"的指标，diff越小越差
-        diffs.sort((a, b) => a.diff - b.diff);
+        diffs.sort((a, b) => a.diff - a.diff);
     }
     return diffs.slice(0, 3);
 }
@@ -186,6 +180,13 @@ const generateDiagnosticReport = (params: AiTextGeneratorParams) => {
 
     const topContributors = findTopContributors(params.processedData, kpiId);
 
+    if (topContributors.length === 0) {
+        return `## 3. 智能诊断与分析建议
+本次分析发现，当前最值得关注的核心问题是 **“${kpiDef.name}”** 的恶化，${kpiDef.positiveChangeIs === 'decrease' ? '上升' : '下降'}了 **${change.replace('+', '')}**。
+但未能定位到具体的业务贡献者。
+`;
+    }
+
     let report = `
 ## 3. 智能诊断与分析建议
 
@@ -206,6 +207,7 @@ const generateDiagnosticReport = (params: AiTextGeneratorParams) => {
 `;
 
     topContributors.forEach(business => {
+        if (!business) return;
         const compareData = params.processedData?.compareSummary.byBusinessType.find(d => d.businessType === business.businessType);
         
         report += `| **${business.businessType}** | | | | |\n`;

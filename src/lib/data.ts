@@ -179,7 +179,7 @@ export const extractFilterOptions = (rawData: RawBusinessData[]) => {
   };
 };
 
-const processPeriodData = (rawData: RawBusinessData[], totalPremiumInScope: number, dynamicKpiId: KpiKey): { byBusinessType: ProcessedBusinessData[], summary: PeriodSummary } => {
+const processPeriodData = (rawData: RawBusinessData[], totalPremiumInScope: number, dynamicKpiId: KpiKey): PeriodSummary => {
     const byBusinessType = rawData.map(d => {
         const kpis = calculateKpis(d, totalPremiumInScope);
         return {
@@ -192,13 +192,12 @@ const processPeriodData = (rawData: RawBusinessData[], totalPremiumInScope: numb
     const summaryData = aggregateRawData(rawData);
     const summaryKpis = calculateKpis(summaryData, totalPremiumInScope);
     
-    const summary: PeriodSummary = {
+    return {
         periodId: rawData.length > 0 ? rawData[0].period_id : '',
         kpis: summaryKpis,
         dynamicKpiId: dynamicKpiId,
+        byBusinessType: byBusinessType
     };
-
-    return { byBusinessType, summary };
 };
 
 
@@ -208,10 +207,10 @@ const getProcessedPeriodData = (
     businessTypeFilter: (d: RawBusinessData) => boolean, 
     totalPremiumAllTypesForScope: number,
     dynamicKpiId: KpiKey
-): { byBusinessType: ProcessedBusinessData[], summary: PeriodSummary } => {
+): PeriodSummary => {
     const zeroKpis = Object.values(KPIS).reduce((acc, kpi) => ({ ...acc, [kpi.id]: 0 }), {} as KpiValues);
     if (!periodId) {
-        return { byBusinessType: [], summary: { periodId: '', kpis: zeroKpis, dynamicKpiId: 'premium_share' } };
+        return { periodId: '', kpis: zeroKpis, dynamicKpiId: 'premium_share', byBusinessType: [] };
     }
     const rawDataForPeriod = allRawData.filter(d => d.period_id === periodId && businessTypeFilter(d));
     return processPeriodData(rawDataForPeriod, totalPremiumAllTypesForScope, dynamicKpiId);
@@ -243,35 +242,35 @@ export const processDashboardData = (
         const prevPeriodId = periods[currentIdx + 1]?.id;
         const prev2PeriodId = periods[currentIdx + 2]?.id;
 
-        const currentYtd = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
-        const prevYtd = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
-        const prev2Ytd = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+        const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+        const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+        const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
 
-        const currentPopSummary = calculatePeriodOverPeriod(currentYtd.summary.kpis, prevYtd.summary.kpis);
-        const comparePopSummary = calculatePeriodOverPeriod(prevYtd.summary.kpis, prev2Ytd.summary.kpis);
+        const currentPopSummaryKpis = calculatePeriodOverPeriod(currentYtdSummary.kpis, prevYtdSummary.kpis);
+        const comparePopSummaryKpis = calculatePeriodOverPeriod(prevYtdSummary.kpis, prev2YtdSummary.kpis);
 
-        const prevYtdBusinessMap = new Map(prevYtd.byBusinessType.map(b => [b.businessType, b.kpis]));
+        const prevYtdBusinessMap = new Map(prevYtdSummary.byBusinessType.map(b => [b.businessType, b.kpis]));
         const zeroKpis = Object.values(KPIS).reduce((acc, kpi) => ({ ...acc, [kpi.id]: 0 }), {} as KpiValues);
 
-        const byBusinessType = currentYtd.byBusinessType.map(b => {
+        const byBusinessType = currentYtdSummary.byBusinessType.map(b => {
             const prevKpis = prevYtdBusinessMap.get(b.businessType) || zeroKpis;
             return { ...b, kpis: calculatePeriodOverPeriod(b.kpis, prevKpis) };
         });
 
         return {
             byBusinessType,
-            summary: { ...currentYtd.summary, kpis: currentPopSummary },
-            compareSummary: { ...prevYtd.summary, kpis: comparePopSummary },
+            summary: { ...currentYtdSummary, kpis: currentPopSummaryKpis },
+            compareSummary: { ...prevYtdSummary, kpis: comparePopSummaryKpis },
         };
     }
   
-    const currentData = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
-    const compareData = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+    const currentDataSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+    const compareDataSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
 
     return {
-        byBusinessType: currentData.byBusinessType,
-        summary: currentData.summary,
-        compareSummary: compareData.summary,
+        byBusinessType: currentDataSummary.byBusinessType,
+        summary: currentDataSummary,
+        compareSummary: compareDataSummary,
     };
 };
 

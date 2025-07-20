@@ -56,6 +56,7 @@ export interface PeriodSummary {
   kpis: KpiValues;
   // 用于动态决定是显示“保费占比”还是“保费达成率”
   dynamicKpiId: KpiKey; 
+  byBusinessType: ProcessedBusinessData[];
 }
 
 export interface DashboardData {
