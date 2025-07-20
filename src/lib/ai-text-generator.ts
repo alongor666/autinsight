@@ -61,18 +61,16 @@ const getPeriodOverPeriodData = (params: AiTextGeneratorParams): { current: Peri
 };
 
 /**
- * Finds all macro-level KPIs that are worsening.
+ * Finds all macro-level KPIs that are worsening from a specific list.
  */
 const findWorseningTrends = (currentSummary: PeriodSummary, previousSummary: PeriodSummary): { text: string, kpiIds: KpiKey[] } => {
     let worseningKpis: { name: string; change: string, id: KpiKey }[] = [];
     
+    // Only evaluate the 5 core strategic KPIs
     const kpisToEvaluate: KpiKey[] = [
-        'premium_time_progress_achievement_rate',
-        'premium_written',
-        'claim_count',
-        'avg_premium_per_policy',
+        'marginal_contribution_ratio',
         'variable_cost_ratio',
-        'marginal_contribution_amount',
+        'premium_time_progress_achievement_rate',
         'loss_ratio',
         'expense_ratio'
     ];
@@ -81,17 +79,21 @@ const findWorseningTrends = (currentSummary: PeriodSummary, previousSummary: Per
         const kpi = KPIS[kpiId];
         if (!kpi) return;
 
-        const currentValue = currentSummary.kpis[kpiId];
-        const previousValue = previousSummary.kpis[kpiId];
+        // Special handling for the dynamic KPI
+        const idToCheck = kpiId === 'premium_time_progress_achievement_rate' ? currentSummary.dynamicKpiId : kpiId;
+        if(idToCheck === 'premium_share') return; // Don't evaluate premium_share for trends
+
+        const currentValue = currentSummary.kpis[idToCheck];
+        const previousValue = previousSummary.kpis[idToCheck];
         
         if (currentValue === null || previousValue === null || !isFinite(currentValue) || !isFinite(previousValue)) {
             return;
         }
 
-        const comparison = getComparisonMetrics(currentValue, previousValue, kpiId);
+        const comparison = getComparisonMetrics(currentValue, previousValue, idToCheck);
 
         if (comparison.isBetter === false) {
-            worseningKpis.push({ id: kpiId, name: kpi.name, change: `${comparison.change} ${comparison.changePerc}`.trim() });
+            worseningKpis.push({ id: idToCheck, name: KPIS[idToCheck].name, change: `${comparison.change} ${comparison.changePerc}`.trim() });
         }
     });
 
@@ -203,7 +205,6 @@ const generateLossRatioDrillDown = (
     return { text: markdown + '\n', kpiIds: Array.from(allKpiIds) };
 };
 
-
 const generateComprehensiveReport = (params: AiTextGeneratorParams): { text: string, kpiIds: KpiKey[] } => {
     const { current, previous } = getPeriodOverPeriodData(params);
     if (!current || !previous) {
@@ -215,38 +216,60 @@ const generateComprehensiveReport = (params: AiTextGeneratorParams): { text: str
 
     // 1. Macro Scan
     const trends = findWorseningTrends(current, previous);
-    if (trends.kpiIds.length > 0) {
-        report += "### 宏观恶化趋势扫描\n";
-        report += trends.text;
-        trends.kpiIds.forEach(id => allKpiIds.add(id));
-    } else {
-        report += trends.text;
+    report += "### 宏观恶化趋势扫描\n";
+    report += trends.text;
+    trends.kpiIds.forEach(id => allKpiIds.add(id));
+    if (trends.kpiIds.length === 0) {
         return { text: report, kpiIds: [] };
     }
+
 
     // 2. Micro Attribution
     report += '### 核心问题归因分析\n\n';
     
-    if (trends.kpiIds.includes('loss_ratio')) {
-        const result = generateLossRatioDrillDown(current, previous);
-        report += result.text;
-        result.kpiIds.forEach(id => allKpiIds.add(id));
-    }
-    
-    const simpleDrillDowns: {kpi: KpiKey, changeType: 'increase' | 'decrease'}[] = [
-        { kpi: 'premium_written', changeType: 'decrease' },
-        { kpi: 'claim_count', changeType: 'increase' },
-        { kpi: 'avg_premium_per_policy', changeType: 'decrease' },
-    ];
+    // Iterate through the identified worsening KPIs and apply specific drill-down logic
+    trends.kpiIds.forEach(kpiId => {
+        let result: { text: string, kpiIds: KpiKey[] } | null = null;
+        switch (kpiId) {
+            case 'loss_ratio':
+                result = generateLossRatioDrillDown(current, previous);
+                break;
+            case 'premium_time_progress_achievement_rate':
+                result = generateSimpleDrillDown('premium_written', 'decrease', current.byBusinessType, previous.byBusinessType);
+                break;
+            case 'variable_cost_ratio':
+                 // This is loss_ratio + expense_ratio. Let's find out which is the bigger driver.
+                const lossRatioComparison = getComparisonMetrics(current.kpis.loss_ratio, previous.kpis.loss_ratio, 'loss_ratio');
+                const expenseRatioComparison = getComparisonMetrics(current.kpis.expense_ratio, previous.kpis.expense_ratio, 'expense_ratio');
 
-    simpleDrillDowns.forEach(analysis => {
-        // Only run simple drill-down if it was identified as worsening and not handled by a complex one
-        if (trends.kpiIds.includes(analysis.kpi) && !allKpiIds.has(analysis.kpi)) {
-             const result = generateSimpleDrillDown(analysis.kpi, analysis.changeType, current.byBusinessType, previous.byBusinessType);
-             if (result.text) {
-                 report += result.text;
-                 result.kpiIds.forEach(id => allKpiIds.add(id));
-             }
+                // A simple heuristic: which one had a bigger percentage point increase?
+                if (lossRatioComparison.diff > expenseRatioComparison.diff) {
+                    report += `变动成本率的上升主要由 **${KPIS.loss_ratio.name}** 的恶化驱动。\n`;
+                    result = generateLossRatioDrillDown(current, previous);
+                } else {
+                    report += `变动成本率的上升主要由 **${KPIS.expense_ratio.name}** 的恶化驱动。\n`;
+                    result = generateSimpleDrillDown('expense_amount', 'increase', current.byBusinessType, previous.byBusinessType);
+                    allKpiIds.add('expense_amount');
+                }
+                break;
+             case 'marginal_contribution_ratio':
+                report += `边际贡献率的下降，根源在于 **${KPIS.variable_cost_ratio.name}** 的上升。\n`;
+                // We'll let variable_cost_ratio's own drill-down handle the rest if it's also in the list
+                break;
+            case 'expense_ratio':
+                result = generateSimpleDrillDown('expense_amount', 'increase', current.byBusinessType, previous.byBusinessType);
+                allKpiIds.add('expense_amount');
+                break;
+            // Add other core KPIs here if they have specific logic
+            default:
+                // Fallback for other potential core KPIs if added in the future
+                console.warn(`No specific drill-down logic for ${kpiId}.`);
+                break;
+        }
+
+        if (result) {
+            report += result.text;
+            result.kpiIds.forEach(id => allKpiIds.add(id));
         }
     });
 

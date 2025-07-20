@@ -29,7 +29,7 @@ export const KPIS: Record<KpiKey, Kpi> = {
   
   // 动态/内部 KPIs
   premium_share: { id: 'premium_share', name: '保费占比', shortName: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围跟单保费占总保费的比例。' },
-  premium_time_progress_achievement_rate: { id: 'premium_time_progress_achievement_rate', name: '保费时间进度达成率', shortName: '时间进度达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '保费达成率与时间进度的比值，反映保费任务完成进度是超前还是落后于时间。' },
+  premium_time_progress_achievement_rate: { id: 'premium_time_progress_achievement_rate', name: '保费时间进度达成率', shortName: '时间进度达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '保费达成进度与时间进度的比值（>100%代表超前），核心战略目标。' },
   
   // 不再展示的 KPI
   avg_commercial_index: { id: 'avg_commercial_index', name: '商业险平均自主系数', shortName: '自主系数', unit: '-', type: 'index', positiveChangeIs: 'decrease', description: '反映定价折扣力度，越低说明折扣越大。' },
@@ -39,14 +39,18 @@ export const KPIS: Record<KpiKey, Kpi> = {
 // 布局定义 (Layout Definitions)
 // =================================================================
 
-// 新的KPI看板布局
+// 新的、基于业务逻辑联动的战略性KPI看板布局
 export const KPI_GRID_LAYOUT: KpiKey[] = [
-  // --- 一级指标 ---
-  'marginal_contribution_ratio', 'variable_cost_ratio', 'premium_time_progress_achievement_rate', 'premium_earned_ratio',
-  // --- 二级指标 ---
-  'premium_written', 'marginal_contribution_amount', 'total_loss_amount', 'expense_amount',
-  'loss_ratio', 'expense_ratio', 'premium_earned', 'policy_count',
-  // --- 三级指标 ---
+  // --- 第一行: 核心战略与盈利能力 (一级指标) ---
+  'premium_time_progress_achievement_rate', 'marginal_contribution_ratio', 'variable_cost_ratio', 'premium_written',
+  
+  // --- 第二行: 盈利能力诊断 (边贡的构成) ---
+  'marginal_contribution_amount', 'premium_earned', 'total_loss_amount', 'expense_amount',
+
+  // --- 第三行: 成本结构诊断 (变动成本的构成) ---
+  'loss_ratio', 'expense_ratio', 'premium_earned_ratio', 'policy_count',
+
+  // --- 第四行: 赔付与定价诊断 (赔付率的构成) ---
   'claim_count', 'avg_loss_per_case', 'claim_frequency', 'avg_premium_per_policy',
 ];
 
