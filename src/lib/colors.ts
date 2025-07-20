@@ -99,9 +99,6 @@ export function getKpiCardStatus(kpiId: KpiKey, kpis: KpiValues): KpiStatus {
     const value = kpis[kpiId];
     if (value === null || value === undefined || !isFinite(value)) return 'neutral';
 
-    const kpi = KPIS[kpiId];
-    const isGoodWhenHigh = kpi.positiveChangeIs === 'increase';
-
     switch (kpiId) {
         case 'variable_cost_ratio':
             if (value <= 85) return 'excellent';
@@ -123,11 +120,12 @@ export function getKpiCardStatus(kpiId: KpiKey, kpis: KpiValues): KpiStatus {
 
         case 'premium_achievement_rate':
             const timeProgress = kpis.time_progress;
+            if (timeProgress === null || timeProgress === undefined) return 'neutral';
             const diff = value - timeProgress;
-            if (diff >= 5) return 'excellent';
-            if (diff >= -2) return 'healthy';
-            if (diff >= -10) return 'warning';
-            return 'danger';
+            if (diff >= 5) return 'excellent';    // 达成率超过时间进度5个点及以上
+            if (diff >= -2) return 'healthy';     // 达成率紧跟或略微落后时间进度
+            if (diff >= -10) return 'warning';    // 达成率落后时间进度超过2个点
+            return 'danger';                      // 达成率严重落后时间进度
 
         default:
             return 'neutral';

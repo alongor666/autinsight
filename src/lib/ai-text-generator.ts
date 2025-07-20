@@ -2,7 +2,7 @@
 
 import { formatKpiValue, getComparisonMetrics, safeDivide } from "./data";
 import { KPIS, KPI_GRID_LAYOUT } from "./kpi-config";
-import type { DashboardState, ProcessedBusinessData, KpiKey } from "./types";
+import type { DashboardState, ProcessedBusinessData, KpiKey, PeriodSummary } from "./types";
 
 interface AiTextGeneratorParams extends DashboardState {
   activeChart: string;
@@ -20,14 +20,16 @@ const generateHeader = (params: AiTextGeneratorParams) => {
       analysisTitle = `YTD分析: ${currentPeriodLabel} vs ${comparePeriodId}`;
       break;
     case 'pop':
-      analysisTitle = `当期分析: ${currentPeriodLabel} vs 上一期`;
+      analysisTitle = `当周分析: ${currentPeriodLabel} vs 上一期`;
       break;
     case 'comparison':
       analysisTitle = `自定义对比: ${currentPeriodLabel} vs ${comparePeriodLabel}`;
       break;
   }
 
-  const businessScope = selectedBusinessTypes.length === 0 ? '所有业务' : selectedBusinessTypes.join(', ');
+  const businessScope = selectedBusinessTypes.length === 0 || selectedBusinessTypes.length === params.businessTypes.length 
+    ? '所有业务 (车险整体)' 
+    : selectedBusinessTypes.join(', ');
 
   return `
 # 车险经营分析报告
@@ -49,7 +51,7 @@ const generateKpiTable = (params: AiTextGeneratorParams) => {
     const layout = [...KPI_GRID_LAYOUT];
     const dynamicKpiId = processedData.summary.dynamicKpiId;
     const placeholderIndex = layout.findIndex(id => id === 'premium_achievement_rate' || id === 'premium_share');
-    if (placeholderIndex !== -1) {
+    if (placeholderIndex !== -1 && dynamicKpiId) {
       layout[placeholderIndex] = dynamicKpiId;
     }
 
@@ -66,81 +68,95 @@ const generateKpiTable = (params: AiTextGeneratorParams) => {
     return table;
 };
 
-const findWorstPerformingKpi = (params: AiTextGeneratorParams): { worstKpi: KpiKey, impact: number } | null => {
-    const { processedData } = params;
-    if (!processedData) return null;
-
-    let worstKpi: KpiKey | null = null;
-    let maxNegativeImpact = -Infinity;
-
-    const kpisToEvaluate: KpiKey[] = ['variable_cost_ratio', 'loss_ratio', 'marginal_contribution_amount', 'total_loss_amount'];
-
-    kpisToEvaluate.forEach(kpiId => {
-        const kpi = KPIS[kpiId];
-        const current = processedData.summary.kpis[kpiId];
-        const compare = processedData.compareSummary.kpis[kpiId];
-        const diff = current - compare;
-
-        // Normalize impact: for ratios, it's the percentage point change. for amounts, it's the relative change.
-        let impact = 0;
-        if (kpi.type === 'ratio') {
-            impact = diff;
-        } else {
-            impact = safeDivide(diff, Math.abs(compare));
-        }
-
-        // If the change is for the worse, check if it's the most impactful so far
-        const isWorse = (kpi.positiveChangeIs === 'increase' && impact < 0) || (kpi.positiveChangeIs === 'decrease' && impact > 0);
-        if (isWorse && Math.abs(impact) > maxNegativeImpact) {
-            maxNegativeImpact = Math.abs(impact);
-            worstKpi = kpiId;
-        }
-    });
-    
-    return worstKpi ? { worstKpi, impact: maxNegativeImpact } : null;
-}
-
-
-const findTopContributors = (params: AiTextGeneratorParams, targetKpi: KpiKey): ProcessedBusinessData[] => {
+const findNegativeTrends = (params: AiTextGeneratorParams): { kpiId: KpiKey; impact: number; change: string; isWorse: boolean }[] => {
     const { processedData } = params;
     if (!processedData) return [];
 
+    const kpisToEvaluate: KpiKey[] = ['variable_cost_ratio', 'loss_ratio', 'marginal_contribution_amount', 'total_loss_amount', 'claim_count'];
+    
+    return kpisToEvaluate.map(kpiId => {
+        const kpi = KPIS[kpiId];
+        const current = processedData.summary.kpis[kpiId];
+        const compare = processedData.compareSummary.kpis[kpiId];
+        const comparison = getComparisonMetrics(current, compare, kpiId);
+
+        let impact = 0;
+        if (kpi.type === 'ratio') {
+            impact = comparison.diff; // For ratios, absolute change is a good measure of impact
+        } else if (compare !== 0) {
+            impact = safeDivide(comparison.diff, Math.abs(compare)); // For amounts, relative change
+        } else {
+            impact = comparison.diff > 0 ? Infinity : 0; // New costs/claims are high impact
+        }
+
+        return {
+            kpiId,
+            impact: Math.abs(impact),
+            change: comparison.change,
+            isWorse: comparison.isBetter === false
+        };
+    }).filter(trend => trend.isWorse && trend.impact > 0);
+};
+
+const findTopContributors = (params: AiTextGeneratorParams, targetKpi: KpiKey): ProcessedBusinessData[] => {
+    const { processedData, compareSummary } = params.processedData!;
+    if (!processedData) return [];
+
+    const compareMap = new Map(compareSummary.byBusinessType.map(d => [d.businessType, d]));
+
     const businessDataWithDiffs = processedData.byBusinessType.map(currentData => {
-        const compareData = params.processedData?.compareSummary.byBusinessType.find(d => d.businessType === currentData.businessType);
+        const compareData = compareMap.get(currentData.businessType);
         const currentValue = currentData.kpis[targetKpi];
         const compareValue = compareData ? compareData.kpis[targetKpi] : 0;
         const diff = currentValue - compareValue;
         return { ...currentData, diff };
     });
 
-    // Sort by the absolute impact of the difference
-    businessDataWithDiffs.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+    // Sort by the absolute impact of the difference, putting negative changes (if relevant) first
+    businessDataWithDiffs.sort((a, b) => {
+        const kpi = KPIS[targetKpi];
+        // If lower is better, a positive diff is worse, so sort by descending diff
+        if (kpi.positiveChangeIs === 'decrease') {
+            return b.diff - a.diff;
+        }
+        // If higher is better, a negative diff is worse, so sort by ascending diff
+        return a.diff - b.diff;
+    });
     
     return businessDataWithDiffs.slice(0, 3);
 }
 
 const generateDiagnosticReport = (params: AiTextGeneratorParams) => {
-    const worstStat = findWorstPerformingKpi(params);
-    if (!worstStat) {
-        return `
-## 3. 诊断分析
+    const negativeTrends = findNegativeTrends(params);
+    
+    // Prioritize claim count increase in PoP mode as per user request
+    if (params.analysisMode === 'pop') {
+        const claimCountTrend = negativeTrends.find(t => t.kpiId === 'claim_count');
+        if (claimCountTrend) {
+            // Move claim count to the front to be picked as the primary issue
+            negativeTrends.sort((a, b) => a.kpiId === 'claim_count' ? -1 : b.kpiId === 'claim_count' ? 1 : 0);
+        }
+    }
+
+    if (negativeTrends.length === 0) {
+        return `## 3. 智能诊断与分析建议
 未发现明显恶化的核心指标，整体运营状况平稳。
 `;
     }
 
-    const { worstKpi } = worstStat;
-    const kpiDef = KPIS[worstKpi];
-    const topContributors = findTopContributors(params, worstKpi);
+    // Sort by impact to find the "worst" trend
+    negativeTrends.sort((a,b) => b.impact - a.impact);
+    const primaryTrend = negativeTrends[0];
+    const { kpiId, change } = primaryTrend;
 
-    const currentOverall = params.processedData!.summary.kpis[worstKpi];
-    const compareOverall = params.processedData!.compareSummary.kpis[worstKpi];
-    const overallChange = getComparisonMetrics(currentOverall, compareOverall, worstKpi);
+    const kpiDef = KPIS[kpiId];
+    const topContributors = findTopContributors(params, kpiId);
 
     let report = `
 ## 3. 智能诊断与分析建议
 
 ### 诊断摘要
-本次分析发现，当前最值得关注的核心问题是 **“${kpiDef.name}”** 的恶化，${kpiDef.positiveChangeIs === 'decrease' ? '上升' : '下降'}了 **${overallChange.change.replace('+', '')}**。
+本次分析发现，当前最值得关注的核心问题是 **“${kpiDef.name}”** 的恶化，${kpiDef.positiveChangeIs === 'decrease' ? '上升' : '下降'}了 **${change.replace('+', '')}**。
 
 经下钻分析，导致此问题的**前三大影响业务**为：
 1.  **${topContributors[0]?.businessType || 'N/A'}**
@@ -158,16 +174,16 @@ const generateDiagnosticReport = (params: AiTextGeneratorParams) => {
     topContributors.forEach(business => {
         const compareData = params.processedData?.compareSummary.byBusinessType.find(d => d.businessType === business.businessType);
         
-        report += `| **${business.businessType}** | | | | |\n`; // Main row for business type
+        report += `| **${business.businessType}** | | | | |\n`;
         
-        const kpisForDrillDown: KpiKey[] = [worstKpi, 'premium_written', 'total_loss_amount', 'variable_cost_ratio', 'marginal_contribution_amount'];
+        const kpisForDrillDown: KpiKey[] = [kpiId, 'premium_written', 'total_loss_amount', 'variable_cost_ratio', 'marginal_contribution_amount'];
 
-        kpisForDrillDown.forEach(kpiId => {
-            if (!KPIS[kpiId]) return;
-            const currentValue = business.kpis[kpiId];
-            const compareValue = compareData ? compareData.kpis[kpiId] : 0;
-            const change = getComparisonMetrics(currentValue, compareValue, kpiId);
-            report += `| | ${KPIS[kpiId].name} | ${formatKpiValue(currentValue, kpiId)} | ${formatKpiValue(compareValue, kpiId)} | ${change.change} |\n`;
+        kpisForDrillDown.forEach(drillDownKpiId => {
+            if (!KPIS[drillDownKpiId]) return;
+            const currentValue = business.kpis[drillDownKpiId];
+            const compareValue = compareData ? compareData.kpis[drillDownKpiId] : 0;
+            const metricChange = getComparisonMetrics(currentValue, compareValue, drillDownKpiId);
+            report += `| | ${KPIS[drillDownKpiId].name} | ${formatKpiValue(currentValue, drillDownKpiId)} | ${formatKpiValue(compareValue, drillDownKpiId)} | ${metricChange.change} |\n`;
         });
     });
 
@@ -207,6 +223,9 @@ const generatePrompt = () => {
 
 
 export const generateAiAnalysisText = (params: AiTextGeneratorParams): string => {
+    if (params.status !== 'ready' || !params.processedData) {
+        return "数据尚未准备好，无法生成分析报告。";
+    }
     const header = generateHeader(params);
     const kpiTable = generateKpiTable(params);
     const diagnosticReport = generateDiagnosticReport(params);
