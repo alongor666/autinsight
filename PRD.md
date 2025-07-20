@@ -32,7 +32,7 @@ InsurDash 是一款安全、交互式、高性能的纯前端车险经营分析�
 
 5. 系统架构 (D-Architecture)
 5.1. 技术栈 (D-Tech Stack)
-前端: Next.js (App Router, 动态渲染模式), TypeScript, ShadCN UI, Tailwind CSS
+前端: Next.js (App Router, 纯静态导出模式), TypeScript, ShadCN UI, Tailwind CSS
 
 图表: Recharts
 
@@ -199,7 +199,7 @@ F-REQ-04: 全局筛选器 (Global Filters): 提供周期选择、业务类型筛
 
 7.3. 功能模块
 F-REQ-05: KPI核心指标看板 (KPI Grid): 
-以 4x4 网格展示核心指标卡片。布局经过精心设计，分为一、二、三级指标，并将“保费达成率”作为核心战略指标。当用户筛选“车险整体”时，动态显示“保费达成率”；筛选部分业务时，则显示“保费占比”。
+以 4x4 网格展示核心指标卡片。布局经过精心设计，分为一、二、三级指标，并将“保费达成率”作为核心战略指标。当用户筛选“车险整体”时，动态显示“保费达成率”；筛选部分业务时，则显示“保费占比”。卡片会为金额、件数等绝对值指标提供清晰的单位标识。
 
 详见模块文档: [[docs/kpi-grid.md]]
 
@@ -244,12 +244,9 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 - **`.firebaserc`**: 此文件用于定义项目别名，将您的本地代码库连接到特定的 Firebase 项目。
 
 ### 8.2. 部署流程
-1. **安装 Firebase CLI**: 如果您尚未安装，请根据官方文档 [[docs/firebase-cli.md]] 进行安装和登录。
-2. **初始化连接**: 在项目根目录下，使用 `firebase use --add` 命令将您的本地项目与您的 Firebase 项目ID关联起来。
-3. **构建应用**: 运行 `npm run build` 命令，Next.js会将所有静态文件生成到 `out` 目录。
-4. **执行部署**: 运行 `firebase deploy --only hosting` 命令。CLI 将读取 `firebase.json` 配置，将 `out` 目录的内容上传到 Firebase Hosting。
+我们为项目创建了一份详细、精准的部署指南，其中包含了从环境设置到最终上线的完整步骤。
 
-详见部署指南: [[docs/deployment.md]]
+**详见部署指南: [[docs/deployment.md]]**
 
 ### 8.3. Firebase CLI 参考 (Firebase CLI Reference)
 对于更高级的部署操作、本地模拟或CI/CD集成，您可以直接使用 Firebase 命令行工具 (CLI)。
@@ -260,6 +257,7 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 此字典定义所有核心业务指标的计算逻辑、单位和趋势判断。所有指标计算完全在前端基于用户上传并解析后的数据进行。
 
 | 指标名称 | 英文ID | 定义/计算逻辑 (基于用户上传并解析后的数据) | 单位 | 升降趋势 |
+| --- | --- | --- | --- | --- |
 | 跟单保费 | premium_written | (数据源) - Sum(business_data.premium_written) | 万元 | 越高越好 |
 | 满期保费 | premium_earned | (数据源) - Sum(business_data.premium_earned) | 万元 | 越高越好 |
 | 总赔款 | total_loss_amount | (数据源) - Sum(business_data.total_loss_amount) | 万元 | 越低越好 |
