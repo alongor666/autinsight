@@ -1,5 +1,7 @@
 // src/lib/colors.ts
 import type { Kpi } from './kpi-config';
+import { KPIS } from './kpi-config';
+import type { KpiKey, KpiValues } from './types';
 
 const lerp = (start: number, end: number, t: number) => start * (1 - t) + end * t;
 
@@ -83,4 +85,51 @@ export function getDynamicColorForDonutLegend(
   }
   
   return colorClass;
+}
+
+type KpiStatus = 'excellent' | 'healthy' | 'warning' | 'danger' | 'neutral';
+
+/**
+ * Determines the status of a KPI card based on its value and pre-defined thresholds.
+ * @param kpiId The ID of the KPI.
+ * @param kpis The full set of current KPI values.
+ * @returns A status string.
+ */
+export function getKpiCardStatus(kpiId: KpiKey, kpis: KpiValues): KpiStatus {
+    const value = kpis[kpiId];
+    if (value === null || value === undefined || !isFinite(value)) return 'neutral';
+
+    const kpi = KPIS[kpiId];
+    const isGoodWhenHigh = kpi.positiveChangeIs === 'increase';
+
+    switch (kpiId) {
+        case 'variable_cost_ratio':
+            if (value <= 85) return 'excellent';
+            if (value <= 90) return 'healthy';
+            if (value <= 94) return 'warning';
+            return 'danger';
+        
+        case 'marginal_contribution_ratio':
+            if (value >= 15) return 'excellent';
+            if (value >= 10) return 'healthy';
+            if (value >= 6) return 'warning';
+            return 'danger';
+
+        case 'loss_ratio':
+             if (value <= 60) return 'excellent';
+             if (value <= 70) return 'healthy';
+             if (value <= 80) return 'warning';
+             return 'danger';
+
+        case 'premium_achievement_rate':
+            const timeProgress = kpis.time_progress;
+            const diff = value - timeProgress;
+            if (diff >= 5) return 'excellent';
+            if (diff >= -2) return 'healthy';
+            if (diff >= -10) return 'warning';
+            return 'danger';
+
+        default:
+            return 'neutral';
+    }
 }

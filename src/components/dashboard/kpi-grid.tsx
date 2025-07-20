@@ -4,6 +4,7 @@
 import { useDashboard } from '@/hooks/use-dashboard';
 import KpiCard from './kpi-card';
 import { KPI_GRID_LAYOUT, KPIS } from '@/lib/kpi-config';
+import type { KpiKey } from '@/lib/types';
 
 export default function KpiCardGrid() {
   const { processedData } = useDashboard();
@@ -11,13 +12,25 @@ export default function KpiCardGrid() {
   if (!processedData) {
     return <div>Loading KPIs...</div>;
   }
+  
+  // Create a mutable copy of the layout to allow dynamic changes
+  const layout = [...KPI_GRID_LAYOUT];
+  const dynamicKpiId = processedData.summary.dynamicKpiId;
+
+  // Find the placeholder KPI and replace it with the dynamic one
+  const placeholderIndex = layout.findIndex(id => id === 'premium_achievement_rate' || id === 'premium_share');
+  if (placeholderIndex !== -1) {
+    layout[placeholderIndex] = dynamicKpiId;
+  }
 
   return (
     <div>
       <h2 className="text-xl font-bold tracking-tight mb-4">核心指标看板</h2>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4">
-        {KPI_GRID_LAYOUT.map(kpiId => {
+        {layout.map(kpiId => {
           const kpiDef = KPIS[kpiId];
+          if (!kpiDef) return null;
+
           const currentValue = processedData.summary.kpis[kpiId];
           const compareValue = processedData.compareSummary.kpis[kpiId];
 
@@ -27,6 +40,7 @@ export default function KpiCardGrid() {
               kpiId={kpiId}
               value={currentValue}
               previousValue={compareValue}
+              allKpis={processedData.summary.kpis}
             />
           );
         })}

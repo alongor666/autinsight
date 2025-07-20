@@ -1,7 +1,16 @@
 // src/lib/kpi-config.ts
 import type { Kpi, KpiKey } from './types';
 
+// =================================================================
+// 核心业务常量 (Core Business Constants)
+// =================================================================
+export const PREMIUM_TARGET_2025 = 42000; // 单位：万元
+
+// =================================================================
+// 指标定义 (KPI Dictionary)
+// =================================================================
 export const KPIS: Record<KpiKey, Kpi> = {
+  // 核心KPIs
   premium_written: { id: 'premium_written', name: '跟单保费', shortName: '跟单保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '统计周期内承保的保费总额。' },
   premium_earned: { id: 'premium_earned', name: '满期保费', shortName: '满期保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '已赚取的保费部分，反映真实收入。' },
   total_loss_amount: { id: 'total_loss_amount', name: '总赔款', shortName: '总赔款', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '已发生的赔款总额。' },
@@ -17,15 +26,29 @@ export const KPIS: Record<KpiKey, Kpi> = {
   variable_cost_ratio: { id: 'variable_cost_ratio', name: '变动成本率', shortName: '变动成本率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '满期赔付率与费用率之和，衡量业务直接成本。' },
   marginal_contribution_ratio: { id: 'marginal_contribution_ratio', name: '边际贡献率', shortName: '边贡率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '1 - 变动成本率，衡量业务盈利空间。' },
   marginal_contribution_amount: { id: 'marginal_contribution_amount', name: '边贡额', shortName: '边贡额', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '满期保费乘以边际贡献率，核心利润指标。' },
+  
+  // 动态/内部 KPIs
   premium_share: { id: 'premium_share', name: '保费占比', shortName: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围跟单保费占总保费的比例。' },
+  premium_achievement_rate: { id: 'premium_achievement_rate', name: '保费达成率', shortName: '保费达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计跟单保费相对于年度目标的完成比例。' },
+  time_progress: { id: 'time_progress', name: '时间进度', shortName: '时间进度', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '2025年已过去的时间比例。' },
+  
+  // 不再展示的 KPI
   avg_commercial_index: { id: 'avg_commercial_index', name: '商业险平均自主系数', shortName: '自主系数', unit: '-', type: 'index', positiveChangeIs: 'decrease', description: '反映定价折扣力度，越低说明折扣越大。' },
 };
 
+// =================================================================
+// 布局定义 (Layout Definitions)
+// =================================================================
+
+// 新的KPI看板布局
 export const KPI_GRID_LAYOUT: KpiKey[] = [
-  'premium_written', 'premium_earned', 'total_loss_amount', 'marginal_contribution_amount',
-  'policy_count', 'claim_count', 'avg_premium_per_policy', 'avg_loss_per_case',
-  'loss_ratio', 'expense_ratio', 'variable_cost_ratio', 'marginal_contribution_ratio',
-  'claim_frequency', 'premium_earned_ratio', 'avg_commercial_index', 'premium_share',
+  // --- 一级指标 ---
+  'marginal_contribution_ratio', 'variable_cost_ratio', 'premium_achievement_rate', 'premium_earned_ratio',
+  // --- 二级指标 ---
+  'premium_written', 'marginal_contribution_amount', 'total_loss_amount', 'expense_amount',
+  'loss_ratio', 'expense_ratio', 'premium_earned', 'policy_count',
+  // --- 三级指标 ---
+  'claim_count', 'avg_loss_per_case', 'claim_frequency', 'avg_premium_per_policy',
 ];
 
 export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type !== 'index' || k.id === 'avg_commercial_index').map(k => k.id);

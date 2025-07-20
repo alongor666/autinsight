@@ -1,6 +1,6 @@
 // src/lib/data.ts
 
-import { KPIS } from "./kpi-config";
+import { KPIS, PREMIUM_TARGET_2025 } from "./kpi-config";
 import type { RawBusinessData, KpiValues, DashboardData, AnalysisMode, TrendData, ProcessedBusinessData, KpiKey, PeriodSummary } from "./types";
 
 export const safeDivide = (numerator: number, denominator: number): number => {
@@ -29,8 +29,34 @@ export const getEndDateFromPeriodId = (periodId: string): string => {
   }
 };
 
+/**
+ * Calculates the time progress for the year 2025.
+ * @param periodId - The period ID, e.g., '2025-W26'.
+ * @returns A percentage (0-100) of the year that has passed.
+ */
+export const calculateTimeProgress = (periodId: string): number => {
+    try {
+        const [yearStr] = periodId.split('-W');
+        const year = parseInt(yearStr, 10);
+        if (year !== 2025) {
+            return year < 2025 ? 0 : 100;
+        }
+        
+        const endDate = new Date(getEndDateFromPeriodId(periodId));
+        const startOfYear = new Date(Date.UTC(2025, 0, 1));
+        const endOfYear = new Date(Date.UTC(2026, 0, 1));
 
-export const calculateKpis = (data: RawBusinessData): KpiValues => {
+        const totalMillisecondsInYear = endOfYear.getTime() - startOfYear.getTime();
+        const elapsedMilliseconds = endDate.getTime() - startOfYear.getTime();
+
+        return safeDivide(elapsedMilliseconds, totalMillisecondsInYear) * 100;
+    } catch {
+        return 0;
+    }
+};
+
+
+export const calculateKpis = (data: RawBusinessData, totalPremiumWrittenInScope: number = 0): KpiValues => {
   const p = { ...data };
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
@@ -45,6 +71,11 @@ export const calculateKpis = (data: RawBusinessData): KpiValues => {
   const variable_cost_ratio = loss_ratio + p.expense_ratio;
   const marginal_contribution_ratio = 100 - variable_cost_ratio;
   const marginal_contribution_amount = p.premium_earned * (marginal_contribution_ratio / 100);
+
+  // --- 新增或修改的KPI计算 ---
+  const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
+  const premium_achievement_rate = safeDivide(p.premium_written, PREMIUM_TARGET_2025) * 100;
+  const time_progress = calculateTimeProgress(p.period_id);
 
   return {
     premium_written: p.premium_written,
@@ -62,7 +93,9 @@ export const calculateKpis = (data: RawBusinessData): KpiValues => {
     variable_cost_ratio,
     marginal_contribution_ratio,
     marginal_contribution_amount,
-    premium_share: 0, // This will be calculated later
+    premium_share,
+    premium_achievement_rate,
+    time_progress,
     avg_commercial_index: p.avg_commercial_index,
   };
 };
@@ -104,7 +137,6 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     avg_premium_per_policy: isNaN(avg_premium_per_policy) ? 0 : avg_premium_per_policy,
     expense_ratio: isNaN(expense_ratio) ? 0 : expense_ratio,
     avg_commercial_index: isNaN(avg_commercial_index) ? 0 : avg_commercial_index,
-    // These are placeholders as they are calculated from other fields
     claim_frequency: 0, loss_ratio: 0, variable_cost_ratio: 0, avg_loss_per_case: 0,
   };
 };
@@ -115,7 +147,6 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
     for (const key in current) {
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
-        // For amounts and counts, calculate the difference. For ratios and averages, use the current period's value as the PoP value.
         if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
             popKpis[kpiKey] = current[kpiKey] - (previous[kpiKey] || 0);
         } else {
@@ -148,10 +179,9 @@ export const extractFilterOptions = (rawData: RawBusinessData[]) => {
   };
 };
 
-const processPeriodData = (rawData: RawBusinessData[], totalPremiumInScope: number): { byBusinessType: ProcessedBusinessData[], summary: PeriodSummary } => {
+const processPeriodData = (rawData: RawBusinessData[], totalPremiumInScope: number, dynamicKpiId: KpiKey): { byBusinessType: ProcessedBusinessData[], summary: PeriodSummary } => {
     const byBusinessType = rawData.map(d => {
-        const kpis = calculateKpis(d);
-        kpis.premium_share = safeDivide(kpis.premium_written, totalPremiumInScope) * 100;
+        const kpis = calculateKpis(d, totalPremiumInScope);
         return {
             businessType: d.business_type,
             kpis,
@@ -160,31 +190,31 @@ const processPeriodData = (rawData: RawBusinessData[], totalPremiumInScope: numb
     });
 
     const summaryData = aggregateRawData(rawData);
-    const summaryKpis = calculateKpis(summaryData);
-    summaryKpis.premium_share = totalPremiumInScope > 0 ? 100 : 0;
+    const summaryKpis = calculateKpis(summaryData, totalPremiumInScope);
     
     const summary: PeriodSummary = {
         periodId: rawData.length > 0 ? rawData[0].period_id : '',
         kpis: summaryKpis,
+        dynamicKpiId: dynamicKpiId,
     };
 
     return { byBusinessType, summary };
 };
 
 
-// Helper to get fully processed data for a single period
 const getProcessedPeriodData = (
     allRawData: RawBusinessData[], 
     periodId: string | undefined, 
     businessTypeFilter: (d: RawBusinessData) => boolean, 
-    totalPremiumAllTypesForScope: number
+    totalPremiumAllTypesForScope: number,
+    dynamicKpiId: KpiKey
 ): { byBusinessType: ProcessedBusinessData[], summary: PeriodSummary } => {
     const zeroKpis = Object.values(KPIS).reduce((acc, kpi) => ({ ...acc, [kpi.id]: 0 }), {} as KpiValues);
     if (!periodId) {
-        return { byBusinessType: [], summary: { periodId: '', kpis: zeroKpis } };
+        return { byBusinessType: [], summary: { periodId: '', kpis: zeroKpis, dynamicKpiId: 'premium_share' } };
     }
     const rawDataForPeriod = allRawData.filter(d => d.period_id === periodId && businessTypeFilter(d));
-    return processPeriodData(rawDataForPeriod, totalPremiumAllTypesForScope);
+    return processPeriodData(rawDataForPeriod, totalPremiumAllTypesForScope, dynamicKpiId);
 };
 
 
@@ -199,6 +229,10 @@ export const processDashboardData = (
     const businessTypeFilter = (d: RawBusinessData) =>
         selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
     
+    const { businessTypes } = extractFilterOptions(allRawData);
+    const isOverallSelection = selectedBusinessTypes.length === 0 || selectedBusinessTypes.length === businessTypes.length;
+    const dynamicKpiId: KpiKey = isOverallSelection ? 'premium_achievement_rate' : 'premium_share';
+
     const totalPremiumAllTypesCurrentPeriod = allRawData
         .filter(d => d.period_id === currentPeriodId)
         .reduce((sum, d) => sum + d.premium_written, 0);
@@ -209,9 +243,9 @@ export const processDashboardData = (
         const prevPeriodId = periods[currentIdx + 1]?.id;
         const prev2PeriodId = periods[currentIdx + 2]?.id;
 
-        const currentYtd = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
-        const prevYtd = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
-        const prev2Ytd = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
+        const currentYtd = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+        const prevYtd = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+        const prev2Ytd = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
 
         const currentPopSummary = calculatePeriodOverPeriod(currentYtd.summary.kpis, prevYtd.summary.kpis);
         const comparePopSummary = calculatePeriodOverPeriod(prevYtd.summary.kpis, prev2Ytd.summary.kpis);
@@ -231,9 +265,8 @@ export const processDashboardData = (
         };
     }
   
-    // Logic for 'ytd' and 'comparison' modes
-    const currentData = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
-    const compareData = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
+    const currentData = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+    const compareData = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
 
     return {
         byBusinessType: currentData.byBusinessType,
@@ -252,11 +285,12 @@ export const processTrendData = (
     const endIdx = periods.findIndex(p => p.id === endPeriodId);
     if (endIdx === -1) return [];
 
-    // Ensure we don't go out of bounds, and also include one extra period for PoP calculation
     const trendPeriods = periods.slice(endIdx, endIdx + count + 1).reverse();
 
     const businessTypeFilter = (d: RawBusinessData) =>
         selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
+    
+    const totalPremiumAllTypes = allRawData.reduce((sum, d) => sum + d.premium_written, 0);
 
     const ytdData = trendPeriods.map(period => {
         const periodData = allRawData.filter(d => d.period_id === period.id && businessTypeFilter(d));
@@ -264,7 +298,7 @@ export const processTrendData = (
         return {
             periodId: period.id,
             periodLabel: period.label,
-            kpis: calculateKpis(aggregated)
+            kpis: calculateKpis(aggregated, totalPremiumAllTypes)
         };
     });
 
@@ -315,7 +349,12 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
     const emptyReturn = { change: 'N/A', changePerc: '', isBetter: null, diff: 0 };
     
     if (current == null || !isFinite(current)) return emptyReturn;
-    if (previous == null || !isFinite(previous)) return emptyReturn;
+    if (previous == null || !isFinite(previous)) {
+        if (current > 0) {
+            return { change: '新增', changePerc: '', isBetter: kpi.positiveChangeIs === 'increase', diff: current };
+        }
+        return emptyReturn;
+    }
 
     const diff = current - previous;
 
