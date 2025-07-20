@@ -104,49 +104,61 @@ const findTopContributors = (
 ): ProcessedBusinessData[] => {
     if (!processedData?.byBusinessType) return [];
 
-    const { byBusinessType: currentPeriodBusinessData, compareSummary } = processedData;
+    const { byBusinessType, summary, compareSummary } = processedData;
     const compareBusinessMap = new Map(compareSummary.byBusinessType.map(d => [d.businessType, d]));
 
-    const businessDataWithDiffs = currentPeriodBusinessData.map(currentData => {
-        const compareData = compareBusinessMap.get(currentData.businessType);
-        const currentValue = currentData.kpis[targetKpi];
-        const compareValue = compareData ? compareData.kpis[targetKpi] : 0;
-        const diff = currentValue - compareValue;
-        return { ...currentData, diff };
-    });
-
-    // 默认排序逻辑：寻找绝对值变化最大的贡献者
-    let sortFunction = (a: { diff: number }, b: { diff: number }) => Math.abs(b.diff) - Math.abs(a.diff);
-
-    // 场景化逻辑：如果问题是保费达成率恶化，则寻找跟单保费下降最多的业务
-    if (targetKpi === 'premium_achievement_rate' && processedData.summary.dynamicKpiId === 'premium_achievement_rate') {
-        const premiumWrittenKey: KpiKey = 'premium_written';
-        const businessDataWithPremiumDiffs = currentPeriodBusinessData.map(currentData => {
+    const calculateDiffs = (kpi: KpiKey) => 
+        byBusinessType.map(currentData => {
             const compareData = compareBusinessMap.get(currentData.businessType);
-            const currentValue = currentData.kpis[premiumWrittenKey];
-            const compareValue = compareData ? compareData.kpis[premiumWrittenKey] : 0;
-            const diff = currentValue - compareValue; // 我们关心下降，所以是直接的差值
-            return { ...currentData, diff };
+            const currentValue = currentData.kpis[kpi];
+            const compareValue = compareData ? compareData.kpis[kpi] : 0;
+            return { ...currentData, diff: currentValue - compareValue };
         });
-        
-        // 排序：寻找diff最小（即下降最多）的业务
-        businessDataWithPremiumDiffs.sort((a, b) => a.diff - b.diff);
-        return businessDataWithPremiumDiffs.slice(0, 3);
+
+    switch (targetKpi) {
+        case 'premium_achievement_rate': {
+            if (summary.dynamicKpiId !== 'premium_achievement_rate') {
+                // Fallback to default if not in "overall" view
+                break;
+            }
+            const premiumDiffs = calculateDiffs('premium_written');
+            // Find businesses with the largest drop in premium
+            premiumDiffs.sort((a, b) => a.diff - b.diff);
+            return premiumDiffs.slice(0, 3);
+        }
+
+        case 'marginal_contribution_ratio':
+        case 'variable_cost_ratio': {
+            const lossRatioChange = summary.kpis.loss_ratio - compareSummary.kpis.loss_ratio;
+            const expenseRatioChange = summary.kpis.expense_ratio - compareSummary.kpis.expense_ratio;
+
+            let diffs;
+            // If loss ratio increased more, it's the primary driver. Find contributors to loss amount increase.
+            if (lossRatioChange > expenseRatioChange) {
+                diffs = calculateDiffs('total_loss_amount');
+                 // Higher loss amount diff is worse
+                diffs.sort((a, b) => b.diff - a.diff);
+            } else {
+            // Otherwise, expense ratio is the driver. Find contributors to expense amount increase.
+                diffs = calculateDiffs('expense_amount');
+                // Higher expense amount diff is worse
+                diffs.sort((a, b) => b.diff - a.diff);
+            }
+            return diffs.slice(0, 3);
+        }
     }
     
-    // 默认排序：根据指标的好坏趋势决定是升序还是降序
+    // Default logic for other KPIs (like total_loss_amount, claim_count, etc.)
+    const diffs = calculateDiffs(targetKpi);
     const kpi = KPIS[targetKpi];
     if (kpi.positiveChangeIs === 'decrease') {
         // "越低越好"的指标，diff越大越差
-        sortFunction = (a, b) => b.diff - a.diff;
+        diffs.sort((a, b) => b.diff - a.diff);
     } else {
         // "越高越好"的指标，diff越小越差
-        sortFunction = (a, b) => a.diff - b.diff;
+        diffs.sort((a, b) => a.diff - b.diff);
     }
-
-    businessDataWithDiffs.sort(sortFunction);
-    
-    return businessDataWithDiffs.slice(0, 3);
+    return diffs.slice(0, 3);
 }
 
 const generateDiagnosticReport = (params: AiTextGeneratorParams) => {
