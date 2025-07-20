@@ -29,7 +29,7 @@ export const KPIS: Record<KpiKey, Kpi> = {
   
   // 动态/内部 KPIs
   premium_share: { id: 'premium_share', name: '保费占比', shortName: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围跟单保费占总保费的比例。' },
-  premium_achievement_rate: { id: 'premium_achievement_rate', name: '保费达成率', shortName: '保费达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计跟单保费相对于年度目标的完成比例。' },
+  premium_achievement_rate: { id: 'premium_achievement_rate', name: '保费时间进度', shortName: '保费时间进度', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计跟单保费相对于年度目标的完成比例。' },
   time_progress: { id: 'time_progress', name: '时间进度', shortName: '时间进度', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '2025年已过去的时间比例。' },
   
   // 不再展示的 KPI
