@@ -276,7 +276,7 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 | 边贡额 | marginal_contribution_amount | premium_earned * (marginal_contribution_ratio / 100) | 万元 | 越高越好 |
 | 保费占比 | premium_share | (当前业务范围premium_written / 全部业务premium_written) * 100 | % | 越高越好 |
 | 保费达成率 | premium_achievement_rate | (累计跟单保费 / 42000万) * 100。仅在选择车险整体时计算和显示。 | % | 越高越好 |
-| 时间进度 | time_progress | (2025年已过去天数 / 365) * 100。用于内部计算保费达成率状态。 | % | 越高越好 |
+| 时间进度 | time_progress | (2025年已过去天数 / 365) * 100。通过自然日进度计算，用于与“保费达成率”对比。 | % | 越高越好 |
 | 商业险平均自主系数 | avg_commercial_index | (数据源) | - | 越低越好 |
 
 10. AI协作准则与要求
