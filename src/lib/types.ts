@@ -100,3 +100,37 @@ export interface DashboardActions {
   setSelectedBusinessTypes: (types: string[]) => void;
   reset: () => void;
 }
+
+// =================================================================
+// Types for Structured AI Diagnostic Report
+// =================================================================
+
+export interface DiagnosticFinding {
+  kpiId: KpiKey;
+  finding: string; // e.g., "满期赔付率恶化"
+  changeDescription: string; // e.g., "+5.2 p.p. (+8.1%)"
+}
+
+export interface Contributor {
+  businessType: string;
+  currentValue: number;
+  previousValue: number;
+  diff: number;
+  changeDescription: string;
+}
+
+export interface AnalysisStep {
+  kpiId: KpiKey;
+  insight: string; // e.g., "恶化的主因在于总赔款（分子）增长过快"
+  contributors?: Contributor[];
+  subAnalysis?: AnalysisStep; // For "5-Why" style drill-down
+}
+
+export interface DiagnosticReport {
+  primaryFinding: DiagnosticFinding;
+  rootCauseAnalysis: AnalysisStep;
+  nextSteps: {
+      title: string;
+      suggestions: string[];
+  };
+}
