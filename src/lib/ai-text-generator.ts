@@ -1,8 +1,7 @@
 // src/lib/ai-text-generator.ts
-
 import { formatKpiValue, getComparisonMetrics, safeDivide } from "./data";
 import { KPIS } from "./kpi-config";
-import type { DashboardState, ProcessedBusinessData, KpiKey, PeriodSummary, DiagnosticReport, Contributor, AnalysisStep, DiagnosticFinding } from "./types";
+import type { DashboardState, ProcessedBusinessData, KpiKey, PeriodSummary, DiagnosticReport, Contributor, AnalysisStep, DiagnosticFinding, ContributorDetail, PremiumDriverAnalysis } from "./types";
 
 /**
  * Gets the current and previous period's POP (Period-over-Period) data.
@@ -13,6 +12,7 @@ const getPeriodOverPeriodData = (params: DashboardState): { current: PeriodSumma
         return { current: null, previous: null };
     }
 
+    // Use the last two entries for current and previous week's data
     const currentTrend = params.trendData[params.trendData.length - 1];
     const previousTrend = params.trendData[params.trendData.length - 2];
     
@@ -35,18 +35,17 @@ const getPeriodOverPeriodData = (params: DashboardState): { current: PeriodSumma
     return { current: currentSummary, previous: previousSummary };
 };
 
+
 /**
- * Generic drill-down analysis engine to find top 3 contributors.
+ * Generic drill-down analysis engine to find top contributors for a KPI change.
+ * Can find top contributors for an increase or decrease.
  */
 const findTopContributors = (
     kpiId: KpiKey,
-    changeType: 'increase' | 'decrease', // 'increase' means higher is worse, 'decrease' means lower is worse
+    changeType: 'increase' | 'decrease', // 'increase' looks for largest positive diffs, 'decrease' for largest negative diffs.
     currentByBusiness: ProcessedBusinessData[],
     previousByBusiness: ProcessedBusinessData[]
 ): Contributor[] => {
-    const kpi = KPIS[kpiId];
-    if (!kpi) return [];
-    
     const previousMap = new Map(previousByBusiness.map(d => [d.businessType, d.kpis[kpiId]]));
 
     const diffs = currentByBusiness.map(current => {
@@ -60,11 +59,9 @@ const findTopContributors = (
         };
     }).filter(d => Math.abs(d.diff) > 1e-6);
 
-    // For 'increase' change type, we want the largest positive diffs (b-a)
-    // For 'decrease' change type, we want the largest negative diffs (a-b)
     if (changeType === 'increase') {
         diffs.sort((a, b) => b.diff - a.diff);
-    } else {
+    } else { // 'decrease'
         diffs.sort((a, b) => a.diff - b.diff);
     }
 
@@ -76,6 +73,94 @@ const findTopContributors = (
         }
     });
 };
+
+/**
+ * Finds business types contributing to over 80% of a KPI's total negative change.
+ */
+const findParetoContributors = (
+    kpiId: KpiKey,
+    currentByBusiness: ProcessedBusinessData[],
+    previousByBusiness: ProcessedBusinessData[]
+): Contributor[] => {
+    const previousMap = new Map(previousByBusiness.map(d => [d.businessType, d.kpis[kpiId]]));
+
+    const allNegativeDiffs = currentByBusiness.map(current => {
+        const previousValue = previousMap.get(current.businessType) || 0;
+        const currentValue = current.kpis[kpiId];
+        return {
+            businessType: current.businessType,
+            diff: currentValue - previousValue,
+            currentValue,
+            previousValue,
+        };
+    }).filter(d => d.diff < -1e-6)
+      .sort((a, b) => a.diff - b.diff);
+
+    const totalNegativeChange = allNegativeDiffs.reduce((sum, item) => sum + item.diff, 0);
+
+    if (totalNegativeChange === 0) return [];
+
+    let cumulativeImpact = 0;
+    const contributors: Contributor[] = [];
+    for (const item of allNegativeDiffs) {
+        if (cumulativeImpact / totalNegativeChange < 0.8) {
+             const comparison = getComparisonMetrics(item.currentValue, item.previousValue, kpiId);
+             contributors.push({
+                 ...item,
+                 changeDescription: `${comparison.change} ${comparison.changePerc}`.trim()
+             });
+             cumulativeImpact += item.diff;
+        } else {
+            break;
+        }
+    }
+    return contributors;
+};
+
+/**
+ * Analyzes the drivers for a change in premium_written for a single business type.
+ */
+const analyzePremiumDriversForBusinessType = (
+    businessType: string,
+    current: PeriodSummary,
+    previous: PeriodSummary,
+): PremiumDriverAnalysis => {
+    const currentData = current.byBusinessType.find(d => d.businessType === businessType);
+    const previousData = previous.byBusinessType.find(d => d.businessType === businessType);
+    if (!currentData || !previousData) return { insight: "数据不足", details: [] };
+
+    const drivers: ContributorDetail[] = [];
+    const insights: string[] = [];
+
+    // Analyze Policy Count vs Avg Premium
+    const policyCountComp = getComparisonMetrics(currentData.kpis.policy_count, previousData.kpis.policy_count, 'policy_count');
+    const avgPremiumComp = getComparisonMetrics(currentData.kpis.avg_premium_per_policy, previousData.kpis.avg_premium_per_policy, 'avg_premium_per_policy');
+    
+    drivers.push({ kpiId: 'policy_count', ...policyCountComp });
+    drivers.push({ kpiId: 'avg_premium_per_policy', ...avgPremiumComp });
+
+    if (Math.abs(policyCountComp.diff) > Math.abs(avgPremiumComp.diff * currentData.kpis.policy_count / 10000)) {
+         insights.push("主要由“保单件数”下滑驱动。");
+    } else {
+         insights.push("主要由“单均保费”下滑驱动。");
+    }
+
+    // 3rd level drill-down
+    const avgCommercialIndexComp = getComparisonMetrics(currentData.kpis.avg_commercial_index, previousData.kpis.avg_commercial_index, 'avg_commercial_index');
+    if (avgPremiumComp.isBetter === false && avgCommercialIndexComp.isBetter === false) {
+        insights.push("“单均保费”下滑与“自主系数”降低（折扣加大）存在关联。");
+    }
+    drivers.push({ kpiId: 'avg_commercial_index', ...avgCommercialIndexComp });
+    
+    const expenseRatioComp = getComparisonMetrics(currentData.kpis.expense_ratio, previousData.kpis.expense_ratio, 'expense_ratio');
+    if (policyCountComp.isBetter === false && expenseRatioComp.isBetter === false) {
+        insights.push("“保单件数”减少可能与“费用率”下降导致的市场竞争力不足有关。");
+    }
+    drivers.push({ kpiId: 'expense_ratio', ...expenseRatioComp });
+
+    return { insight: insights.join(' '), details: drivers };
+};
+
 
 /**
  * Secondary drill-down for total_loss_amount.
@@ -102,30 +187,6 @@ const analyzeTotalLossAmountDrivers = (current: PeriodSummary, previous: PeriodS
     }
 }
 
-/**
- * Secondary drill-down for premium_written.
- */
-const analyzePremiumWrittenDrivers = (current: PeriodSummary, previous: PeriodSummary): AnalysisStep => {
-    const policyCountChange = current.kpis.policy_count - previous.kpis.policy_count;
-    const avgPremiumChange = current.kpis.avg_premium_per_policy - previous.kpis.avg_premium_per_policy;
-
-    const policyCountRelativeChange = Math.abs(safeDivide(policyCountChange, previous.kpis.policy_count));
-    const avgPremiumRelativeChange = Math.abs(safeDivide(avgPremiumChange, previous.kpis.avg_premium_per_policy));
-
-    if (policyCountChange < 0 && (avgPremiumChange >= 0 || policyCountRelativeChange > avgPremiumRelativeChange)) {
-         return {
-            kpiId: 'policy_count',
-            insight: '跟单保费下降的核心驱动力为“保单件数”（业务规模）的萎缩。',
-            contributors: findTopContributors('policy_count', 'decrease', current.byBusinessType, previous.byBusinessType)
-        };
-    } else {
-        return {
-            kpiId: 'avg_premium_per_policy',
-            insight: '跟单保费下降的核心驱动力为“单均保费”（客单价）的下滑。',
-            contributors: findTopContributors('avg_premium_per_policy', 'decrease', current.byBusinessType, previous.byBusinessType)
-        };
-    }
-}
 
 /**
  * Generates a structured analysis for a given KPI, implementing the "5-Why" logic.
@@ -141,10 +202,11 @@ const generateDrillDownAnalysis = (
             const lossAmountChange = current.kpis.total_loss_amount - previous.kpis.total_loss_amount;
             const earnedPremiumChange = current.kpis.premium_earned - previous.kpis.premium_earned;
             
-            const lossAmountRelativeChange = Math.abs(safeDivide(lossAmountChange, previous.kpis.total_loss_amount));
-            const earnedPremiumRelativeChange = Math.abs(safeDivide(earnedPremiumChange, previous.kpis.premium_earned));
-
-            if (lossAmountChange > 0 && (earnedPremiumChange <= 0 || lossAmountRelativeChange >= earnedPremiumRelativeChange)) {
+            // Simplified relative contribution. A more robust model would be more complex.
+            const totalChange = Math.abs(lossAmountChange) + Math.abs(earnedPremiumChange);
+            const lossAmountWeight = safeDivide(Math.abs(lossAmountChange), totalChange);
+            
+            if (lossAmountChange > 0 && lossAmountWeight >= 0.5) {
                 return {
                     kpiId: 'total_loss_amount',
                     insight: "赔付率恶化的主因在于“总赔款”（分子）增长过快。",
@@ -162,10 +224,11 @@ const generateDrillDownAnalysis = (
         case 'expense_ratio': {
             const expenseAmountChange = current.kpis.expense_amount - previous.kpis.expense_amount;
             const premiumWrittenChange = current.kpis.premium_written - previous.kpis.premium_written;
-            const expenseAmountRelativeChange = Math.abs(safeDivide(expenseAmountChange, previous.kpis.expense_amount));
-            const premiumWrittenRelativeChange = Math.abs(safeDivide(premiumWrittenChange, previous.kpis.premium_written));
+
+            const totalChange = Math.abs(expenseAmountChange) + Math.abs(premiumWrittenChange);
+            const expenseAmountWeight = safeDivide(Math.abs(expenseAmountChange), totalChange);
             
-            if (expenseAmountChange > 0 && (premiumWrittenChange <= 0 || expenseAmountRelativeChange >= premiumWrittenRelativeChange)) {
+            if (expenseAmountChange > 0 && expenseAmountWeight >= 0.5) {
                 return {
                     kpiId: 'expense_amount',
                     insight: "费用率恶化的主因在于“费用额”（分子）增长过快。",
@@ -175,7 +238,8 @@ const generateDrillDownAnalysis = (
                 return {
                     kpiId: 'premium_written',
                     insight: "费用率恶化的主因在于“跟单保费”（分母）增长乏力或下降。",
-                    subAnalysis: analyzePremiumWrittenDrivers(current, previous)
+                    contributors: findParetoContributors('premium_written', current.byBusinessType, previous.byBusinessType),
+                    premiumDriverAnalysis: true,
                 };
             }
         }
@@ -184,7 +248,6 @@ const generateDrillDownAnalysis = (
              const lossRatioComparison = getComparisonMetrics(current.kpis.loss_ratio, previous.kpis.loss_ratio, 'loss_ratio');
              const expenseRatioComparison = getComparisonMetrics(current.kpis.expense_ratio, previous.kpis.expense_ratio, 'expense_ratio');
              
-             // Check which one has a larger *increase* (worsening)
              if (lossRatioComparison.diff > expenseRatioComparison.diff) {
                  return {
                     kpiId: 'loss_ratio',
@@ -209,10 +272,12 @@ const generateDrillDownAnalysis = (
         }
 
         case 'premium_time_progress_achievement_rate': {
+            const contributors = findParetoContributors('premium_written', current.byBusinessType, previous.byBusinessType);
             return {
                 kpiId: 'premium_written',
-                insight: '保费时间进度达成率下降，根源在于“跟单保费”增长未达预期。',
-                subAnalysis: analyzePremiumWrittenDrivers(current, previous)
+                insight: '保费时间进度未达标，根源在于“跟单保费”增长乏力。核心影响业务如下（贡献超80%）：',
+                contributors: contributors,
+                premiumDriverAnalysis: true, // Flag to trigger deeper analysis in the UI
             }
         }
 
@@ -246,7 +311,6 @@ export const generateDiagnosticReport = (params: DashboardState, kpiId: KpiKey):
     const previousValue = previous.kpis[kpiId];
     const comparison = getComparisonMetrics(currentValue, previousValue, kpiId);
     
-    // Safety check in case the user clicks a non-worsening KPI
     if (comparison.isBetter !== false) {
         return { error: `指标“${KPIS[kpiId].name}”并未恶化，无需诊断。`};
     }
@@ -259,6 +323,13 @@ export const generateDiagnosticReport = (params: DashboardState, kpiId: KpiKey):
 
     const rootCauseAnalysis = generateDrillDownAnalysis(kpiId, current, previous);
     
+    // Add premium driver analysis if flagged
+    if (rootCauseAnalysis.premiumDriverAnalysis && rootCauseAnalysis.contributors) {
+        for (const contributor of rootCauseAnalysis.contributors) {
+            contributor.premiumDriverAnalysis = analyzePremiumDriversForBusinessType(contributor.businessType, current, previous);
+        }
+    }
+
     return {
         primaryFinding,
         rootCauseAnalysis,

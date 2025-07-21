@@ -117,13 +117,29 @@ export interface Contributor {
   previousValue: number;
   diff: number;
   changeDescription: string;
+  premiumDriverAnalysis?: PremiumDriverAnalysis;
 }
+
+export interface PremiumDriverAnalysis {
+    insight: string;
+    details: ContributorDetail[];
+}
+
+export interface ContributorDetail {
+    kpiId: KpiKey;
+    change: string;
+    changePerc: string;
+    isBetter: boolean | null;
+    diff: number;
+}
+
 
 export interface AnalysisStep {
   kpiId: KpiKey;
   insight: string; // e.g., "恶化的主因在于总赔款（分子）增长过快"
   contributors?: Contributor[];
   subAnalysis?: AnalysisStep; // For "5-Why" style drill-down
+  premiumDriverAnalysis?: boolean; // Flag to trigger 3rd level analysis
 }
 
 export interface DiagnosticReport {
