@@ -76,6 +76,56 @@ const findTopContributors = (
 };
 
 /**
+ * Secondary drill-down for total_loss_amount.
+ */
+const analyzeTotalLossAmountDrivers = (current: PeriodSummary, previous: PeriodSummary): AnalysisStep => {
+    const claimCountChange = current.kpis.claim_count - previous.kpis.claim_count;
+    const avgLossChange = current.kpis.avg_loss_per_case - previous.kpis.avg_loss_per_case;
+    
+    const claimCountRelativeChange = Math.abs(safeDivide(claimCountChange, previous.kpis.claim_count));
+    const avgLossRelativeChange = Math.abs(safeDivide(avgLossChange, previous.kpis.avg_loss_per_case));
+
+    if (claimCountChange > 0 && (avgLossChange <= 0 || claimCountRelativeChange >= avgLossRelativeChange)) {
+        return {
+            kpiId: 'claim_count',
+            insight: '总赔款增长的核心驱动力为“已报件数”（出险频率）的增加。',
+            contributors: findTopContributors('claim_count', 'increase', current.byBusinessType, previous.byBusinessType)
+        };
+    } else {
+        return {
+            kpiId: 'avg_loss_per_case',
+            insight: '总赔款增长的核心驱动力为“案均赔款”（赔案严重程度）的增加。',
+            contributors: findTopContributors('avg_loss_per_case', 'increase', current.byBusinessType, previous.byBusinessType)
+        };
+    }
+}
+
+/**
+ * Secondary drill-down for premium_written.
+ */
+const analyzePremiumWrittenDrivers = (current: PeriodSummary, previous: PeriodSummary): AnalysisStep => {
+    const policyCountChange = current.kpis.policy_count - previous.kpis.policy_count;
+    const avgPremiumChange = current.kpis.avg_premium_per_policy - previous.kpis.avg_premium_per_policy;
+
+    const policyCountRelativeChange = Math.abs(safeDivide(policyCountChange, previous.kpis.policy_count));
+    const avgPremiumRelativeChange = Math.abs(safeDivide(avgPremiumChange, previous.kpis.avg_premium_per_policy));
+
+    if (policyCountChange < 0 && (avgPremiumChange >= 0 || policyCountRelativeChange > avgPremiumRelativeChange)) {
+         return {
+            kpiId: 'policy_count',
+            insight: '跟单保费下降的核心驱动力为“保单件数”（业务规模）的萎缩。',
+            contributors: findTopContributors('policy_count', 'decrease', current.byBusinessType, previous.byBusinessType)
+        };
+    } else {
+        return {
+            kpiId: 'avg_premium_per_policy',
+            insight: '跟单保费下降的核心驱动力为“单均保费”（客单价）的下滑。',
+            contributors: findTopContributors('avg_premium_per_policy', 'decrease', current.byBusinessType, previous.byBusinessType)
+        };
+    }
+}
+
+/**
  * Generates a structured analysis for a given KPI, implementing the "5-Why" logic.
  */
 const generateDrillDownAnalysis = (
@@ -93,31 +143,10 @@ const generateDrillDownAnalysis = (
             const earnedPremiumRelativeChange = Math.abs(safeDivide(earnedPremiumChange, previous.kpis.premium_earned));
 
             if (lossAmountChange > 0 && (earnedPremiumChange <= 0 || lossAmountRelativeChange > earnedPremiumRelativeChange)) {
-                // Secondary drill-down: Is it claim count or average loss?
-                const claimCountChange = current.kpis.claim_count - previous.kpis.claim_count;
-                const avgLossChange = current.kpis.avg_loss_per_case - previous.kpis.avg_loss_per_case;
-                const claimCountRelativeChange = Math.abs(safeDivide(claimCountChange, previous.kpis.claim_count));
-                const avgLossRelativeChange = Math.abs(safeDivide(avgLossChange, previous.kpis.avg_loss_per_case));
-
-                let subAnalysis: AnalysisStep;
-                if (claimCountChange > 0 && (avgLossChange <= 0 || claimCountRelativeChange >= avgLossRelativeChange)) {
-                    subAnalysis = {
-                        kpiId: 'claim_count',
-                        insight: '总赔款增长的核心驱动力为“已报件数”（出险频率）的增加。',
-                        contributors: findTopContributors('claim_count', 'increase', current.byBusinessType, previous.byBusinessType)
-                    };
-                } else {
-                    subAnalysis = {
-                        kpiId: 'avg_loss_per_case',
-                        insight: '总赔款增长的核心驱动力为“案均赔款”（赔案严重程度）的增加。',
-                        contributors: findTopContributors('avg_loss_per_case', 'increase', current.byBusinessType, previous.byBusinessType)
-                    };
-                }
-                
                 return {
                     kpiId: 'total_loss_amount',
                     insight: "赔付率恶化的主因在于“总赔款”（分子）增长过快。",
-                    subAnalysis
+                    subAnalysis: analyzeTotalLossAmountDrivers(current, previous)
                 };
             } else {
                 return {
@@ -144,7 +173,8 @@ const generateDrillDownAnalysis = (
                 return {
                     kpiId: 'premium_written',
                     insight: "费用率恶化的主因在于“跟单保费”（分母）增长乏力或下降。",
-                    contributors: findTopContributors('premium_written', 'decrease', current.byBusinessType, previous.byBusinessType)
+                    contributors: findTopContributors('premium_written', 'decrease', current.byBusinessType, previous.byBusinessType),
+                    subAnalysis: analyzePremiumWrittenDrivers(current, previous)
                 };
             }
         }
@@ -153,6 +183,7 @@ const generateDrillDownAnalysis = (
              const lossRatioComparison = getComparisonMetrics(current.kpis.loss_ratio, previous.kpis.loss_ratio, 'loss_ratio');
              const expenseRatioComparison = getComparisonMetrics(current.kpis.expense_ratio, previous.kpis.expense_ratio, 'expense_ratio');
              
+             // Check which one has a larger *increase* (worsening)
              if (lossRatioComparison.diff > expenseRatioComparison.diff) {
                  return {
                     kpiId: 'loss_ratio',
@@ -180,7 +211,7 @@ const generateDrillDownAnalysis = (
             return {
                 kpiId: 'premium_written',
                 insight: '保费时间进度达成率下降，根源在于“跟单保费”增长未达预期。',
-                contributors: findTopContributors('premium_written', 'decrease', current.byBusinessType, previous.byBusinessType)
+                subAnalysis: analyzePremiumWrittenDrivers(current, previous)
             }
         }
 
@@ -213,6 +244,11 @@ export const generateDiagnosticReport = (params: DashboardState, kpiId: KpiKey):
     const currentValue = current.kpis[kpiId];
     const previousValue = previous.kpis[kpiId];
     const comparison = getComparisonMetrics(currentValue, previousValue, kpiId);
+    
+    // Safety check in case the user clicks a non-worsening KPI
+    if (comparison.isBetter !== false) {
+        return { error: `指标“${KPIS[kpiId].name}”并未恶化，无需诊断。`};
+    }
 
     const primaryFinding: DiagnosticFinding = {
         kpiId,
