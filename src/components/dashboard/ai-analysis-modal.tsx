@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Sparkles, Copy, RefreshCw } from 'lucide-react';
+import { Sparkles, Copy, RefreshCw, Stethoscope } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -14,17 +14,19 @@ import {
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useDashboard } from '@/hooks/use-dashboard';
-import { generateAiAnalysisText } from '@/lib/ai-text-generator';
+import { generateAiAnalysisText, generateSingleKpiAnalysisText } from '@/lib/ai-text-generator';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '../ui/skeleton';
+import type { KpiKey } from '@/lib/types';
+import { KPIS } from '@/lib/kpi-config';
 
 interface AiAnalysisModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  activeChart: string;
+  kpiForDiagnosis: KpiKey | null; // Can be null for global analysis
 }
 
-export default function AiAnalysisModal({ isOpen, onOpenChange, activeChart }: AiAnalysisModalProps) {
+export default function AiAnalysisModal({ isOpen, onOpenChange, kpiForDiagnosis }: AiAnalysisModalProps) {
   const dashboardState = useDashboard();
   const { toast } = useToast();
   const [analysisText, setAnalysisText] = useState('');
@@ -36,12 +38,12 @@ export default function AiAnalysisModal({ isOpen, onOpenChange, activeChart }: A
       // Use setTimeout to allow UI to update to loading state
       setTimeout(() => {
         try {
-          const text = generateAiAnalysisText({
-            ...dashboardState,
-            // This is a placeholder for chart-specific state if needed in the future
-            chartSpecificState: {},
-            activeChart
-          });
+          let text = '';
+          if (kpiForDiagnosis) {
+            text = generateSingleKpiAnalysisText(dashboardState, kpiForDiagnosis);
+          } else {
+            text = generateAiAnalysisText(dashboardState);
+          }
           setAnalysisText(text);
         } catch(e) {
             const error = e instanceof Error ? e.message : "未知错误";
@@ -59,7 +61,7 @@ export default function AiAnalysisModal({ isOpen, onOpenChange, activeChart }: A
         generateReport();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, dashboardState.status]);
+  }, [isOpen, kpiForDiagnosis, dashboardState.status]);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(analysisText);
@@ -69,16 +71,22 @@ export default function AiAnalysisModal({ isOpen, onOpenChange, activeChart }: A
     });
   };
 
+  const isFocusedDiagnosis = kpiForDiagnosis !== null;
+  const titleText = isFocusedDiagnosis 
+    ? `${KPIS[kpiForDiagnosis as KpiKey]?.name || '指标'}专题诊断` 
+    : '全局风险扫描';
+  const IconComponent = isFocusedDiagnosis ? Stethoscope : Sparkles;
+
   return (
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="flex items-center">
-              <Sparkles className="mr-2 h-5 w-5 text-accent" />
-              AI 辅助分析
+              <IconComponent className="mr-2 h-5 w-5 text-accent" />
+              {titleText}
             </DialogTitle>
             <DialogDescription>
-              已为您生成当周分析报告，请复制并粘贴到您喜欢的LLM（如Kimi, Gemini, ChatGPT）中获取深度洞察。
+              已为您生成分析报告，请复制并粘贴到您喜欢的LLM（如Kimi, Gemini, ChatGPT）中获取深度洞察。
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="h-[65vh] p-1 border rounded-md bg-muted/50">

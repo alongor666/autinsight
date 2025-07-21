@@ -3,12 +3,13 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Minus, Stethoscope } from 'lucide-react';
 import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue, getComparisonMetrics } from '@/lib/data';
 import type { KpiKey, KpiValues } from '@/lib/types';
 import { getKpiCardStatus } from '@/lib/colors';
 import { cn } from '@/lib/utils';
+import { Button } from '../ui/button';
 
 
 interface KpiCardProps {
@@ -16,13 +17,15 @@ interface KpiCardProps {
   value: number;
   previousValue: number;
   allKpis: KpiValues;
+  onDiagnose: (kpiId: KpiKey) => void;
 }
 
-export default function KpiCard({ kpiId, value, previousValue, allKpis }: KpiCardProps) {
+export default function KpiCard({ kpiId, value, previousValue, allKpis, onDiagnose }: KpiCardProps) {
   const kpi = KPIS[kpiId];
   if (!kpi) return null;
 
   const comparison = getComparisonMetrics(value, previousValue, kpiId);
+  const isWorsening = comparison.isBetter === false;
   
   // Trend color: Green for better, Red for worse
   const trendColorClass = comparison.change === '新增'
@@ -67,9 +70,29 @@ export default function KpiCard({ kpiId, value, previousValue, allKpis }: KpiCar
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Card className={cn("transition-colors duration-300", statusBgClass)}>
+          <Card className={cn("transition-colors duration-300 relative group", statusBgClass)}>
+             {isWorsening && (
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute top-1 right-1 h-7 w-7 rounded-full opacity-60 group-hover:opacity-100 transition-opacity"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onDiagnose(kpiId)
+                            }}
+                        >
+                            <Stethoscope className="h-4 w-4 text-current/80" />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                        <p>诊断此指标</p>
+                    </TooltipContent>
+                </Tooltip>
+            )}
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-current/70">
+              <CardTitle className="text-sm font-medium text-current/70 pr-8">
                 {kpi.name}
                 {showUnitInTitle && <span className="ml-1 font-normal text-current/50">({kpi.unit})</span>}
               </CardTitle>

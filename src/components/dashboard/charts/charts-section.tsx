@@ -78,7 +78,7 @@ export default function ChartsSection() {
                         )}
                         <Button variant="outline" size="sm" onClick={() => setIsAiModalOpen(true)}>
                             <Sparkles className="mr-2 h-4 w-4" />
-                            AI 辅助分析
+                            全局扫描
                         </Button>
                     </div>
                 </div>
@@ -90,10 +90,11 @@ export default function ChartsSection() {
                      </TabsContent>
                 ))}
             </Tabs>
+            {/* The global AI modal is now separate */}
             <AiAnalysisModal 
                 isOpen={isAiModalOpen}
                 onOpenChange={setIsAiModalOpen}
-                activeChart={activeTab}
+                kpiForDiagnosis={null} // Explicitly null for global scan
             />
         </>
     );

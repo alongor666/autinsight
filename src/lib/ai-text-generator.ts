@@ -5,11 +5,11 @@ import { KPIS } from "./kpi-config";
 import type { DashboardState, ProcessedBusinessData, KpiKey, TrendData, PeriodSummary } from "./types";
 
 interface AiTextGeneratorParams extends DashboardState {
-  activeChart: string;
-  chartSpecificState: any;
+  activeChart?: string;
+  chartSpecificState?: any;
 }
 
-const generateHeader = (params: AiTextGeneratorParams) => {
+const generateHeader = (params: AiTextGeneratorParams, kpiId: KpiKey | null) => {
   const { currentPeriodId, periods } = params;
   const currentPeriodLabel = periods.find(p => p.id === currentPeriodId)?.label || 'N/A';
   
@@ -17,8 +17,12 @@ const generateHeader = (params: AiTextGeneratorParams) => {
     ? '所有业务 (车险整体)' 
     : params.selectedBusinessTypes.join(', ');
 
+  const title = kpiId 
+    ? `${KPIS[kpiId].name} 专题诊断报告`
+    : `车险经营分析报告 (全局风险扫描)`;
+
   return `
-# 车险经营分析报告 (当周分析)
+# ${title}
 
 ## 1. 分析背景
 - **分析周期**: ${currentPeriodLabel}
@@ -144,7 +148,7 @@ const generateSimpleDrillDown = (
     const top3 = diffs.slice(0, 3);
 
     if (top3.length === 0) {
-        return { text: ``, kpiIds: [] };
+        return { text: `未发现导致 **${kpi.name}** 变化的显著业务。\n`, kpiIds: [kpiId] };
     }
     
     let subHeader = `### ${kpi.name} ${changeType === 'increase' ? '上涨' : '下降'} Top 3 业务归因\n\n`;
@@ -159,50 +163,116 @@ const generateSimpleDrillDown = (
     return { text: markdown + '\n', kpiIds: [kpiId] };
 };
 
-const generateLossRatioDrillDown = (
+const generateDrillDownAnalysis = (
+    kpiId: KpiKey,
     current: PeriodSummary,
     previous: PeriodSummary
 ): { text: string, kpiIds: KpiKey[] } => {
-    let markdown = "### 满期赔付率恶化深度诊断\n";
-    const allKpiIds = new Set<KpiKey>(['loss_ratio', 'total_loss_amount', 'premium_earned']);
+    const allKpiIds = new Set<KpiKey>([kpiId]);
+    let report = "";
 
-    // Layer 1: Diagnose root cause (loss amount vs earned premium)
-    const lossAmountChange = current.kpis.total_loss_amount - previous.kpis.total_loss_amount;
-    const earnedPremiumChange = current.kpis.premium_earned - previous.kpis.premium_earned;
-    
-    // Using relative change to determine primary driver
-    const lossAmountRelativeChange = Math.abs(lossAmountChange / (previous.kpis.total_loss_amount || 1));
-    const earnedPremiumRelativeChange = Math.abs(earnedPremiumChange / (previous.kpis.premium_earned || 1));
+    switch (kpiId) {
+        case 'loss_ratio': {
+            report += "### 满期赔付率恶化深度诊断\n";
+            allKpiIds.add('total_loss_amount').add('premium_earned');
 
-    if (lossAmountChange > 0 && (earnedPremiumChange <= 0 || lossAmountRelativeChange > earnedPremiumRelativeChange)) {
-        markdown += "经诊断，赔付率恶化的主因在于**总赔款（分子）增长过快**。\n\n";
-        
-        // Layer 2: Deeper dive into loss amount drivers
-        const claimCountChange = current.kpis.claim_count - previous.kpis.claim_count;
-        const avgLossChange = current.kpis.avg_loss_per_case - previous.kpis.avg_loss_per_case;
-        
-        const claimCountRelativeChange = Math.abs(claimCountChange / (previous.kpis.claim_count || 1));
-        const avgLossRelativeChange = Math.abs(avgLossChange / (previous.kpis.avg_loss_per_case || 1));
+            const lossAmountChange = current.kpis.total_loss_amount - previous.kpis.total_loss_amount;
+            const earnedPremiumChange = current.kpis.premium_earned - previous.kpis.premium_earned;
+            
+            const lossAmountRelativeChange = Math.abs(safeDivide(lossAmountChange, previous.kpis.total_loss_amount));
+            const earnedPremiumRelativeChange = Math.abs(safeDivide(earnedPremiumChange, previous.kpis.premium_earned));
 
-        if (claimCountChange > 0 && (avgLossChange <= 0 || claimCountRelativeChange >= avgLossRelativeChange)) {
-            markdown += "进一步分析发现，总赔款增长的核心驱动力为**已报件数（出险频率）的增加**。\n";
-            allKpiIds.add('claim_count');
-            const result = generateSimpleDrillDown('claim_count', 'increase', current.byBusinessType, previous.byBusinessType);
-            markdown += result.text.replace(/###.*?\n\n/, ''); // Remove sub-header
-        } else {
-            markdown += "进一步分析发现，总赔款增长的核心驱动力为**案均赔款（赔案严重程度）的增加**。\n";
-            allKpiIds.add('avg_loss_per_case');
-            const result = generateSimpleDrillDown('avg_loss_per_case', 'increase', current.byBusinessType, previous.byBusinessType);
-            markdown += result.text.replace(/###.*?\n\n/, ''); // Remove sub-header
+            if (lossAmountChange > 0 && (earnedPremiumChange <= 0 || lossAmountRelativeChange > earnedPremiumRelativeChange)) {
+                report += "经诊断，赔付率恶化的主因在于**总赔款（分子）增长过快**。\n";
+                
+                const claimCountChange = current.kpis.claim_count - previous.kpis.claim_count;
+                const avgLossChange = current.kpis.avg_loss_per_case - previous.kpis.avg_loss_per_case;
+                
+                const claimCountRelativeChange = Math.abs(safeDivide(claimCountChange, previous.kpis.claim_count));
+                const avgLossRelativeChange = Math.abs(safeDivide(avgLossChange, previous.kpis.avg_loss_per_case));
+
+                if (claimCountChange > 0 && (avgLossChange <= 0 || claimCountRelativeChange >= avgLossRelativeChange)) {
+                    report += "进一步分析发现，总赔款增长的核心驱动力为**已报件数（出险频率）的增加**。\n\n";
+                    allKpiIds.add('claim_count');
+                    const result = generateSimpleDrillDown('claim_count', 'increase', current.byBusinessType, previous.byBusinessType);
+                    report += result.text;
+                } else {
+                    report += "进一步分析发现，总赔款增长的核心驱动力为**案均赔款（赔案严重程度）的增加**。\n\n";
+                    allKpiIds.add('avg_loss_per_case');
+                    const result = generateSimpleDrillDown('avg_loss_per_case', 'increase', current.byBusinessType, previous.byBusinessType);
+                    report += result.text;
+                }
+            } else {
+                report += "经诊断，赔付率恶化的主因在于**满期保费（分母）增长乏力或下降**。\n\n";
+                allKpiIds.add('premium_earned');
+                const result = generateSimpleDrillDown('premium_earned', 'decrease', current.byBusinessType, previous.byBusinessType);
+                report += result.text;
+            }
+            break;
         }
-    } else {
-        markdown += "经诊断，赔付率恶化的主因在于**满期保费（分母）增长乏力或下降**。\n";
-        allKpiIds.add('premium_earned');
-        const result = generateSimpleDrillDown('premium_earned', 'decrease', current.byBusinessType, previous.byBusinessType);
-        markdown += result.text;
-    }
+        case 'premium_time_progress_achievement_rate': {
+            allKpiIds.add('premium_written');
+            report += `保费时间进度达成率下降，根源在于 **${KPIS.premium_written.name}** 增长未达预期。\n\n`;
+            const result = generateSimpleDrillDown('premium_written', 'decrease', current.byBusinessType, previous.byBusinessType);
+            report += result.text;
+            break;
+        }
+        case 'variable_cost_ratio': {
+             allKpiIds.add('loss_ratio').add('expense_ratio');
+             const lossRatioComparison = getComparisonMetrics(current.kpis.loss_ratio, previous.kpis.loss_ratio, 'loss_ratio');
+             const expenseRatioComparison = getComparisonMetrics(current.kpis.expense_ratio, previous.kpis.expense_ratio, 'expense_ratio');
 
-    return { text: markdown + '\n', kpiIds: Array.from(allKpiIds) };
+             if (lossRatioComparison.diff > expenseRatioComparison.diff) {
+                 report += `变动成本率的上升主要由 **${KPIS.loss_ratio.name}** 的恶化驱动。\n\n`;
+                 const result = generateDrillDownAnalysis('loss_ratio', current, previous);
+                 report += result.text;
+                 result.kpiIds.forEach(id => allKpiIds.add(id));
+             } else {
+                 report += `变动成本率的上升主要由 **${KPIS.expense_ratio.name}** 的恶化驱动。\n\n`;
+                 const result = generateDrillDownAnalysis('expense_ratio', current, previous);
+                 report += result.text;
+                 result.kpiIds.forEach(id => allKpiIds.add(id));
+             }
+             break;
+        }
+         case 'marginal_contribution_ratio': {
+            allKpiIds.add('variable_cost_ratio');
+            report += `边际贡献率的下降，根源在于 **${KPIS.variable_cost_ratio.name}** 的上升。\n\n`;
+            const result = generateDrillDownAnalysis('variable_cost_ratio', current, previous);
+            report += result.text;
+            result.kpiIds.forEach(id => allKpiIds.add(id));
+            break;
+        }
+        case 'expense_ratio': {
+            allKpiIds.add('expense_amount').add('premium_written');
+            const expenseAmountChange = current.kpis.expense_amount - previous.kpis.expense_amount;
+            const premiumWrittenChange = current.kpis.premium_written - previous.kpis.premium_written;
+            const expenseAmountRelativeChange = Math.abs(safeDivide(expenseAmountChange, previous.kpis.expense_amount));
+            const premiumWrittenRelativeChange = Math.abs(safeDivide(premiumWrittenChange, previous.kpis.premium_written));
+            if (expenseAmountChange > 0 && (premiumWrittenChange <= 0 || expenseAmountRelativeChange > premiumWrittenRelativeChange)) {
+                report += "经诊断，费用率恶化的主因在于**费用额（分子）增长过快**。\n\n";
+                const result = generateSimpleDrillDown('expense_amount', 'increase', current.byBusinessType, previous.byBusinessType);
+                report += result.text;
+            } else {
+                 report += "经诊断，费用率恶化的主因在于**跟单保费（分母）增长乏力或下降**。\n\n";
+                 const result = generateSimpleDrillDown('premium_written', 'decrease', current.byBusinessType, previous.byBusinessType);
+                 report += result.text;
+            }
+            break;
+        }
+        default: {
+            const kpi = KPIS[kpiId];
+            if (kpi) {
+                const changeType = kpi.positiveChangeIs === 'increase' ? 'decrease' : 'increase';
+                const result = generateSimpleDrillDown(kpiId, changeType, current.byBusinessType, previous.byBusinessType);
+                report += result.text;
+            } else {
+                report += `无法为指标 ${kpiId} 生成分析报告。\n`;
+            }
+            break;
+        }
+    }
+    return { text: report, kpiIds: Array.from(allKpiIds) };
 };
 
 const generateComprehensiveReport = (params: AiTextGeneratorParams): { text: string, kpiIds: KpiKey[] } => {
@@ -229,44 +299,7 @@ const generateComprehensiveReport = (params: AiTextGeneratorParams): { text: str
     
     // Iterate through the identified worsening KPIs and apply specific drill-down logic
     trends.kpiIds.forEach(kpiId => {
-        let result: { text: string, kpiIds: KpiKey[] } | null = null;
-        switch (kpiId) {
-            case 'loss_ratio':
-                result = generateLossRatioDrillDown(current, previous);
-                break;
-            case 'premium_time_progress_achievement_rate':
-                result = generateSimpleDrillDown('premium_written', 'decrease', current.byBusinessType, previous.byBusinessType);
-                break;
-            case 'variable_cost_ratio':
-                 // This is loss_ratio + expense_ratio. Let's find out which is the bigger driver.
-                const lossRatioComparison = getComparisonMetrics(current.kpis.loss_ratio, previous.kpis.loss_ratio, 'loss_ratio');
-                const expenseRatioComparison = getComparisonMetrics(current.kpis.expense_ratio, previous.kpis.expense_ratio, 'expense_ratio');
-
-                // A simple heuristic: which one had a bigger percentage point increase?
-                if (lossRatioComparison.diff > expenseRatioComparison.diff) {
-                    report += `变动成本率的上升主要由 **${KPIS.loss_ratio.name}** 的恶化驱动。\n`;
-                    result = generateLossRatioDrillDown(current, previous);
-                } else {
-                    report += `变动成本率的上升主要由 **${KPIS.expense_ratio.name}** 的恶化驱动。\n`;
-                    result = generateSimpleDrillDown('expense_amount', 'increase', current.byBusinessType, previous.byBusinessType);
-                    allKpiIds.add('expense_amount');
-                }
-                break;
-             case 'marginal_contribution_ratio':
-                report += `边际贡献率的下降，根源在于 **${KPIS.variable_cost_ratio.name}** 的上升。\n`;
-                // We'll let variable_cost_ratio's own drill-down handle the rest if it's also in the list
-                break;
-            case 'expense_ratio':
-                result = generateSimpleDrillDown('expense_amount', 'increase', current.byBusinessType, previous.byBusinessType);
-                allKpiIds.add('expense_amount');
-                break;
-            // Add other core KPIs here if they have specific logic
-            default:
-                // Fallback for other potential core KPIs if added in the future
-                console.warn(`No specific drill-down logic for ${kpiId}.`);
-                break;
-        }
-
+        const result = generateDrillDownAnalysis(kpiId, current, previous);
         if (result) {
             report += result.text;
             result.kpiIds.forEach(id => allKpiIds.add(id));
@@ -318,8 +351,29 @@ export const generateAiAnalysisText = (params: AiTextGeneratorParams): string =>
     if (params.status !== 'ready') {
         return "数据尚未准备好，无法生成分析报告。";
     }
-    const header = generateHeader(params);
+    const header = generateHeader(params, null);
     const { text: diagnosticReport, kpiIds } = generateComprehensiveReport(params);
     const prompt = generatePrompt(kpiIds);
     return `${header}\n${diagnosticReport}\n${prompt}`;
+};
+
+export const generateSingleKpiAnalysisText = (params: AiTextGeneratorParams, kpiId: KpiKey): string => {
+    if (params.status !== 'ready') {
+        return "数据尚未准备好，无法生成分析报告。";
+    }
+
+    const { current, previous } = getPeriodOverPeriodData(params);
+    if (!current || !previous) {
+        return `无法为 ${KPIS[kpiId].name} 生成分析报告，需要至少连续两周的数据。`;
+    }
+
+    const header = generateHeader(params, kpiId);
+    let report = "## 2. 智能诊断与分析建议\n\n";
+
+    const { text: diagnosticReport, kpiIds } = generateDrillDownAnalysis(kpiId, current, previous);
+    report += diagnosticReport;
+
+    const prompt = generatePrompt(kpiIds);
+
+    return `${header}\n${report}\n${prompt}`;
 };
