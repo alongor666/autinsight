@@ -34,19 +34,24 @@ const AnalysisStepView = ({ step, level = 0 }: { step: AnalysisStep; level?: num
     if (!step) return null;
 
     const kpi = KPIS[step.kpiId];
-    const isWorsening = getComparisonMetrics(1,2,step.kpiId).isBetter === false;
+    // isWorsening should be determined by the data passed into the step, not a generic comparison
+    const isWorsening = step.contributors ? step.contributors.some(c => {
+        const comparison = getComparisonMetrics(c.currentValue, c.previousValue, step.kpiId);
+        return comparison.isBetter === false;
+    }) : false;
+
 
     return (
         <div className={cn("space-y-3", level > 0 && "pl-4 border-l-2 ml-4")}>
-            <div className="flex items-center gap-2">
-                <ChevronDown className="h-5 w-5 text-muted-foreground" />
+            <div className="flex items-start gap-2">
+                <ChevronDown className="h-5 w-5 text-muted-foreground mt-0.5" />
                 <p className="text-sm">
                     <span className="font-semibold">{level > 0 ? "进一步分析发现" : "根本原因"}:</span>
                     <span className="ml-1">{step.insight}</span>
                 </p>
             </div>
             {step.contributors && step.contributors.length > 0 && (
-                 <div className="pl-4">
+                 <div className="pl-6">
                     <Card>
                         <CardHeader className="p-4">
                              <CardTitle className="flex items-center text-base">
@@ -144,6 +149,7 @@ export default function AiAnalysisModal({ isOpen, onOpenChange, kpiForDiagnosis 
   const dashboardState = useDashboard();
   const [report, setReport] = useState<DiagnosticReport | {error: string} | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
 
   const generateReport = () => {
     if (dashboardState.status === 'ready' && kpiForDiagnosis) {
@@ -156,6 +162,11 @@ export default function AiAnalysisModal({ isOpen, onOpenChange, kpiForDiagnosis 
             const error = e instanceof Error ? e.message : "未知错误";
             setReport({error: `生成诊断报告时出错: ${error}`});
             console.error(e);
+            toast({
+                variant: 'destructive',
+                title: '诊断报告生成失败',
+                description: error,
+            })
         } finally {
             setIsLoading(false);
         }
