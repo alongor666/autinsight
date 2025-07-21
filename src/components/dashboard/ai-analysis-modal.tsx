@@ -98,19 +98,25 @@ const AnalysisStepView = ({ step, level = 0 }: { step: AnalysisStep; level?: num
                                         {step.contributors!.map(c => (
                                             step.premiumDriverAnalysis ? (
                                                 <AccordionItem value={c.businessType} key={c.businessType}>
-                                                     <AccordionTrigger asChild>
-                                                         <TableRow className="cursor-pointer hover:bg-muted/50">
-                                                            <TableCell className="font-medium truncate max-w-[150px]">{c.businessType}</TableCell>
-                                                            <TableCell className="text-right">{formatKpiValue(c.currentValue, step.kpiId)}</TableCell>
-                                                            <TableCell className="text-right">{formatKpiValue(c.previousValue, step.kpiId)}</TableCell>
-                                                            <TableCell className="text-right font-semibold">{c.changeDescription}</TableCell>
-                                                        </TableRow>
-                                                    </AccordionTrigger>
+                                                     <TableRow>
+                                                         <TableCell colSpan={4} className="p-0">
+                                                             <AccordionTrigger className="grid grid-cols-4 w-full p-4 items-center text-left hover:no-underline">
+                                                                <span className="font-medium truncate max-w-[150px]">{c.businessType}</span>
+                                                                <span className="text-right">{formatKpiValue(c.currentValue, step.kpiId)}</span>
+                                                                <span className="text-right">{formatKpiValue(c.previousValue, step.kpiId)}</span>
+                                                                <span className="text-right font-semibold">{c.changeDescription}</span>
+                                                             </AccordionTrigger>
+                                                         </TableCell>
+                                                    </TableRow>
                                                     <AccordionContent>
-                                                        <div className="p-2 bg-muted/30">
-                                                            <p className="text-xs font-semibold p-2">{c.premiumDriverAnalysis?.insight}</p>
-                                                            {c.premiumDriverAnalysis && <PremiumDriverDetails analysis={c.premiumDriverAnalysis} />}
-                                                        </div>
+                                                        <tr className="bg-muted/30">
+                                                          <TableCell colSpan={4}>
+                                                            <div className="p-2">
+                                                                <p className="text-xs font-semibold p-2">{c.premiumDriverAnalysis?.insight}</p>
+                                                                {c.premiumDriverAnalysis && <PremiumDriverDetails analysis={c.premiumDriverAnalysis} />}
+                                                            </div>
+                                                          </TableCell>
+                                                        </tr>
                                                     </AccordionContent>
                                                 </AccordionItem>
                                             ) : (
@@ -273,4 +279,10 @@ export default function AiAnalysisModal({ isOpen, onOpenChange, kpiForDiagnosis 
         </DialogContent>
       </Dialog>
   );
+}
+
+interface AiAnalysisModalProps {
+    isOpen: boolean;
+    onOpenChange: (isOpen: boolean) => void;
+    kpiForDiagnosis: KpiKey | null;
 }
