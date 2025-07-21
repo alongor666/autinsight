@@ -60,10 +60,12 @@ const findTopContributors = (
         };
     }).filter(d => Math.abs(d.diff) > 1e-6);
 
+    // For 'increase' change type, we want the largest positive diffs (b-a)
+    // For 'decrease' change type, we want the largest negative diffs (a-b)
     if (changeType === 'increase') {
-        diffs.sort((a, b) => b.diff - a.diff); // Higher diff is worse
+        diffs.sort((a, b) => b.diff - a.diff);
     } else {
-        diffs.sort((a, b) => a.diff - b.diff); // Lower diff (more negative) is worse
+        diffs.sort((a, b) => a.diff - b.diff);
     }
 
     return diffs.slice(0, 3).map(item => {
@@ -142,7 +144,7 @@ const generateDrillDownAnalysis = (
             const lossAmountRelativeChange = Math.abs(safeDivide(lossAmountChange, previous.kpis.total_loss_amount));
             const earnedPremiumRelativeChange = Math.abs(safeDivide(earnedPremiumChange, previous.kpis.premium_earned));
 
-            if (lossAmountChange > 0 && (earnedPremiumChange <= 0 || lossAmountRelativeChange > earnedPremiumRelativeChange)) {
+            if (lossAmountChange > 0 && (earnedPremiumChange <= 0 || lossAmountRelativeChange >= earnedPremiumRelativeChange)) {
                 return {
                     kpiId: 'total_loss_amount',
                     insight: "赔付率恶化的主因在于“总赔款”（分子）增长过快。",
@@ -163,7 +165,7 @@ const generateDrillDownAnalysis = (
             const expenseAmountRelativeChange = Math.abs(safeDivide(expenseAmountChange, previous.kpis.expense_amount));
             const premiumWrittenRelativeChange = Math.abs(safeDivide(premiumWrittenChange, previous.kpis.premium_written));
             
-            if (expenseAmountChange > 0 && (premiumWrittenChange <= 0 || expenseAmountRelativeChange > premiumWrittenRelativeChange)) {
+            if (expenseAmountChange > 0 && (premiumWrittenChange <= 0 || expenseAmountRelativeChange >= premiumWrittenRelativeChange)) {
                 return {
                     kpiId: 'expense_amount',
                     insight: "费用率恶化的主因在于“费用额”（分子）增长过快。",
@@ -173,7 +175,6 @@ const generateDrillDownAnalysis = (
                 return {
                     kpiId: 'premium_written',
                     insight: "费用率恶化的主因在于“跟单保费”（分母）增长乏力或下降。",
-                    contributors: findTopContributors('premium_written', 'decrease', current.byBusinessType, previous.byBusinessType),
                     subAnalysis: analyzePremiumWrittenDrivers(current, previous)
                 };
             }
