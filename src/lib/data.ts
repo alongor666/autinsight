@@ -265,28 +265,32 @@ export const processDashboardData = (
     const totalPremiumAllTypesCurrentPeriod = allRawData
         .filter(d => d.period_id === currentPeriodId)
         .reduce((sum, d) => sum + d.premium_written, 0);
-
+    
+    // Always calculate the YTD summary for the current period, as it's the base for all modes.
     const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
-
+    
     if (analysisMode === 'pop') {
         const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
         const prevPeriodId = periods[currentIdx + 1]?.id;
         const prev2PeriodId = periods[currentIdx + 2]?.id;
 
+        // Fetch YTD data for the previous two periods
         const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
         const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
         
+        // Calculate PoP data based on YTD differences
         const currentPopSummary = calculateAbsolutePop(currentYtdSummary, prevYtdSummary);
         const comparePopSummary = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary);
 
         return {
             byBusinessType: currentPopSummary.byBusinessType,
-            summary: currentYtdSummary,
-            compareSummary: comparePopSummary, 
-            popSummary: currentPopSummary,
+            summary: currentYtdSummary, // This remains the YTD summary for the selected period
+            compareSummary: comparePopSummary, // This is PoP data for the previous period, used for comparison
+            popSummary: currentPopSummary, // This is PoP data for the current period, used for display
         };
     }
   
+    // For 'ytd' and 'comparison' modes
     const compareDataSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
 
     return {
@@ -337,7 +341,7 @@ export const processTrendData = (
         
         const pop_byBusinessType = current.byBusinessType.map(b => {
             const prevBusiness = previous.byBusinessType.find(pb => pb.businessType === b.businessType);
-            const popBusinessKpis = prevBusiness ? calculatePeriodOverPeriod(b.kpis, previous.kpis) : b.kpis;
+            const popBusinessKpis = prevBusiness ? calculatePeriodOverPeriod(b.kpis, prevBusiness.kpis) : b.kpis;
             return {
                 businessType: b.businessType,
                 kpis: popBusinessKpis,
@@ -400,7 +404,7 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
     const diff = current - previous;
 
     if (previous === 0 && current > 0) return { change: '新增', changePerc: '', isBetter: kpi.positiveChangeIs === 'increase', diff };
-    if (previous === 0 && current === 0) return { change: '无变化', changePerc: '', isBetter: null, diff };
+    if (previous === 0 && current === 0) return { change: '无变化', changePerc: '', isBetter: null, diff: 0 };
 
     const diffPerc = safeDivide(diff, Math.abs(previous)) * 100;
     
