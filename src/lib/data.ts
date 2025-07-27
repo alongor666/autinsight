@@ -238,13 +238,14 @@ export const processDashboardData = (
         .filter(d => d.period_id === currentPeriodId)
         .reduce((sum, d) => sum + d.premium_written, 0);
 
+    const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+
     if (analysisMode === 'pop') {
         const { periods } = extractFilterOptions(allRawData);
         const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
         const prevPeriodId = periods[currentIdx + 1]?.id;
         const prev2PeriodId = periods[currentIdx + 2]?.id;
 
-        const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
         const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
         
         // This calculates the absolute PoP values for each KPI
@@ -281,17 +282,14 @@ export const processDashboardData = (
         const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
         const comparePopSummary = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary);
 
-
         return {
             byBusinessType: currentPopSummary.byBusinessType,
             summary: currentYtdSummary,
-            compareSummary: prevYtdSummary,
+            compareSummary: comparePopSummary, // Corrected: use PoP for comparison
             popSummary: currentPopSummary,
-            comparePopSummary: comparePopSummary,
         };
     }
   
-    const currentDataSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
     const compareDataSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
 
     return {
@@ -299,7 +297,6 @@ export const processDashboardData = (
         summary: currentDataSummary,
         compareSummary: compareDataSummary,
         popSummary: null,
-        comparePopSummary: null,
     };
 };
 

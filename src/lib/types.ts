@@ -63,7 +63,6 @@ export interface DashboardData {
   summary: PeriodSummary;
   compareSummary: PeriodSummary;
   popSummary: PeriodSummary | null;
-  comparePopSummary: PeriodSummary | null;
 }
 
 export interface TrendData {

@@ -9,7 +9,7 @@ import { KPI_GRID_LAYOUT, KPIS } from '@/lib/kpi-config';
 import type { KpiKey } from '@/lib/types';
 
 export default function KpiCardGrid() {
-  const { processedData } = useDashboard();
+  const { processedData, analysisMode } = useDashboard();
   const [isDiagnosisModalOpen, setIsDiagnosisModalOpen] = useState(false);
   const [kpiForDiagnosis, setKpiForDiagnosis] = useState<KpiKey | null>(null);
 
@@ -31,6 +31,10 @@ export default function KpiCardGrid() {
   if (placeholderIndex !== -1 && dynamicKpiId) {
     layout[placeholderIndex] = dynamicKpiId;
   }
+  
+  const data = analysisMode === 'pop' && processedData.popSummary ? processedData.popSummary : processedData.summary;
+  const compareData = processedData.compareSummary;
+
 
   return (
     <div>
@@ -41,8 +45,8 @@ export default function KpiCardGrid() {
           const kpiDef = KPIS[kpiId];
           if (!kpiDef) return null;
 
-          const currentValue = processedData.summary.kpis[kpiId];
-          const compareValue = processedData.compareSummary.kpis[kpiId];
+          const currentValue = data.kpis[kpiId];
+          const compareValue = compareData.kpis[kpiId];
 
           return (
             <KpiCard 
@@ -50,7 +54,7 @@ export default function KpiCardGrid() {
               kpiId={kpiId}
               value={currentValue}
               previousValue={compareValue}
-              allKpis={processedData.summary.kpis}
+              allKpis={data.kpis}
               onDiagnose={handleDiagnose}
             />
           );
