@@ -8,31 +8,16 @@ import type { DashboardState, ProcessedBusinessData, KpiKey, PeriodSummary, Diag
  * This is the foundational data source for all AI analysis.
  */
 const getPeriodOverPeriodData = (params: DashboardState): { current: PeriodSummary | null, previous: PeriodSummary | null } => {
-    if (!params.trendData || params.trendData.length < 2) {
+    // This function now correctly uses the pre-calculated popSummary from the state
+    if (!params.processedData?.popSummary || !params.processedData?.compareSummary) {
         return { current: null, previous: null };
     }
-
-    // Use the last two entries for current and previous week's data
-    const currentTrend = params.trendData[params.trendData.length - 1];
-    const previousTrend = params.trendData[params.trendData.length - 2];
     
-    if (!currentTrend || !previousTrend) return { current: null, previous: null };
-    
-    const currentSummary: PeriodSummary = {
-        periodId: currentTrend.periodId,
-        kpis: currentTrend.pop_kpis,
-        byBusinessType: currentTrend.pop_byBusinessType,
-        dynamicKpiId: params.processedData?.summary.dynamicKpiId || 'premium_share'
+    // The `compareSummary` for pop mode is actually the *previous* period's pop data.
+    return { 
+        current: params.processedData.popSummary, 
+        previous: params.processedData.compareSummary
     };
-
-    const previousSummary: PeriodSummary = {
-        periodId: previousTrend.periodId,
-        kpis: previousTrend.pop_kpis,
-        byBusinessType: previousTrend.pop_byBusinessType,
-        dynamicKpiId: params.processedData?.summary.dynamicKpiId || 'premium_share'
-    };
-
-    return { current: currentSummary, previous: previousSummary };
 };
 
 
@@ -303,6 +288,7 @@ export const generateDiagnosticReport = (params: DashboardState, kpiId: KpiKey):
     }
 
     const { current, previous } = getPeriodOverPeriodData(params);
+
     if (!current || !previous) {
         return { error: `无法为“${KPIS[kpiId].name}”生成诊断报告，需要至少连续两周的数据。` };
     }

@@ -181,28 +181,6 @@ export const extractFilterOptions = (rawData: RawBusinessData[]) => {
   };
 };
 
-const processPeriodData = (rawData: RawBusinessData[], totalPremiumInScope: number, dynamicKpiId: KpiKey): PeriodSummary => {
-    const byBusinessType = rawData.map(d => {
-        const kpis = calculateKpis(d, totalPremiumInScope);
-        return {
-            businessType: d.business_type,
-            kpis,
-            vcr: kpis.variable_cost_ratio,
-        };
-    });
-
-    const summaryData = aggregateRawData(rawData);
-    const summaryKpis = calculateKpis(summaryData, totalPremiumInScope);
-    
-    return {
-        periodId: rawData.length > 0 ? rawData[0].period_id : '',
-        kpis: summaryKpis,
-        dynamicKpiId: dynamicKpiId,
-        byBusinessType: byBusinessType
-    };
-};
-
-
 const getProcessedPeriodData = (
     allRawData: RawBusinessData[], 
     periodId: string | undefined, 
@@ -215,36 +193,38 @@ const getProcessedPeriodData = (
         return { periodId: '', kpis: zeroKpis, dynamicKpiId: 'premium_share', byBusinessType: [] };
     }
     const rawDataForPeriod = allRawData.filter(d => d.period_id === periodId && businessTypeFilter(d));
-    return processPeriodData(rawDataForPeriod, totalPremiumAllTypesForScope, dynamicKpiId);
+    const byBusinessType = rawDataForPeriod.map(d => {
+        const kpis = calculateKpis(d, totalPremiumAllTypesForScope);
+        return {
+            businessType: d.business_type,
+            kpis,
+            vcr: kpis.variable_cost_ratio,
+        };
+    });
+
+    const summaryData = aggregateRawData(rawDataForPeriod);
+    const summaryKpis = calculateKpis(summaryData, totalPremiumAllTypesForScope);
+    
+    return {
+        periodId: rawDataForPeriod.length > 0 ? rawDataForPeriod[0].period_id : '',
+        kpis: summaryKpis,
+        dynamicKpiId: dynamicKpiId,
+        byBusinessType: byBusinessType
+    };
 };
 
 // This calculates the absolute PoP values for each KPI
-const calculateAbsolutePop = (current: PeriodSummary, previous: PeriodSummary): PeriodSummary => {
-    const popKpis = {} as KpiValues;
-     for (const key in current.kpis) {
-        const kpiKey = key as KpiKey;
-        const kpiDef = KPIS[kpiKey];
-         if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
-            popKpis[kpiKey] = current.kpis[kpiKey] - (previous.kpis[kpiKey] || 0);
-        } else {
-            popKpis[kpiKey] = current.kpis[kpiKey];
-        }
-    }
-    const byBusinessType = current.byBusinessType.map(b => {
-        const prevBusiness = previous.byBusinessType.find(pb => pb.businessType === b.businessType);
-        const popBusinessKpis = {} as KpiValues;
-        for (const key in b.kpis) {
-             const kpiKey = key as KpiKey;
-             const kpiDef = KPIS[kpiKey];
-             if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
-                popBusinessKpis[kpiKey] = b.kpis[kpiKey] - (prevBusiness?.kpis[kpiKey] || 0);
-             } else {
-                popBusinessKpis[kpiKey] = b.kpis[kpiKey];
-             }
-        }
-        return { ...b, kpis: popBusinessKpis };
+const calculateAbsolutePop = (currentYtd: PeriodSummary, previousYtd: PeriodSummary): PeriodSummary => {
+    const popKpis = calculatePeriodOverPeriod(currentYtd.kpis, previousYtd.kpis);
+    
+    const popByBusinessType = currentYtd.byBusinessType.map(currentBusiness => {
+        const prevBusiness = previousYtd.byBusinessType.find(pb => pb.businessType === currentBusiness.businessType);
+        const prevBusinessKpis = prevBusiness ? prevBusiness.kpis : {} as KpiValues;
+        const popBusinessKpis = calculatePeriodOverPeriod(currentBusiness.kpis, prevBusinessKpis);
+        return { ...currentBusiness, kpis: popBusinessKpis };
     });
-    return { ...current, kpis: popKpis, byBusinessType };
+
+    return { ...currentYtd, kpis: popKpis, byBusinessType: popByBusinessType };
 };
 
 export const processDashboardData = (
@@ -266,7 +246,7 @@ export const processDashboardData = (
         .filter(d => d.period_id === currentPeriodId)
         .reduce((sum, d) => sum + d.premium_written, 0);
     
-    // Always calculate the YTD summary for the current period, as it's the base for all modes.
+    // Always calculate the YTD summary for the current period. This is the main "summary".
     const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
     
     if (analysisMode === 'pop') {
@@ -274,7 +254,7 @@ export const processDashboardData = (
         const prevPeriodId = periods[currentIdx + 1]?.id;
         const prev2PeriodId = periods[currentIdx + 2]?.id;
 
-        // Fetch YTD data for the previous two periods
+        // Fetch YTD data for the previous two periods to calculate PoP values
         const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
         const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
         
@@ -284,19 +264,19 @@ export const processDashboardData = (
 
         return {
             byBusinessType: currentPopSummary.byBusinessType,
-            summary: currentYtdSummary, // This remains the YTD summary for the selected period
-            compareSummary: comparePopSummary, // This is PoP data for the previous period, used for comparison
-            popSummary: currentPopSummary, // This is PoP data for the current period, used for display
+            summary: currentYtdSummary, // Main summary is always YTD
+            compareSummary: comparePopSummary, // For PoP mode, comparison is the *previous period's PoP*
+            popSummary: currentPopSummary, // PoP data for display
         };
     }
   
     // For 'ytd' and 'comparison' modes
-    const compareDataSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+    const compareYtdSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
 
     return {
         byBusinessType: currentYtdSummary.byBusinessType,
         summary: currentYtdSummary,
-        compareSummary: compareDataSummary,
+        compareSummary: compareYtdSummary,
         popSummary: null,
     };
 };
