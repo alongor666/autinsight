@@ -109,6 +109,18 @@ export default function DashboardPage() {
 
     try {
       const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode);
+      
+      // Boundary condition check for PoP mode
+      if (analysisMode === 'pop' && !pData.popSummary) {
+         toast({
+            title: "无法进行当周分析",
+            description: "当前周期历史数据不足，已自动切换至“年累计”模式。",
+            variant: "default"
+         });
+         setState(s => ({ ...s, analysisMode: 'ytd' })); // This will trigger a re-run of the effect
+         return; // Stop processing this cycle
+      }
+
       const tData = processTrendData(rawData, currentPeriodId, selectedBusinessTypes, TREND_DATA_WINDOW);
       
       setState(s => ({ ...s, processedData: pData, trendData: tData, status: 'ready' }));
