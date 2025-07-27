@@ -27,7 +27,7 @@ InsurDash 是一款安全、交互式、高性能的纯前端车险经营分析�
 | 用户上传数据 | User Uploaded Data | 用户通过文件上传界面提供的原始 CSV 数据，是所有分析的唯一数据源。 |
 | 数据解析 | Data Parsing | 在前端（浏览器端）对用户上传的 CSV 文件进行结构化处理的过程。 |
 | 活文档 | Living Documentation | 始终与前端代码最新状态保持同步的核心项目文档。 |
-| 当周分析 | Period over Period (PoP) | 通过用当期累计值减去上期累计值，来计算当期发生额的环比分析模式。 |
+| 当周分析 | Period over Period (PoP) | **通过用当期累计值减去上期累计值，来计算当期发生额的环比分析模式。** |
 | 年累计 | Year To Date (YTD) | 本年迄今累计值。 |
 
 5. 系统架构 (D-Architecture)

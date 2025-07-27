@@ -4,18 +4,25 @@ import { KPIS } from "./kpi-config";
 import type { DashboardState, ProcessedBusinessData, KpiKey, PeriodSummary, DiagnosticReport, Contributor, AnalysisStep, DiagnosticFinding, ContributorDetail, PremiumDriverAnalysis } from "./types";
 
 /**
- * Gets the current and previous period's POP (Period-over-Period) data.
+ * Gets the current and previous period's data based on the analysis mode.
  * This is the foundational data source for all AI analysis.
  */
 const getPeriodOverPeriodData = (params: DashboardState): { current: PeriodSummary | null, previous: PeriodSummary | null } => {
-    // This function now correctly uses the pre-calculated popSummary from the state
-    if (!params.processedData?.popSummary || !params.processedData?.compareSummary) {
+    if (params.status !== 'ready' || !params.processedData) {
         return { current: null, previous: null };
     }
     
-    // The `compareSummary` for pop mode is actually the *previous* period's pop data.
+    // For PoP mode, the main data is the popSummary, and its comparison is the previous period's PoP data.
+    if (params.analysisMode === 'pop') {
+        return {
+            current: params.processedData.popSummary,
+            previous: params.processedData.compareSummary,
+        }
+    }
+
+    // For YTD or Comparison mode, the main data is the YTD summary.
     return { 
-        current: params.processedData.popSummary, 
+        current: params.processedData.summary, 
         previous: params.processedData.compareSummary
     };
 };
