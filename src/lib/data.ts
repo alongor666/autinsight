@@ -238,7 +238,7 @@ export const processDashboardData = (
         .filter(d => d.period_id === currentPeriodId)
         .reduce((sum, d) => sum + d.premium_written, 0);
 
-    const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+    const currentDataSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
 
     if (analysisMode === 'pop') {
         const { periods } = extractFilterOptions(allRawData);
@@ -277,14 +277,14 @@ export const processDashboardData = (
             return { ...current, kpis: popKpis, byBusinessType };
         };
         
-        const currentPopSummary = calculateAbsolutePop(currentYtdSummary, prevYtdSummary);
+        const currentPopSummary = calculateAbsolutePop(currentDataSummary, prevYtdSummary);
         
         const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
         const comparePopSummary = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary);
 
         return {
             byBusinessType: currentPopSummary.byBusinessType,
-            summary: currentYtdSummary,
+            summary: currentDataSummary,
             compareSummary: comparePopSummary, // Corrected: use PoP for comparison
             popSummary: currentPopSummary,
         };
