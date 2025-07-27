@@ -218,6 +218,34 @@ const getProcessedPeriodData = (
     return processPeriodData(rawDataForPeriod, totalPremiumAllTypesForScope, dynamicKpiId);
 };
 
+// This calculates the absolute PoP values for each KPI
+const calculateAbsolutePop = (current: PeriodSummary, previous: PeriodSummary): PeriodSummary => {
+    const popKpis = {} as KpiValues;
+     for (const key in current.kpis) {
+        const kpiKey = key as KpiKey;
+        const kpiDef = KPIS[kpiKey];
+         if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
+            popKpis[kpiKey] = current.kpis[kpiKey] - (previous.kpis[kpiKey] || 0);
+        } else {
+            popKpis[kpiKey] = current.kpis[kpiKey];
+        }
+    }
+    const byBusinessType = current.byBusinessType.map(b => {
+        const prevBusiness = previous.byBusinessType.find(pb => pb.businessType === b.businessType);
+        const popBusinessKpis = {} as KpiValues;
+        for (const key in b.kpis) {
+             const kpiKey = key as KpiKey;
+             const kpiDef = KPIS[kpiKey];
+             if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
+                popBusinessKpis[kpiKey] = b.kpis[kpiKey] - (prevBusiness?.kpis[kpiKey] || 0);
+             } else {
+                popBusinessKpis[kpiKey] = b.kpis[kpiKey];
+             }
+        }
+        return { ...b, kpis: popBusinessKpis };
+    });
+    return { ...current, kpis: popKpis, byBusinessType };
+};
 
 export const processDashboardData = (
   allRawData: RawBusinessData[],
@@ -230,7 +258,7 @@ export const processDashboardData = (
     const businessTypeFilter = (d: RawBusinessData) =>
         selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
     
-    const { businessTypes } = extractFilterOptions(allRawData);
+    const { periods, businessTypes } = extractFilterOptions(allRawData);
     const isOverallSelection = selectedBusinessTypes.length === 0 || selectedBusinessTypes.length === businessTypes.length;
     const dynamicKpiId: KpiKey = isOverallSelection ? 'premium_time_progress_achievement_rate' : 'premium_share';
 
@@ -238,54 +266,23 @@ export const processDashboardData = (
         .filter(d => d.period_id === currentPeriodId)
         .reduce((sum, d) => sum + d.premium_written, 0);
 
-    const currentDataSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+    const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
 
     if (analysisMode === 'pop') {
-        const { periods } = extractFilterOptions(allRawData);
         const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
         const prevPeriodId = periods[currentIdx + 1]?.id;
         const prev2PeriodId = periods[currentIdx + 2]?.id;
 
         const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
-        
-        // This calculates the absolute PoP values for each KPI
-        const calculateAbsolutePop = (current: PeriodSummary, previous: PeriodSummary): PeriodSummary => {
-            const popKpis = {} as KpiValues;
-             for (const key in current.kpis) {
-                const kpiKey = key as KpiKey;
-                const kpiDef = KPIS[kpiKey];
-                 if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
-                    popKpis[kpiKey] = current.kpis[kpiKey] - (previous.kpis[kpiKey] || 0);
-                } else {
-                    popKpis[kpiKey] = current.kpis[kpiKey];
-                }
-            }
-            const byBusinessType = current.byBusinessType.map(b => {
-                const prevBusiness = previous.byBusinessType.find(pb => pb.businessType === b.businessType);
-                const popBusinessKpis = {} as KpiValues;
-                for (const key in b.kpis) {
-                     const kpiKey = key as KpiKey;
-                     const kpiDef = KPIS[kpiKey];
-                     if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
-                        popBusinessKpis[kpiKey] = b.kpis[kpiKey] - (prevBusiness?.kpis[kpiKey] || 0);
-                     } else {
-                        popBusinessKpis[kpiKey] = b.kpis[kpiKey];
-                     }
-                }
-                return { ...b, kpis: popBusinessKpis };
-            });
-            return { ...current, kpis: popKpis, byBusinessType };
-        };
-        
-        const currentPopSummary = calculateAbsolutePop(currentDataSummary, prevYtdSummary);
-        
         const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
+        
+        const currentPopSummary = calculateAbsolutePop(currentYtdSummary, prevYtdSummary);
         const comparePopSummary = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary);
 
         return {
             byBusinessType: currentPopSummary.byBusinessType,
-            summary: currentDataSummary,
-            compareSummary: comparePopSummary, // Corrected: use PoP for comparison
+            summary: currentYtdSummary,
+            compareSummary: comparePopSummary, 
             popSummary: currentPopSummary,
         };
     }
@@ -293,8 +290,8 @@ export const processDashboardData = (
     const compareDataSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, dynamicKpiId);
 
     return {
-        byBusinessType: currentDataSummary.byBusinessType,
-        summary: currentDataSummary,
+        byBusinessType: currentYtdSummary.byBusinessType,
+        summary: currentYtdSummary,
         compareSummary: compareDataSummary,
         popSummary: null,
     };
@@ -340,7 +337,7 @@ export const processTrendData = (
         
         const pop_byBusinessType = current.byBusinessType.map(b => {
             const prevBusiness = previous.byBusinessType.find(pb => pb.businessType === b.businessType);
-            const popBusinessKpis = prevBusiness ? calculatePeriodOverPeriod(b.kpis, prevBusiness.kpis) : b.kpis;
+            const popBusinessKpis = prevBusiness ? calculatePeriodOverPeriod(b.kpis, previous.kpis) : b.kpis;
             return {
                 businessType: b.businessType,
                 kpis: popBusinessKpis,
