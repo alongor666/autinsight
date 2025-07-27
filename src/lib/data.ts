@@ -230,6 +230,7 @@ const calculateAbsolutePop = (currentYtd: PeriodSummary, previousYtd: PeriodSumm
     return { ...currentYtd, kpis: popKpis, byBusinessType: popByBusinessType };
 };
 
+
 export const processDashboardData = (
   allRawData: RawBusinessData[],
   currentPeriodId: string,
@@ -241,7 +242,7 @@ export const processDashboardData = (
     const businessTypeFilter = (d: RawBusinessData) =>
         selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
     
-    // --- YTD and Comparison Mode Logic (Shared Logic) ---
+    // YTD and Comparison Mode Logic (Shared Logic)
     const totalPremiumAllTypesCurrentPeriod = allRawData
         .filter(d => d.period_id === currentPeriodId)
         .reduce((sum, d) => sum + d.premium_written, 0);
@@ -258,14 +259,13 @@ export const processDashboardData = (
         };
     }
 
-    // --- PoP (Period-over-Period) Mode Logic ---
+    // PoP (Period-over-Period) Mode Logic
     if (analysisMode === 'pop') {
         const { periods } = extractFilterOptions(allRawData);
         const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
         
         // Boundary Condition: Check if there's enough data for PoP calculation (need 3 periods)
         if (currentIdx > periods.length - 3) {
-             // Not enough data, return YTD data but signal that PoP failed by setting popSummary to null.
              return {
                 byBusinessType: currentYtdSummary.byBusinessType,
                 summary: currentYtdSummary,
@@ -276,19 +276,18 @@ export const processDashboardData = (
 
         const prevPeriodId = periods[currentIdx + 1].id;
         const prev2PeriodId = periods[currentIdx + 2].id;
-
-        // Fetch YTD data for the third period needed for PoP comparison
+        
+        const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
         const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
         
-        // Calculate PoP from YTD differences
-        const currentPop = calculateAbsolutePop(currentYtdSummary, compareYtdSummary);
-        const comparePop = calculateAbsolutePop(compareYtdSummary, prev2YtdSummary);
+        const currentPop = calculateAbsolutePop(currentYtdSummary, prevYtdSummary);
+        const comparePop = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary);
 
         return {
             byBusinessType: currentPop.byBusinessType,
             summary: currentYtdSummary, // The main summary is still YTD for context
-            compareSummary: compareYtdSummary, // Comparison is also YTD
-            popSummary: currentPop, // Provide the calculated PoP data
+            compareSummary: comparePop, // The comparison is the PREVIOUS PoP data
+            popSummary: currentPop, // This is the CURRENT PoP data
         };
     }
 
