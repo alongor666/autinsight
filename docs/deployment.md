@@ -1,6 +1,6 @@
 # 模块文档：部署到 Firebase Hosting
 
-本文档提供了将 InsurDash (一个纯静态导出的 Next.js 应用) 部署到 Firebase Hosting 的标准操作流程。
+本文档提供了将 车险25保单成本概况 (一个纯静态导出的 Next.js 应用) 部署到 Firebase Hosting 的标准操作流程。
 
 ## 核心理念：CLI 驱动的静态部署
 

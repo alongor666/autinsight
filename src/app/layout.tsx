@@ -6,7 +6,7 @@ import { Toaster } from '@/components/ui/toaster';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
 export const metadata: Metadata = {
-  title: 'InsurDash - 车险经营分析',
+  title: '车险25保单成本概况 - 纯前端车险经营分析',
   description: '纯前端、用户数据驱动的革新性车险经营分析仪表盘',
 };
 

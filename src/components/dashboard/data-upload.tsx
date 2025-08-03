@@ -75,7 +75,7 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
     <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-background">
         <div className="w-full max-w-3xl text-center">
             <Link href="/" className="inline-block">
-                <h1 className="text-4xl font-bold text-primary mb-2">InsurDash</h1>
+                <h1 className="text-4xl font-bold text-primary mb-2">车险25保单成本概况</h1>
             </Link>
             <p className="text-muted-foreground mb-8">纯前端、用户数据驱动的革新性车险经营分析仪表盘</p>
             

@@ -373,18 +373,24 @@ export const formatKpiValue = (value: number, kpiId: KpiKey, compact: boolean = 
         options.maximumFractionDigits = 1;
     }
 
-    switch (kpi.unit) {
-        case '万元':
-        case '元':
-        case '件':
+    switch (kpi.type) {
+        case 'amount':
+        case 'average':
+        case 'count':
             if (!compact) options.maximumFractionDigits = 0;
             return new Intl.NumberFormat('zh-CN', options).format(value);
-        case '%':
-            return `${value.toFixed(1)}%`;
-        case '-':
-            return value.toFixed(3);
+        case 'ratio':
+        case 'index':
+             if (kpi.unit === '%') {
+                return `${value.toFixed(1)}%`;
+             }
+             return value.toFixed(3);
         default:
-            return String(value);
+             if (kpi.unit === '-') {
+                 return value.toFixed(3);
+             }
+             if (!compact) options.maximumFractionDigits = 0;
+             return new Intl.NumberFormat('zh-CN', options).format(value);
     }
 };
 
