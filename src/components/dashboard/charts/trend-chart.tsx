@@ -18,6 +18,7 @@ export default function TrendChart() {
 
   const kpi = KPIS[selectedKpi];
   const isRatioOrAverage = kpi.type === 'ratio' || kpi.type === 'average' || kpi.type === 'index';
+  const isAbsoluteValue = kpi.type === 'amount' || kpi.type === 'count' || kpi.type === 'average';
 
   const chartData = useMemo(() => {
     return trendData?.map(d => ({
@@ -71,7 +72,7 @@ export default function TrendChart() {
                       position="top"
                       offset={5}
                       className="fill-foreground text-xs"
-                      formatter={(value: number) => formatKpiValue(value, selectedKpi, true)}
+                      formatter={(value: number) => formatKpiValue(value, selectedKpi, false)}
                   />
                 </Bar>
               )}

@@ -67,7 +67,7 @@ export default function RankingChart() {
                     offset={5}
                     className="fill-foreground"
                     fontSize={12}
-                    formatter={(value: number) => formatKpiValue(value, selectedKpi)}
+                    formatter={(value: number) => formatKpiValue(value, selectedKpi, false)}
                 />
               </Bar>
             </BarChart>
