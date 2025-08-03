@@ -186,7 +186,8 @@ const getProcessedPeriodData = (
     allRawData: RawBusinessData[], 
     periodId: string, 
     businessTypeFilter: (d: RawBusinessData) => boolean, 
-    totalPremiumAllTypesForScope: number
+    totalPremiumAllTypesForScope: number,
+    selectedBusinessTypes: string[]
 ): PeriodSummary => {
     const rawDataForPeriod = allRawData.filter(d => d.period_id === periodId);
 
@@ -248,8 +249,8 @@ export const processDashboardData = (
         .filter(d => d.period_id === currentPeriodId)
         .reduce((sum, d) => sum + d.premium_written, 0);
 
-    const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
-    const compareYtdSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
+    const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, selectedBusinessTypes);
+    const compareYtdSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, selectedBusinessTypes);
     
     if (analysisMode === 'ytd' || analysisMode === 'comparison') {
         return {
@@ -275,26 +276,33 @@ export const processDashboardData = (
         }
 
         const prevPeriodId = periods[currentIdx + 1].id;
-        const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
+        const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, selectedBusinessTypes);
         
         const currentPop = calculateAbsolutePop(currentYtdSummary, prevYtdSummary);
         
         // For comparison, we need the PoP of the previous period. So we need one more historical period.
         const prev2PeriodId = periods[currentIdx + 2]?.id;
-        let comparePop: PeriodSummary | null = null;
-        if (prev2PeriodId) {
-            const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod);
-            comparePop = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary);
+        if (!prev2PeriodId) {
+           return {
+             byBusinessType: currentYtdSummary.byBusinessType, // Show YTD data for current period
+             summary: currentYtdSummary,
+             compareSummary: compareYtdSummary,
+             popSummary: null, // Signal that PoP can't be fully calculated
+           };
         }
+
+        const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, selectedBusinessTypes);
+        const comparePop = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary);
 
         return {
             byBusinessType: currentPop.byBusinessType,
             summary: currentYtdSummary,
-            compareSummary: comparePop || prevYtdSummary, // Fallback to prevYTD if can't calculate comparePoP
-            popSummary: currentPop,
+            compareSummary: comparePop, // Correct: Compare PoP with previous PoP
+            popSummary: currentPop, // Correct: Main data is PoP data
         };
     }
 
+    // Fallback just in case
     return {
       byBusinessType: currentYtdSummary.byBusinessType,
       summary: currentYtdSummary,
@@ -380,12 +388,11 @@ export const formatKpiValue = (value: number, kpiId: KpiKey, compact: boolean = 
         case 'amount':
         case 'average':
         case 'count':
+            options.maximumFractionDigits = 0; // Ensure integer display
             if (compact) {
                 options.notation = 'compact';
-                options.minimumFractionDigits = 1;
+                options.minimumFractionDigits = (value > 1000 && value % 1000 !== 0) ? 1 : 0;
                 options.maximumFractionDigits = 1;
-            } else {
-                options.maximumFractionDigits = 0; // Ensure integer display for non-compacted absolute values
             }
             return new Intl.NumberFormat('zh-CN', options).format(value);
         case 'ratio':
@@ -398,12 +405,11 @@ export const formatKpiValue = (value: number, kpiId: KpiKey, compact: boolean = 
              if (kpi.unit === '-') {
                  return value.toFixed(3);
              }
+             options.maximumFractionDigits = 0;
              if (compact) {
                 options.notation = 'compact';
                 options.minimumFractionDigits = 1;
                 options.maximumFractionDigits = 1;
-            } else {
-                options.maximumFractionDigits = 0;
             }
              return new Intl.NumberFormat('zh-CN', options).format(value);
     }
