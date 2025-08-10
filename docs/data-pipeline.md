@@ -5,7 +5,7 @@
 
 最后更新: 2025-07-16
 
-文档版本: v2.1.0
+文档版本: v2.2.0
 
 变更记录:
 - v1.0.0 - 初始创建 by AI Guardian
@@ -16,6 +16,7 @@
 - v1.5.0 - 重构 `processDashboardData`，试图修复“当周”分析模式的计算逻辑。
 - v2.0.0 - 彻底重构 `processDashboardData`，将“年累计”与“当周”分析模式的逻辑完全解耦，确保了“当周”模式下数据计算的绝对准确性。
 - v2.1.0 - **边界条件加固**: 为“当周”分析模式增加了边界条件处理。当历史数据不足时，系统会返回一个明确的信号，由前端进行优雅降级并提示用户，避免了数据不一致的风险。
+- v2.2.0 - **修正PoP平均值计算**: 重构 `calculateAbsolutePop` 函数，确保“当周”分析模式下的平均值指标（如单均保费、案均赔款）是基于当周的总额和总件数重新计算，而不是错误地对YTD平均值进行减法。
 
 ## 1. 核心目标 (Core Objective)
 作为 InsurDash 的**纯逻辑“数据处理引擎”**，本模块的核心职责是接收由上层业务逻辑（`DashboardPage`）传入的原始数据数组，并对其执行所有 KPI 指标的计算、处理和转换。
@@ -52,7 +53,7 @@
 - `calculateKpis(singleRawDataRow)`: **核心计算引擎**。接收单条 `RawBusinessData`，根据 `kpi-config.ts` 的定义，精确计算并返回所有核心 KPI 的值。
   - **新增**：包含了对 `premium_time_progress_achievement_rate` 的计算逻辑。
 
-- `aggregateRawData(...)`, `calculatePeriodOverPeriod(...)`: 辅助聚合和计算函数。
+- `aggregateRawData(...)`, `calculatePeriodOverPeriod(...)`, `calculateAbsolutePop(...)`: 辅助聚合和计算函数。其中 `calculateAbsolutePop` 负责精确计算“当周”发生额，并通过 `recalculateAllKpisFromPopTotals` 确保所有比率和平均值指标都基于当周数据被正确重算。
 
 ## 4. 关系图谱 (Relationship Map)
 - **关联全局宪法 `PRD.md`**:

@@ -143,16 +143,15 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
   };
 };
 
-
 export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValues): KpiValues => {
     const popKpis = {} as KpiValues;
     for (const key in current) {
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
-        if (kpiDef.type === 'amount' || kpiDef.type === 'count' || kpiDef.type === 'average') {
-            popKpis[kpiKey] = current[kpiKey] - (previous[kpiKey] || 0);
+        if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
+             popKpis[kpiKey] = current[kpiKey] - (previous ? previous[kpiKey] : 0);
         } else {
-            // For ratios and indices, the PoP value is the YTD value itself, not the difference.
+            // For ratios, averages, and indices, we do not subtract. They will be recalculated.
             popKpis[kpiKey] = current[kpiKey];
         }
     }
@@ -218,18 +217,64 @@ const getProcessedPeriodData = (
     };
 };
 
-// This calculates the absolute PoP values for each KPI
-const calculateAbsolutePop = (currentYtd: PeriodSummary, previousYtd: PeriodSummary): PeriodSummary => {
-    const popKpis = calculatePeriodOverPeriod(currentYtd.kpis, previousYtd.kpis);
+// Recalculates all KPIs based on a set of PoP totals.
+// This is crucial for correctly calculating ratios and averages for a PoP.
+const recalculateAllKpisFromPopTotals = (popTotals: KpiValues, totalPremiumWrittenInScope: number): KpiValues => {
+    const p = popTotals;
     
+    // First, recalculate averages
+    const avg_premium_per_policy = safeDivide(p.premium_written * 10000, p.policy_count);
+    const avg_loss_per_case = safeDivide(p.total_loss_amount * 10000, p.claim_count);
+    
+    // Then, recalculate ratios based on the PoP totals
+    const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
+    const loss_ratio = safeDivide(p.total_loss_amount, p.premium_earned) * 100;
+    const expense_ratio = safeDivide(p.expense_amount, p.premium_written) * 100;
+    const effectivePoliciesForFreq = p.policy_count * (premium_earned_ratio / 100);
+    const claim_frequency = safeDivide(p.claim_count, effectivePoliciesForFreq) * 100;
+
+    const variable_cost_ratio = loss_ratio + expense_ratio;
+    const marginal_contribution_ratio = 100 - variable_cost_ratio;
+    const marginal_contribution_amount = p.premium_earned * (marginal_contribution_ratio / 100);
+    const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
+
+    const premium_achievement_rate = safeDivide(p.premium_written, PREMIUM_TARGET_2025) * 100;
+    const time_progress = calculateTimeProgress(new Date().getFullYear() + "-W" + new Date().getDay()); // This might need refinement
+    const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate, time_progress) * 100;
+
+    return {
+        ...p,
+        avg_premium_per_policy,
+        avg_loss_per_case,
+        premium_earned_ratio,
+        loss_ratio,
+        expense_ratio,
+        claim_frequency,
+        variable_cost_ratio,
+        marginal_contribution_ratio,
+        marginal_contribution_amount,
+        premium_share,
+        premium_time_progress_achievement_rate,
+    };
+};
+
+
+// This calculates the absolute PoP values for each KPI
+const calculateAbsolutePop = (currentYtd: PeriodSummary, previousYtd: PeriodSummary, totalPremiumAllTypesCurrentPeriod: number): PeriodSummary => {
+    // Calculate PoP for all base values first
+    const popBaseKpis = calculatePeriodOverPeriod(currentYtd.kpis, previousYtd.kpis);
+    const popRecalculatedKpis = recalculateAllKpisFromPopTotals(popBaseKpis, totalPremiumAllTypesCurrentPeriod);
+
     const popByBusinessType = currentYtd.byBusinessType.map(currentBusiness => {
         const prevBusiness = previousYtd.byBusinessType.find(pb => pb.businessType === currentBusiness.businessType);
-        const prevBusinessKpis = prevBusiness ? prevBusiness.kpis : Object.fromEntries(Object.keys(KPIS).map(k => [k, 0])) as KpiValues;
-        const popBusinessKpis = calculatePeriodOverPeriod(currentBusiness.kpis, prevBusinessKpis);
-        return { ...currentBusiness, kpis: popBusinessKpis, vcr: popBusinessKpis.variable_cost_ratio };
+        
+        const popBusinessBaseKpis = calculatePeriodOverPeriod(currentBusiness.kpis, prevBusiness?.kpis);
+        const popBusinessRecalculatedKpis = recalculateAllKpisFromPopTotals(popBusinessBaseKpis, totalPremiumAllTypesCurrentPeriod);
+
+        return { ...currentBusiness, kpis: popBusinessRecalculatedKpis, vcr: popBusinessRecalculatedKpis.variable_cost_ratio };
     });
 
-    return { ...currentYtd, kpis: popKpis, byBusinessType: popByBusinessType };
+    return { ...currentYtd, kpis: popRecalculatedKpis, byBusinessType: popByBusinessType };
 };
 
 
@@ -244,15 +289,18 @@ export const processDashboardData = (
     const businessTypeFilter = (d: RawBusinessData) =>
         selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
     
-    // This calculation is independent of mode and is used for 'premium_share' KPI
-    const totalPremiumAllTypesCurrentPeriod = allRawData
-        .filter(d => d.period_id === currentPeriodId)
-        .reduce((sum, d) => sum + d.premium_written, 0);
-
-    const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, selectedBusinessTypes);
-    const compareYtdSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, selectedBusinessTypes);
+    const { periods } = extractFilterOptions(allRawData);
+    
+    const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, 
+        allRawData.filter(d => d.period_id === currentPeriodId).reduce((sum, d) => sum + d.premium_written, 0),
+        selectedBusinessTypes
+    );
     
     if (analysisMode === 'ytd' || analysisMode === 'comparison') {
+        const compareYtdSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, 
+            allRawData.filter(d => d.period_id === comparePeriodId).reduce((sum, d) => sum + d.premium_written, 0),
+            selectedBusinessTypes
+        );
         return {
             byBusinessType: currentYtdSummary.byBusinessType,
             summary: currentYtdSummary,
@@ -261,53 +309,53 @@ export const processDashboardData = (
         };
     }
 
-    // PoP (Period-over-Period) Mode Logic
-    if (analysisMode === 'pop') {
-        const { periods } = extractFilterOptions(allRawData);
-        const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
-        
-        if (currentIdx > periods.length - 2) {
-             return {
-                byBusinessType: currentYtdSummary.byBusinessType,
-                summary: currentYtdSummary,
-                compareSummary: compareYtdSummary,
-                popSummary: null,
-             };
-        }
-
-        const prevPeriodId = periods[currentIdx + 1].id;
-        const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, selectedBusinessTypes);
-        
-        const currentPop = calculateAbsolutePop(currentYtdSummary, prevYtdSummary);
-        
-        // For comparison, we need the PoP of the previous period. So we need one more historical period.
-        const prev2PeriodId = periods[currentIdx + 2]?.id;
-        if (!prev2PeriodId) {
-           return {
-             byBusinessType: currentYtdSummary.byBusinessType, // Show YTD data for current period
-             summary: currentYtdSummary,
-             compareSummary: compareYtdSummary,
-             popSummary: null, // Signal that PoP can't be fully calculated
-           };
-        }
-
-        const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, totalPremiumAllTypesCurrentPeriod, selectedBusinessTypes);
-        const comparePop = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary);
-
-        return {
-            byBusinessType: currentPop.byBusinessType,
+    // --- POP (Period-over-Period) Mode Logic ---
+    const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
+    
+    if (currentIdx > periods.length - 2) {
+         return {
+            byBusinessType: currentYtdSummary.byBusinessType,
             summary: currentYtdSummary,
-            compareSummary: comparePop, // Correct: Compare PoP with previous PoP
-            popSummary: currentPop, // Correct: Main data is PoP data
-        };
+            compareSummary: currentYtdSummary, // Fallback to YTD
+            popSummary: null, // Signal error
+         };
     }
 
-    // Fallback just in case
+    const prevPeriodId = periods[currentIdx + 1].id;
+    const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, 
+         allRawData.filter(d => d.period_id === prevPeriodId).reduce((sum, d) => sum + d.premium_written, 0),
+         selectedBusinessTypes
+    );
+    
+    const currentPop = calculateAbsolutePop(currentYtdSummary, prevYtdSummary, 
+        allRawData.filter(d => d.period_id === currentPeriodId).reduce((sum, d) => sum + d.premium_written, 0)
+    );
+    
+    // For comparison, we need the PoP of the previous period.
+    const prev2PeriodId = periods[currentIdx + 2]?.id;
+    if (!prev2PeriodId) {
+       return {
+         byBusinessType: currentPop.byBusinessType,
+         summary: currentYtdSummary,
+         compareSummary: { ...currentPop, kpis: Object.fromEntries(Object.keys(currentPop.kpis).map(k => [k, 0])) as KpiValues }, // Zeroed out compare summary
+         popSummary: currentPop,
+       };
+    }
+
+    const prev2YtdSummary = getProcessedPeriodData(allRawData, prev2PeriodId, businessTypeFilter, 
+         allRawData.filter(d => d.period_id === prev2PeriodId).reduce((sum, d) => sum + d.premium_written, 0),
+         selectedBusinessTypes
+    );
+    
+    const comparePop = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary, 
+         allRawData.filter(d => d.period_id === prevPeriodId).reduce((sum, d) => sum + d.premium_written, 0)
+    );
+
     return {
-      byBusinessType: currentYtdSummary.byBusinessType,
-      summary: currentYtdSummary,
-      compareSummary: compareYtdSummary,
-      popSummary: null,
+        byBusinessType: currentPop.byBusinessType,
+        summary: currentYtdSummary, // Main summary is always YTD for context
+        compareSummary: comparePop, // Correct: Compare PoP with previous PoP
+        popSummary: currentPop, // Correct: PoP data for cards
     };
 };
 
@@ -326,7 +374,6 @@ export const processTrendData = (
     const businessTypeFilter = (d: RawBusinessData) =>
         selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
     
-    // This calculation is used for 'premium_share' and should be based on all business types for the period.
     const ytdData = trendPeriods.map(period => {
         const totalPremiumAllTypesForPeriod = allRawData
             .filter(d => d.period_id === period.id)
@@ -350,29 +397,26 @@ export const processTrendData = (
     });
 
     return ytdData.slice(1).map((current, index) => {
-        const previous = ytdData[index]; // ytdData is now 0-indexed, so previous is at `index`
+        const previous = ytdData[index];
+        const totalPremiumAllTypesCurrentPeriod = allRawData
+            .filter(d => d.period_id === current.periodId)
+            .reduce((sum, d) => sum + d.premium_written, 0);
         
-        const pop_kpis = calculatePeriodOverPeriod(current.kpis, previous.kpis);
-        
-        const pop_byBusinessType = current.byBusinessType.map(b => {
-            const prevBusiness = previous.byBusinessType.find(pb => pb.businessType === b.businessType);
-            const popBusinessKpis = prevBusiness ? calculatePeriodOverPeriod(b.kpis, prevBusiness.kpis) : b.kpis;
-            return {
-                businessType: b.businessType,
-                kpis: popBusinessKpis,
-                vcr: popBusinessKpis.variable_cost_ratio
-            };
-        });
+        const popSummary = calculateAbsolutePop(
+            { periodId: current.periodId, byBusinessType: current.byBusinessType, kpis: current.kpis, dynamicKpiId: 'premium_written'}, 
+            { periodId: previous.periodId, byBusinessType: previous.byBusinessType, kpis: previous.kpis, dynamicKpiId: 'premium_written'},
+            totalPremiumAllTypesCurrentPeriod
+        );
         
         return {
             periodId: current.periodId,
             periodLabel: current.periodLabel,
             endDate: getEndDateFromPeriodId(current.periodId),
             ytd_kpis: current.kpis,
-            pop_kpis: pop_kpis,
+            pop_kpis: popSummary.kpis,
             ytd_byBusinessType: current.byBusinessType,
-            pop_byBusinessType: pop_byBusinessType,
-            vcr: pop_kpis.variable_cost_ratio, // VCR should be from PoP data
+            pop_byBusinessType: popSummary.byBusinessType,
+            vcr: popSummary.kpis.variable_cost_ratio, 
         };
     }).filter(Boolean) as TrendData[];
 };
@@ -386,15 +430,17 @@ export const formatKpiValue = (value: number, kpiId: KpiKey, compact: boolean = 
 
     switch (kpi.type) {
         case 'amount':
-        case 'average':
         case 'count':
-            options.maximumFractionDigits = 0; // Ensure integer display
-            if (compact) {
+            options.maximumFractionDigits = 0; 
+            return new Intl.NumberFormat('zh-CN', options).format(value);
+        case 'average':
+             options.maximumFractionDigits = 0; 
+             if (compact) {
                 options.notation = 'compact';
                 options.minimumFractionDigits = (value > 1000 && value % 1000 !== 0) ? 1 : 0;
                 options.maximumFractionDigits = 1;
             }
-            return new Intl.NumberFormat('zh-CN', options).format(value);
+             return new Intl.NumberFormat('zh-CN', options).format(value);
         case 'ratio':
         case 'index':
              if (kpi.unit === '%') {
@@ -429,13 +475,12 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
 
     const diff = current - previous;
 
-    if (previous === 0 && current > 0) return { change: '新增', changePerc: '', isBetter: kpi.positiveChangeIs === 'increase', diff };
-    if (previous === 0 && current === 0) return { change: '无变化', changePerc: '', isBetter: null, diff: 0 };
+    if (Math.abs(diff) < 1e-6) return { change: '无变化', changePerc: '', isBetter: null, diff: 0 };
 
     const diffPerc = safeDivide(diff, Math.abs(previous)) * 100;
     
     let isBetter: boolean | null = null;
-    if (Math.abs(diff) > 1e-6) { // Check for non-trivial change
+    if (Math.abs(diff) > 1e-6) {
         isBetter = kpi.positiveChangeIs === 'increase' ? diff > 0 : diff < 0;
     }
 
@@ -448,7 +493,7 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
     return {
         diff,
         change: changeText,
-        changePerc: previous !== 0 ? `(${changePrefix}${diffPerc.toFixed(1)}%)` : '',
+        changePerc: previous !== 0 && isFinite(diffPerc) ? `(${changePrefix}${diffPerc.toFixed(1)}%)` : '',
         isBetter: isBetter,
     };
 };
