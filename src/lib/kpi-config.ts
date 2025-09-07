@@ -29,7 +29,15 @@ export const KPIS: Record<KpiKey, Kpi> = {
   
   // 动态/内部 KPIs
   premium_share: { id: 'premium_share', name: '保费占比', shortName: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围跟单保费占总保费的比例。' },
-  premium_time_progress_achievement_rate: { id: 'premium_time_progress_achievement_rate', name: '保费时间进度达成率', shortName: '时间进度达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '保费达成进度与时间进度的比值（>100%代表超前），核心战略目标。' },
+  premium_time_progress_achievement_rate: { 
+    id: 'premium_time_progress_achievement_rate', 
+    name: '保费时间进度达成率', 
+    shortName: '时间进度达成率', 
+    unit: '%', 
+    type: 'ratio', 
+    positiveChangeIs: 'increase', 
+    description: '核心战略目标。\n年累计模式: (累计保费/年计划) / (时间进度) * 100。\n当周模式: (当周保费 / (年计划/52)) * 100。' 
+  },
   
   // 不再展示的 KPI
   avg_commercial_index: { id: 'avg_commercial_index', name: '商业险平均自主系数', shortName: '自主系数', unit: '-', type: 'index', positiveChangeIs: 'decrease', description: '反映定价折扣力度，越低说明折扣越大。' },

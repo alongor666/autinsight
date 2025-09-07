@@ -43,7 +43,7 @@ export interface RawBusinessData {
 
 export type KpiValues = {
   [key in KpiKey]: number;
-};
+} & { period_id?: string };
 
 export interface ProcessedBusinessData {
   businessType: string;

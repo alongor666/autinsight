@@ -74,10 +74,10 @@ export const calculateKpis = (data: RawBusinessData, totalPremiumWrittenInScope:
 
   const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
   
-  // New combined KPI
-  const premium_achievement_rate = safeDivide(p.premium_written, PREMIUM_TARGET_2025) * 100;
+  // YTD achievement rate logic
+  const premium_achievement_rate_ytd = safeDivide(p.premium_written, PREMIUM_TARGET_2025) * 100;
   const time_progress = calculateTimeProgress(p.period_id);
-  const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate, time_progress) * 100;
+  const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
 
 
   return {
@@ -219,7 +219,7 @@ const getProcessedPeriodData = (
 
 // Recalculates all KPIs based on a set of PoP totals.
 // This is crucial for correctly calculating ratios and averages for a PoP.
-const recalculateAllKpisFromPopTotals = (popTotals: KpiValues, totalPremiumWrittenInScope: number): KpiValues => {
+const recalculateAllKpisFromPopTotals = (popTotals: KpiValues, totalPremiumWrittenInScope: number, periodId: string): KpiValues => {
     const p = popTotals;
     
     // First, recalculate averages
@@ -238,9 +238,9 @@ const recalculateAllKpisFromPopTotals = (popTotals: KpiValues, totalPremiumWritt
     const marginal_contribution_amount = p.premium_earned * (marginal_contribution_ratio / 100);
     const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
 
-    const premium_achievement_rate = safeDivide(p.premium_written, PREMIUM_TARGET_2025) * 100;
-    const time_progress = calculateTimeProgress(new Date().getFullYear() + "-W" + new Date().getDay()); // This might need refinement
-    const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate, time_progress) * 100;
+    // PoP achievement rate logic
+    const weeklyTarget = safeDivide(PREMIUM_TARGET_2025, 52);
+    const premium_time_progress_achievement_rate = safeDivide(p.premium_written, weeklyTarget) * 100;
 
     return {
         ...p,
@@ -263,13 +263,13 @@ const recalculateAllKpisFromPopTotals = (popTotals: KpiValues, totalPremiumWritt
 const calculateAbsolutePop = (currentYtd: PeriodSummary, previousYtd: PeriodSummary, totalPremiumAllTypesCurrentPeriod: number): PeriodSummary => {
     // Calculate PoP for all base values first
     const popBaseKpis = calculatePeriodOverPeriod(currentYtd.kpis, previousYtd.kpis);
-    const popRecalculatedKpis = recalculateAllKpisFromPopTotals(popBaseKpis, totalPremiumAllTypesCurrentPeriod);
+    const popRecalculatedKpis = recalculateAllKpisFromPopTotals(popBaseKpis, totalPremiumAllTypesCurrentPeriod, currentYtd.periodId);
 
     const popByBusinessType = currentYtd.byBusinessType.map(currentBusiness => {
         const prevBusiness = previousYtd.byBusinessType.find(pb => pb.businessType === currentBusiness.businessType);
         
         const popBusinessBaseKpis = calculatePeriodOverPeriod(currentBusiness.kpis, prevBusiness?.kpis);
-        const popBusinessRecalculatedKpis = recalculateAllKpisFromPopTotals(popBusinessBaseKpis, totalPremiumAllTypesCurrentPeriod);
+        const popBusinessRecalculatedKpis = recalculateAllKpisFromPopTotals(popBusinessBaseKpis, totalPremiumAllTypesCurrentPeriod, currentBusiness.kpis.period_id);
 
         return { ...currentBusiness, kpis: popBusinessRecalculatedKpis, vcr: popBusinessRecalculatedKpis.variable_cost_ratio };
     });
@@ -431,16 +431,14 @@ export const formatKpiValue = (value: number, kpiId: KpiKey, compact: boolean = 
     switch (kpi.type) {
         case 'amount':
         case 'count':
-            options.maximumFractionDigits = 0; 
-            return new Intl.NumberFormat('zh-CN', options).format(value);
         case 'average':
-             options.maximumFractionDigits = 0; 
-             if (compact) {
+            options.maximumFractionDigits = 0; 
+            if (compact && value > 999) {
                 options.notation = 'compact';
                 options.minimumFractionDigits = (value > 1000 && value % 1000 !== 0) ? 1 : 0;
                 options.maximumFractionDigits = 1;
             }
-             return new Intl.NumberFormat('zh-CN', options).format(value);
+            return new Intl.NumberFormat('zh-CN', options).format(value);
         case 'ratio':
         case 'index':
              if (kpi.unit === '%') {
