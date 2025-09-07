@@ -92,38 +92,34 @@ const AnalysisStepView = ({ step, level = 0 }: { step: AnalysisStep; level?: num
                                             <TableHead className="text-right">本周</TableHead>
                                             <TableHead className="text-right">上周</TableHead>
                                             <TableHead className="text-right w-[25%]">变化</TableHead>
+                                            <TableHead className="w-[40px] p-0"></TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {step.contributors!.map(c => (
                                             step.premiumDriverAnalysis ? (
-                                                <AccordionItem value={c.businessType} key={c.businessType}>
-                                                     <TableRow>
-                                                         <TableCell colSpan={4} className="p-0">
-                                                             <AccordionTrigger className="w-full text-sm font-normal text-left hover:no-underline">
-                                                                <Table className="w-full">
-                                                                    <TableBody>
-                                                                        <TableRow className="border-none hover:bg-transparent">
-                                                                            <TableCell className="w-[40%] font-medium truncate max-w-[150px]">{c.businessType}</TableCell>
-                                                                            <TableCell className="text-right">{formatKpiValue(c.currentValue, step.kpiId)}</TableCell>
-                                                                            <TableCell className="text-right">{formatKpiValue(c.previousValue, step.kpiId)}</TableCell>
-                                                                            <TableCell className="text-right font-semibold w-[25%]">{c.changeDescription}</TableCell>
-                                                                        </TableRow>
-                                                                    </TableBody>
-                                                                </Table>
-                                                             </AccordionTrigger>
-                                                         </TableCell>
-                                                    </TableRow>
-                                                    <AccordionContent>
-                                                        <tr className="bg-muted/30">
-                                                          <TableCell colSpan={4}>
-                                                            <div className="p-2">
-                                                                <p className="text-xs font-semibold p-2">{c.premiumDriverAnalysis?.insight}</p>
-                                                                {c.premiumDriverAnalysis && <PremiumDriverDetails analysis={c.premiumDriverAnalysis} />}
-                                                            </div>
-                                                          </TableCell>
-                                                        </tr>
-                                                    </AccordionContent>
+                                                <AccordionItem value={c.businessType} key={c.businessType} asChild>
+                                                    <>
+                                                        <TableRow>
+                                                            <TableCell className="font-medium truncate max-w-[150px]">{c.businessType}</TableCell>
+                                                            <TableCell className="text-right">{formatKpiValue(c.currentValue, step.kpiId)}</TableCell>
+                                                            <TableCell className="text-right">{formatKpiValue(c.previousValue, step.kpiId)}</TableCell>
+                                                            <TableCell className="text-right font-semibold">{c.changeDescription}</TableCell>
+                                                            <TableCell className="p-0">
+                                                                <AccordionTrigger className="p-2 hover:bg-muted rounded-md" />
+                                                            </TableCell>
+                                                        </TableRow>
+                                                        <AccordionContent asChild>
+                                                          <TableRow className="bg-muted/30 hover:bg-muted/40">
+                                                            <TableCell colSpan={5}>
+                                                              <div className="p-2">
+                                                                  <p className="text-xs font-semibold p-2">{c.premiumDriverAnalysis?.insight}</p>
+                                                                  {c.premiumDriverAnalysis && <PremiumDriverDetails analysis={c.premiumDriverAnalysis} />}
+                                                              </div>
+                                                            </TableCell>
+                                                          </TableRow>
+                                                        </AccordionContent>
+                                                    </>
                                                 </AccordionItem>
                                             ) : (
                                                 <TableRow key={c.businessType}>
@@ -131,6 +127,7 @@ const AnalysisStepView = ({ step, level = 0 }: { step: AnalysisStep; level?: num
                                                     <TableCell className="text-right">{formatKpiValue(c.currentValue, step.kpiId)}</TableCell>
                                                     <TableCell className="text-right">{formatKpiValue(c.previousValue, step.kpiId)}</TableCell>
                                                     <TableCell className="text-right font-semibold">{c.changeDescription}</TableCell>
+                                                    <TableCell className="w-[40px]"></TableCell>
                                                 </TableRow>
                                             )
                                         ))}
