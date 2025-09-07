@@ -88,10 +88,10 @@ const AnalysisStepView = ({ step, level = 0 }: { step: AnalysisStep; level?: num
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>业务类型</TableHead>
+                                            <TableHead className="w-[40%]">业务类型</TableHead>
                                             <TableHead className="text-right">本周</TableHead>
                                             <TableHead className="text-right">上周</TableHead>
-                                            <TableHead className="text-right">变化</TableHead>
+                                            <TableHead className="text-right w-[25%]">变化</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -100,11 +100,17 @@ const AnalysisStepView = ({ step, level = 0 }: { step: AnalysisStep; level?: num
                                                 <AccordionItem value={c.businessType} key={c.businessType}>
                                                      <TableRow>
                                                          <TableCell colSpan={4} className="p-0">
-                                                             <AccordionTrigger className="grid grid-cols-4 w-full p-4 items-center text-left hover:no-underline">
-                                                                <span className="font-medium truncate max-w-[150px]">{c.businessType}</span>
-                                                                <span className="text-right">{formatKpiValue(c.currentValue, step.kpiId)}</span>
-                                                                <span className="text-right">{formatKpiValue(c.previousValue, step.kpiId)}</span>
-                                                                <span className="text-right font-semibold">{c.changeDescription}</span>
+                                                             <AccordionTrigger className="w-full text-sm font-normal text-left hover:no-underline">
+                                                                <Table className="w-full">
+                                                                    <TableBody>
+                                                                        <TableRow className="border-none hover:bg-transparent">
+                                                                            <TableCell className="w-[40%] font-medium truncate max-w-[150px]">{c.businessType}</TableCell>
+                                                                            <TableCell className="text-right">{formatKpiValue(c.currentValue, step.kpiId)}</TableCell>
+                                                                            <TableCell className="text-right">{formatKpiValue(c.previousValue, step.kpiId)}</TableCell>
+                                                                            <TableCell className="text-right font-semibold w-[25%]">{c.changeDescription}</TableCell>
+                                                                        </TableRow>
+                                                                    </TableBody>
+                                                                </Table>
                                                              </AccordionTrigger>
                                                          </TableCell>
                                                     </TableRow>
