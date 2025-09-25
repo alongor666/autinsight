@@ -53,8 +53,14 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
             return;
           }
           
-          const validData = data.filter(d => (d as any).period_id != null && (d as any).period_id !== "");
-          onUpload(validData as RawBusinessData[], file.name);
+          const validData = (data as RawBusinessData[]).filter(d => {
+            const isMeaningfulRow = d.period_id != null && d.period_id !== "";
+            // 关键修复：过滤掉作为汇总行或无效分类的“保单年”
+            const isNotSummaryRow = d.business_type !== '保单年';
+            return isMeaningfulRow && isNotSummaryRow;
+          });
+          
+          onUpload(validData, file.name);
         },
         error: (err) => {
           setIsLoading(false);
