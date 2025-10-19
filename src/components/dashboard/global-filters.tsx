@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
-import { ChevronsUpDown, Pin, PinOff } from 'lucide-react';
+import { ChevronsUpDown, Pin, PinOff, Filter } from 'lucide-react';
 import type { AnalysisMode } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -87,15 +87,25 @@ export default function GlobalFilters() {
       onMouseEnter={() => setIsMouseOver(true)}
       onMouseLeave={() => setIsMouseOver(false)}
     >
-      <div className="relative">
+      <div className="relative h-14">
+          {/* Collapsed Hint View */}
           <div className={cn(
-              "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end transition-all duration-300 ease-in-out",
-              isVisible ? "opacity-100 translate-y-0 h-auto py-3" : "opacity-0 -translate-y-2 h-0 py-0 overflow-hidden"
+              "absolute inset-0 flex items-center justify-center transition-opacity duration-300",
+              isVisible ? "opacity-0 pointer-events-none" : "opacity-100"
+          )}>
+              <Filter className="w-4 h-4 mr-2 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground font-medium">全局筛选配置</span>
+          </div>
+
+          {/* Expanded Filters View */}
+          <div className={cn(
+              "absolute inset-0 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-center transition-opacity duration-300",
+              isVisible ? "opacity-100" : "opacity-0 pointer-events-none"
           )}>
             <div className="space-y-1">
-              <Label>当前周期</Label>
+              <Label className="text-xs">当前周期</Label>
               <Select value={currentPeriodId} onValueChange={setPeriod} disabled={periods.length === 0}>
-                <SelectTrigger><SelectValue placeholder="选择周期" /></SelectTrigger>
+                <SelectTrigger className="h-9"><SelectValue placeholder="选择周期" /></SelectTrigger>
                 <SelectContent>
                   {periods.map(period => (
                     <SelectItem key={period.id} value={period.id}>{period.label}</SelectItem>
@@ -105,9 +115,9 @@ export default function GlobalFilters() {
             </div>
             
             <div className="space-y-1">
-              <Label>对比周期</Label>
+              <Label className="text-xs">对比周期</Label>
               <Select value={comparePeriodId || ''} onValueChange={setComparePeriod} disabled={analysisMode !== 'comparison'}>
-                <SelectTrigger><SelectValue placeholder="选择周期" /></SelectTrigger>
+                <SelectTrigger className="h-9"><SelectValue placeholder="选择周期" /></SelectTrigger>
                 <SelectContent>
                   {periods.map(period => (
                     <SelectItem key={period.id} value={period.id} disabled={period.id === currentPeriodId}>{period.label}</SelectItem>
@@ -117,10 +127,10 @@ export default function GlobalFilters() {
             </div>
 
             <div className="space-y-1">
-                <Label>业务类型</Label>
+                <Label className="text-xs">业务类型</Label>
                  <Popover open={isOpen} onOpenChange={setIsOpen}>
                   <PopoverTrigger asChild>
-                    <Button variant="outline" role="combobox" className="w-full justify-between" disabled={businessTypes.length === 0}>
+                    <Button variant="outline" role="combobox" className="w-full justify-between h-9" disabled={businessTypes.length === 0}>
                       <span className="truncate">
                         {selectedBusinessTypes.length === 0 ? "所有业务类型" : 
                         selectedBusinessTypes.length === businessTypes.length ? "所有业务类型" : 
@@ -173,11 +183,11 @@ export default function GlobalFilters() {
             </div>
 
             <div className="space-y-1">
-                <Label>分析模式</Label>
+                <Label className="text-xs">分析模式</Label>
                 <RadioGroup
                   value={analysisMode}
                   onValueChange={(v) => setAnalysisMode(v as AnalysisMode)}
-                  className="flex items-center space-x-4 h-10"
+                  className="flex items-center space-x-4 h-9"
                 >
                   <div className="flex items-center space-x-1">
                     <RadioGroupItem value="ytd" id="ytd" />
@@ -194,13 +204,17 @@ export default function GlobalFilters() {
                 </RadioGroup>
             </div>
           </div>
+          
           <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger asChild>
                     <Button 
                         variant="ghost" 
                         size="icon" 
-                        className="absolute top-1/2 -right-1 -translate-y-1/2 h-7 w-7 text-muted-foreground"
+                        className={cn(
+                            "absolute top-1/2 -right-1 -translate-y-1/2 h-7 w-7 text-muted-foreground transition-opacity",
+                            (isMouseOver || isPinned) ? 'opacity-100' : 'opacity-0'
+                        )}
                         onClick={() => setIsPinned(!isPinned)}
                     >
                         {isPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
