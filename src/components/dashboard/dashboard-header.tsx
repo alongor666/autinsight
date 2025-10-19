@@ -1,4 +1,3 @@
-
 // src/components/dashboard/dashboard-header.tsx
 "use client";
 
@@ -83,4 +82,3 @@ export default function DashboardHeader() {
     </header>
   );
 }
-
