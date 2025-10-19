@@ -1,7 +1,8 @@
+
 // src/app/targets/page.tsx
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Papa from 'papaparse';
 import { useDropzone } from 'react-dropzone';
@@ -9,11 +10,12 @@ import { useDashboard } from '@/hooks/use-dashboard';
 import type { PremiumTarget } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, UploadCloud, FileText, Save, ArrowLeft } from 'lucide-react';
+import { Loader2, UploadCloud, FileText, Save, ArrowLeft, Download, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
+import { formatKpiValue } from '@/lib/data';
 
 export default function TargetsPage() {
     const router = useRouter();
@@ -23,19 +25,14 @@ export default function TargetsPage() {
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        // Initialize local state with either existing targets or a new structure
-        if (businessTypes.length > 0) {
+        if (businessTypes.length > 0 || Object.keys(premiumTargets).length > 0) {
             const initialTargets: PremiumTarget = {};
-            // Ensure '车险整体' is always present
-            initialTargets['车险整体'] = premiumTargets['车险整体'] || 0;
-            businessTypes.forEach(bt => {
-                if(bt !== '车险整体') {
-                   initialTargets[bt] = premiumTargets[bt] || 0;
-                }
+            const allKnownTypes = new Set(['车险整体', ...businessTypes, ...Object.keys(premiumTargets)]);
+            
+            allKnownTypes.forEach(bt => {
+                initialTargets[bt] = premiumTargets[bt] || 0;
             });
             setTargets(initialTargets);
-        } else {
-            setTargets(premiumTargets);
         }
     }, [businessTypes, premiumTargets]);
 
@@ -66,7 +63,7 @@ export default function TargetsPage() {
                         return;
                     }
                     
-                    const newTargets: PremiumTarget = { ...targets }; // Start with existing targets
+                    const newTargets: PremiumTarget = { ...targets };
                     (data as { business_type: string, premium_target: number }[]).forEach(row => {
                         if (row.business_type && typeof row.premium_target === 'number') {
                             newTargets[row.business_type] = row.premium_target;
@@ -82,6 +79,21 @@ export default function TargetsPage() {
             });
         }
     }, [targets]);
+    
+    const handleDownloadTemplate = () => {
+        const fields = ['business_type', 'premium_target'];
+        const data = Object.keys(targets).map(bt => ({ business_type: bt, premium_target: '' }));
+        const csv = Papa.unparse({ fields, data });
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.setAttribute('href', url);
+        link.setAttribute('download', 'premium_targets_template.csv');
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
 
     const { getRootProps, getInputProps, isDragActive, acceptedFiles } = useDropzone({
         onDrop,
@@ -89,11 +101,22 @@ export default function TargetsPage() {
         multiple: false
     });
 
-    const hasDataToConfigure = businessTypes.length > 0;
+    const { totalTarget, sumOfSubTargets, difference } = useMemo(() => {
+        const totalTarget = targets['车险整体'] || 0;
+        const sumOfSubTargets = Object.entries(targets).reduce((sum, [key, value]) => {
+            if (key !== '车险整体') {
+                return sum + value;
+            }
+            return sum;
+        }, 0);
+        return { totalTarget, sumOfSubTargets, difference: totalTarget - sumOfSubTargets };
+    }, [targets]);
+
+    const hasDataToConfigure = Object.keys(targets).length > 0;
 
     return (
         <div className="container mx-auto p-4 md:p-8">
-            <Card className="max-w-4xl mx-auto">
+            <Card className="max-w-5xl mx-auto">
                 <CardHeader>
                     <div className="flex justify-between items-center">
                         <CardTitle>年度保费目标管理</CardTitle>
@@ -112,7 +135,7 @@ export default function TargetsPage() {
                     {!hasDataToConfigure ? (
                         <div className="text-center p-8 border-2 border-dashed rounded-lg">
                             <h3 className="text-lg font-semibold mb-2">未发现业务类型</h3>
-                            <p className="text-muted-foreground mb-4">请先上传您的主业务数据，系统将自动识别所有业务类型，然后您才能在此处为其设置目标。</p>
+                            <p className="text-muted-foreground mb-4">请先上传您的主业务数据，或通过CSV文件导入保费目标。</p>
                             <Button asChild>
                                 <Link href="/upload">
                                     <UploadCloud className="mr-2 h-4 w-4" />
@@ -121,40 +144,68 @@ export default function TargetsPage() {
                             </Button>
                         </div>
                     ) : (
-                        <div className="space-y-6">
+                        <div className="space-y-8">
                             <div>
-                                <h3 className="text-md font-semibold mb-2">手动编辑目标</h3>
-                                <ScrollArea className="h-[400px] border rounded-md">
+                                <h3 className="text-lg font-semibold mb-3">目标编辑与分解</h3>
+                                <ScrollArea className="h-[450px] border rounded-md">
                                     <Table>
-                                        <TableHeader className="sticky top-0 bg-muted/50">
+                                        <TableHeader className="sticky top-0 bg-muted/50 z-10">
                                             <TableRow>
-                                                <TableHead className="w-[60%]">业务类型</TableHead>
-                                                <TableHead className="text-right">年度保费目标 (万元)</TableHead>
+                                                <TableHead className="w-[30%] min-w-[200px]">业务类型</TableHead>
+                                                <TableHead className="text-right">年度保费目标 (万)</TableHead>
+                                                <TableHead className="text-right">周均目标 (万)</TableHead>
+                                                <TableHead className="text-right">日均目标 (万)</TableHead>
+                                                <TableHead className="text-right">在总目标中占比</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {Object.entries(targets)
                                                 .sort(([a], [b]) => a === '车险整体' ? -1 : b === '车险整体' ? 1 : a.localeCompare(b))
                                                 .map(([bt, target]) => (
-                                                <TableRow key={bt} className={bt === '车险整体' ? 'bg-secondary' : ''}>
+                                                <TableRow key={bt} className={bt === '车险整体' ? 'bg-secondary font-bold' : ''}>
                                                     <TableCell className="font-semibold">{bt}</TableCell>
                                                     <TableCell className="text-right">
                                                         <Input
                                                             type="number"
                                                             value={target || ''}
                                                             onChange={(e) => handleTargetChange(bt, e.target.value)}
-                                                            className="w-40 ml-auto text-right"
+                                                            className="w-36 ml-auto text-right"
                                                             placeholder="输入目标值"
                                                         />
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        {formatKpiValue(target / 52.14, 'premium_written')}
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        {formatKpiValue(target / 365, 'premium_written')}
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        {totalTarget > 0 ? `${((target / totalTarget) * 100).toFixed(1)}%` : 'N/A'}
                                                     </TableCell>
                                                 </TableRow>
                                             ))}
                                         </TableBody>
+                                        <TableFooter className="sticky bottom-0 bg-muted/80">
+                                            <TableRow>
+                                                <TableCell className="font-bold">自动汇总</TableCell>
+                                                <TableCell className="text-right font-bold">{formatKpiValue(sumOfSubTargets, 'premium_written')}</TableCell>
+                                                <TableCell colSpan={3}>
+                                                    {Math.abs(difference) > 0.01 ? (
+                                                        <div className="flex items-center gap-2 text-destructive font-semibold">
+                                                          <AlertCircle className="h-4 w-4"/>
+                                                          <span>子业务线目标之和与总目标相差 {formatKpiValue(difference, 'premium_written')} 万</span>
+                                                        </div>
+                                                    ) : (
+                                                         <span className="text-muted-foreground text-xs">子业务线目标之和与总目标匹配。</span>
+                                                    )}
+                                                </TableCell>
+                                            </TableRow>
+                                        </TableFooter>
                                     </Table>
                                 </ScrollArea>
                             </div>
 
-                            <div className="relative">
+                           <div className="relative">
                                <div className="absolute inset-0 flex items-center">
                                    <span className="w-full border-t" />
                                </div>
@@ -164,32 +215,41 @@ export default function TargetsPage() {
                            </div>
 
                             <div>
-                                <h3 className="text-md font-semibold mb-2">通过CSV批量导入</h3>
-                                <div {...getRootProps()} className={`p-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${isDragActive ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}>
-                                    <input {...getInputProps()} />
-                                    {isLoading ? (
-                                        <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                                            <Loader2 className="h-5 w-5 animate-spin" />
-                                            <span>正在解析...</span>
-                                        </div>
-                                    ) : acceptedFiles.length > 0 ? (
-                                        <div className="flex items-center justify-center gap-2 text-primary">
-                                            <FileText className="h-5 w-5" />
-                                            <span>{acceptedFiles[0].name}</span>
-                                        </div>
-                                    ) : (
-                                        <div className="flex flex-col items-center justify-center gap-1 text-center text-muted-foreground">
-                                            <UploadCloud className="h-8 w-8 mb-2"/>
-                                            <p className="font-semibold text-foreground">拖放或点击选择CSV文件</p>
-                                            <p className="text-xs">需要包含 'business_type' 和 'premium_target' 两列</p>
-                                        </div>
-                                    )}
+                                <h3 className="text-lg font-semibold mb-3">批量导入目标</h3>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                                    <div {...getRootProps()} className={`p-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors h-full flex flex-col justify-center ${isDragActive ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}>
+                                        <input {...getInputProps()} />
+                                        {isLoading ? (
+                                            <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                                                <Loader2 className="h-5 w-5 animate-spin" />
+                                                <span>正在解析...</span>
+                                            </div>
+                                        ) : acceptedFiles.length > 0 ? (
+                                            <div className="flex items-center justify-center gap-2 text-primary">
+                                                <FileText className="h-5 w-5" />
+                                                <span>{acceptedFiles[0].name}</span>
+                                            </div>
+                                        ) : (
+                                            <div className="flex flex-col items-center justify-center gap-1 text-center text-muted-foreground">
+                                                <UploadCloud className="h-8 w-8 mb-2"/>
+                                                <p className="font-semibold text-foreground">拖放或点击选择CSV文件</p>
+                                                <p className="text-xs">需要包含 'business_type' 和 'premium_target' 两列</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="bg-muted/50 p-4 rounded-lg h-full flex flex-col justify-center">
+                                        <p className="text-sm text-muted-foreground mb-3">为确保上传成功，请下载并使用我们的标准模板。您可以预先填入业务类型，方便填写。 </p>
+                                        <Button variant="secondary" onClick={handleDownloadTemplate}>
+                                            <Download className="mr-2 h-4 w-4" />
+                                            下载CSV模板
+                                        </Button>
+                                    </div>
                                 </div>
                                 {error && <p className="text-sm text-destructive mt-2">{error}</p>}
                             </div>
 
-                            <div className="flex justify-end">
-                                <Button onClick={handleSave}>
+                            <div className="flex justify-end pt-4 border-t">
+                                <Button onClick={handleSave} size="lg">
                                     <Save className="mr-2 h-4 w-4" />
                                     保存目标并返回
                                 </Button>
