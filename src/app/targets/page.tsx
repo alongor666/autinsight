@@ -10,12 +10,13 @@ import { useDashboard } from '@/hooks/use-dashboard';
 import type { PremiumTarget } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, UploadCloud, FileText, Save, ArrowLeft, Download, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { formatKpiValue } from '@/lib/data';
+import { cn } from '@/lib/utils';
 
 export default function TargetsPage() {
     const router = useRouter();
@@ -84,7 +85,7 @@ export default function TargetsPage() {
         const fields = ['business_type', 'premium_target'];
         const data = Object.keys(targets).map(bt => ({ business_type: bt, premium_target: '' }));
         const csv = Papa.unparse({ fields, data });
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         const url = URL.createObjectURL(blob);
         link.setAttribute('href', url);
@@ -102,14 +103,14 @@ export default function TargetsPage() {
     });
 
     const { totalTarget, sumOfSubTargets, difference } = useMemo(() => {
-        const totalTarget = targets['车险整体'] || 0;
-        const sumOfSubTargets = Object.entries(targets).reduce((sum, [key, value]) => {
+        const totalTargetVal = targets['车险整体'] || 0;
+        const sumOfSubTargetsVal = Object.entries(targets).reduce((sum, [key, value]) => {
             if (key !== '车险整体') {
-                return sum + value;
+                return sum + (value || 0);
             }
             return sum;
         }, 0);
-        return { totalTarget, sumOfSubTargets, difference: totalTarget - sumOfSubTargets };
+        return { totalTarget: totalTargetVal, sumOfSubTargets: sumOfSubTargetsVal, difference: totalTargetVal - sumOfSubTargetsVal };
     }, [targets]);
 
     const hasDataToConfigure = Object.keys(targets).length > 0;
@@ -161,46 +162,53 @@ export default function TargetsPage() {
                                         <TableBody>
                                             {Object.entries(targets)
                                                 .sort(([a], [b]) => a === '车险整体' ? -1 : b === '车险整体' ? 1 : a.localeCompare(b))
-                                                .map(([bt, target]) => (
-                                                <TableRow key={bt} className={bt === '车险整体' ? 'bg-secondary font-bold' : ''}>
-                                                    <TableCell className="font-semibold">{bt}</TableCell>
-                                                    <TableCell className="text-right">
-                                                        <Input
-                                                            type="number"
-                                                            value={target || ''}
-                                                            onChange={(e) => handleTargetChange(bt, e.target.value)}
-                                                            className="w-36 ml-auto text-right"
-                                                            placeholder="输入目标值"
-                                                        />
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {formatKpiValue(target / 52.14, 'premium_written')}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {formatKpiValue(target / 365, 'premium_written')}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {totalTarget > 0 ? `${((target / totalTarget) * 100).toFixed(1)}%` : 'N/A'}
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
+                                                .map(([bt, target], index) => {
+                                                    const isOverall = bt === '车险整体';
+                                                    return (
+                                                        <React.Fragment key={bt}>
+                                                            <TableRow className={isOverall ? 'bg-secondary font-bold' : ''}>
+                                                                <TableCell className="font-semibold">{bt}</TableCell>
+                                                                <TableCell className="text-right">
+                                                                    <Input
+                                                                        type="number"
+                                                                        value={target || ''}
+                                                                        onChange={(e) => handleTargetChange(bt, e.target.value)}
+                                                                        className="w-36 ml-auto text-right"
+                                                                        placeholder="输入目标值"
+                                                                    />
+                                                                </TableCell>
+                                                                <TableCell className="text-right">
+                                                                    {formatKpiValue(target / 52.14, 'premium_written')}
+                                                                </TableCell>
+                                                                <TableCell className="text-right">
+                                                                    {formatKpiValue(target / 365, 'premium_written')}
+                                                                </TableCell>
+                                                                <TableCell className="text-right">
+                                                                    {totalTarget > 0 && !isOverall ? `${((target / totalTarget) * 100).toFixed(1)}%` : isOverall ? '100.0%' : 'N/A'}
+                                                                </TableCell>
+                                                            </TableRow>
+                                                            {isOverall && (
+                                                                <TableRow className="bg-muted/30">
+                                                                    <TableCell className="font-semibold text-muted-foreground pl-8">子业务线汇总</TableCell>
+                                                                    <TableCell className="text-right font-bold">{formatKpiValue(sumOfSubTargets, 'premium_written')}</TableCell>
+                                                                    <TableCell className="text-right">{formatKpiValue(sumOfSubTargets / 52.14, 'premium_written')}</TableCell>
+                                                                    <TableCell className="text-right">{formatKpiValue(sumOfSubTargets / 365, 'premium_written')}</TableCell>
+                                                                    <TableCell className={cn("text-right font-semibold", Math.abs(difference) > 0.01 && "text-destructive")}>
+                                                                        {Math.abs(difference) > 0.01 ? (
+                                                                            <div className="flex items-center justify-end gap-2">
+                                                                            <AlertCircle className="h-4 w-4"/>
+                                                                            <span>差额 {formatKpiValue(difference, 'premium_written')} 万</span>
+                                                                            </div>
+                                                                        ) : (
+                                                                            <span className="text-muted-foreground font-normal">与总目标匹配</span>
+                                                                        )}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            )}
+                                                        </React.Fragment>
+                                                    )
+                                                })}
                                         </TableBody>
-                                        <TableFooter className="sticky bottom-0 bg-muted/80">
-                                            <TableRow>
-                                                <TableCell className="font-bold">自动汇总</TableCell>
-                                                <TableCell className="text-right font-bold">{formatKpiValue(sumOfSubTargets, 'premium_written')}</TableCell>
-                                                <TableCell colSpan={3}>
-                                                    {Math.abs(difference) > 0.01 ? (
-                                                        <div className="flex items-center gap-2 text-destructive font-semibold">
-                                                          <AlertCircle className="h-4 w-4"/>
-                                                          <span>子业务线目标之和与总目标相差 {formatKpiValue(difference, 'premium_written')} 万</span>
-                                                        </div>
-                                                    ) : (
-                                                         <span className="text-muted-foreground text-xs">子业务线目标之和与总目标匹配。</span>
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        </TableFooter>
                                     </Table>
                                 </ScrollArea>
                             </div>
