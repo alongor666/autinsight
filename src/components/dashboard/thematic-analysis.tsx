@@ -93,7 +93,7 @@ const TimeProgressAnalysisCard = ({
                         </TabsList>
                     </div>
                     <TabsContent value="chart">
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-4">
                             {data.map(item => {
                                 const timeProgressRate = item.kpis[objectiveKpi];
                                 const status = getPremiumProgressStatus(timeProgressRate);
@@ -110,16 +110,16 @@ const TimeProgressAnalysisCard = ({
 
                                 return (
                                     <Card key={item.businessType} className="flex flex-col justify-between">
-                                        <CardHeader className="pb-2">
-                                            <CardTitle className="text-base truncate" title={item.businessType}>
+                                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                            <CardTitle className="text-sm font-medium text-current/70" title={item.businessType}>
                                                 {item.businessType}
                                             </CardTitle>
                                         </CardHeader>
                                         <CardContent>
-                                            <div className="text-3xl font-bold mb-2" style={{ color: indicatorColor }}>
+                                            <div className="text-2xl font-bold" style={{ color: indicatorColor }}>
                                                 {formatKpiValue(timeProgressRate, objectiveKpi)}
                                             </div>
-                                            <p className="text-xs text-muted-foreground">
+                                            <p className="text-xs text-muted-foreground mt-1">
                                                 {formatKpiValue(achievedValue, achievedKpi)} / {formatKpiValue(targetValue, targetKpi)}
                                             </p>
                                             <DualProgress
@@ -181,7 +181,7 @@ const TrendAnalysisCard = ({ title, description, kpiId }: { title: string, descr
                 previousValue,
                 comparison
             };
-        }).sort((a,b) => b.currentValue - a.currentValue);
+        }).sort((a,b) => Math.abs(b.comparison.diff) - Math.abs(a.comparison.diff));
 
     }, [processedData, analysisMode, kpiId]);
 
@@ -206,36 +206,48 @@ const TrendAnalysisCard = ({ title, description, kpiId }: { title: string, descr
                 <CardDescription>{description}</CardDescription>
             </CardHeader>
             <CardContent>
-                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                    {data.map(item => (
-                        <Card key={item.businessType} className="flex flex-col justify-between">
-                            <CardHeader className="pb-2">
-                                <CardTitle className="text-base truncate" title={item.businessType}>
-                                    {item.businessType}
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-3xl font-bold mb-2">
-                                    {formatKpiValue(item.currentValue, kpiId)}
-                                </div>
-                                <div className={cn("flex items-center gap-1 text-sm font-semibold", item.comparison.isBetter === null ? 'text-muted-foreground' : item.comparison.isBetter ? 'text-emerald-500' : 'text-red-500')}>
-                                    <TrendIcon isBetter={item.comparison.isBetter} diff={item.comparison.diff}/>
-                                    {item.comparison.change}
-                                    <span className="font-normal text-muted-foreground">{item.comparison.changePerc}</span>
-                                </div>
-                                <p className="text-xs text-muted-foreground mt-2">
-                                    上期: {formatKpiValue(item.previousValue, kpiId)}
-                                </p>
-                            </CardContent>
-                        </Card>
-                    ))}
+                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-4">
+                    {data.map(item => {
+                         const trendColorClass = item.comparison.isBetter === null 
+                            ? 'text-muted-foreground'
+                            : item.comparison.isBetter 
+                            ? 'text-emerald-500'
+                            : 'text-red-500';
+
+                        return (
+                            <Card key={item.businessType}>
+                                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                    <CardTitle className="text-sm font-medium text-current/70" title={item.businessType}>
+                                        {item.businessType}
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-2xl font-bold">
+                                        {formatKpiValue(item.currentValue, kpiId)}
+                                    </div>
+                                    <div className="flex items-center text-xs mt-1">
+                                        <p className={cn("font-semibold", trendColorClass)}>
+                                            <span className="inline-flex items-center">
+                                                <TrendIcon isBetter={item.comparison.isBetter} diff={item.comparison.diff}/>
+                                                {item.comparison.change}
+                                            </span>
+                                            <span className="ml-1 font-normal text-current/60">{item.comparison.changePerc}</span>
+                                        </p>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-2">
+                                        上期: {formatKpiValue(item.previousValue, kpiId)}
+                                    </p>
+                                </CardContent>
+                            </Card>
+                        )
+                    })}
                  </div>
             </CardContent>
         </Card>
     );
 };
 
-const RatioOverviewCard = ({ title, description, kpiId, colorFn }: { title: string, description: string, kpiId: KpiKey, colorFn: (value: number) => string }) => {
+const RatioOverviewCard = ({ title, description, kpiId, colorFn, positiveChangeIs }: { title: string, description: string, kpiId: KpiKey, colorFn: (value: number) => string, positiveChangeIs: 'increase' | 'decrease' }) => {
     const { processedData, analysisMode } = useDashboard();
 
     const data = useMemo(() => {
@@ -248,7 +260,7 @@ const RatioOverviewCard = ({ title, description, kpiId, colorFn }: { title: stri
         return currentData.map(d => {
             const currentValue = d.kpis[kpiId];
             const prevValue = previousMap.get(d.businessType);
-            const isWorsened = prevValue !== undefined ? (KPIS[kpiId].positiveChangeIs === 'decrease' ? currentValue > prevValue : currentValue < prevValue) : null;
+            const isWorsened = prevValue !== undefined ? (positiveChangeIs === 'decrease' ? currentValue > prevValue : currentValue < prevValue) : null;
             return {
                 businessType: d.businessType,
                 value: currentValue,
@@ -256,7 +268,7 @@ const RatioOverviewCard = ({ title, description, kpiId, colorFn }: { title: stri
             }
         }).sort((a, b) => b.value - a.value);
 
-    }, [processedData, analysisMode, kpiId]);
+    }, [processedData, analysisMode, kpiId, positiveChangeIs]);
 
     return (
         <Card>
@@ -265,39 +277,39 @@ const RatioOverviewCard = ({ title, description, kpiId, colorFn }: { title: stri
                 <CardDescription>{description}</CardDescription>
             </CardHeader>
             <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-4">
                     {data.map(item => {
                         const indicatorColor = colorFn(item.value);
                         return (
                             <Card key={item.businessType}>
-                            <CardContent className="pt-6">
-                                <div className="flex justify-between items-start">
-                                    <p className="text-base font-semibold truncate pr-2" title={item.businessType}>{item.businessType}</p>
-                                    {item.isWorsened && (
-                                        <TooltipProvider>
-                                            <Tooltip>
-                                            <TooltipTrigger>
-                                                <TrendingDown className="h-5 w-5 text-red-500" />
-                                            </TooltipTrigger>
-                                            <TooltipContent>
-                                                <p>{KPIS[kpiId].name}环比恶化</p>
-                                            </TooltipContent>
-                                            </Tooltip>
-                                        </TooltipProvider>
-                                    )}
-                                </div>
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <CardTitle className="text-sm font-medium text-current/70" title={item.businessType}>{item.businessType}</CardTitle>
+                                {item.isWorsened && (
+                                    <TooltipProvider>
+                                        <Tooltip>
+                                        <TooltipTrigger>
+                                            <TrendingDown className="h-5 w-5 text-red-500" />
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>{KPIS[kpiId].name}环比恶化</p>
+                                        </TooltipContent>
+                                        </Tooltip>
+                                    </TooltipProvider>
+                                )}
+                            </CardHeader>
+                            <CardContent>
                                 <div
-                                    className="text-3xl font-bold my-2"
+                                    className="text-2xl font-bold"
                                     style={{ color: indicatorColor }}
                                 >
                                     {formatKpiValue(item.value, kpiId)}
                                 </div>
                                 <div
-                                    className="relative h-2 w-full overflow-hidden rounded-full bg-secondary"
+                                    className="relative h-1.5 w-full overflow-hidden rounded-full bg-secondary mt-2"
                                     title={`${KPIS[kpiId].name}: ${formatKpiValue(item.value, kpiId)}`}
                                 >
                                     <div
-                                        className="h-full"
+                                        className="h-full rounded-full"
                                         style={{ width: `${Math.min(Math.abs(item.value), 120)}%`, backgroundColor: indicatorColor }}
                                     />
                                 </div>
@@ -350,6 +362,7 @@ const LossAnalysisTab = () => {
                 description="按业务类型展示赔付风险等级，并高亮环比恶化的业务"
                 kpiId="loss_ratio"
                 colorFn={getDynamicColorByLossRatio}
+                positiveChangeIs="decrease"
             />
             <TrendAnalysisCard 
               title="已报告赔款分析"
@@ -378,12 +391,14 @@ const ContributionAnalysisTab = () => {
                 description="业务盈利能力的最终体现，越高越好"
                 kpiId="marginal_contribution_ratio"
                 colorFn={(val) => getDynamicColorByVCR(100 - val)}
+                positiveChangeIs="increase"
             />
             <RatioOverviewCard
                 title="变动成本率"
                 description="业务的直接成本，越低越好"
                 kpiId="variable_cost_ratio"
                 colorFn={getDynamicColorByVCR}
+                positiveChangeIs="decrease"
             />
             <TrendAnalysisCard
                 title="满期边贡额"
@@ -408,11 +423,9 @@ export default function ThematicAnalysis() {
         <div>
             <h2 className="text-xl font-bold tracking-tight mb-4">专题分析</h2>
             <Tabs defaultValue="premium">
-                <TabsList className="grid w-full grid-cols-5 mb-4">
-                    <TabsTrigger value="overview" disabled>概况</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-3 mb-4">
                     <TabsTrigger value="premium">保费分析</TabsTrigger>
                     <TabsTrigger value="loss">赔付分析</TabsTrigger>
-                    <TabsTrigger value="expense" disabled>费用分析</TabsTrigger>
                     <TabsTrigger value="contribution">边贡分析</TabsTrigger>
                 </TabsList>
                 <TabsContent value="premium">
