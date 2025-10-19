@@ -1,3 +1,4 @@
+
 // src/components/dashboard/charts/chart-table-view.tsx
 "use client";
 
@@ -15,9 +16,12 @@ interface ChartTableViewProps {
   data: Partial<ProcessedBusinessData>[];
   columns: KpiKey[] | 'all';
   defaultSortKey: KpiKey;
+  customCellRender?: {
+    [key in KpiKey]?: (value: any) => React.ReactNode;
+  }
 }
 
-export default function ChartTableView({ data, columns, defaultSortKey }: ChartTableViewProps) {
+export default function ChartTableView({ data, columns, defaultSortKey, customCellRender }: ChartTableViewProps) {
   const [sortConfig, setSortConfig] = useState<{ key: KpiKey | 'businessType'; direction: 'asc' | 'desc' }>({ key: defaultSortKey, direction: 'desc' });
 
   const sortedData = useMemo(() => {
@@ -93,15 +97,15 @@ export default function ChartTableView({ data, columns, defaultSortKey }: ChartT
                           const isRatio = kpiDef && kpiDef.type === 'ratio';
                           const colorStyle = (isRatio && row.vcr) ? { color: getDynamicColorByVCR(row.vcr) } : {};
 
+                          const value = key === 'businessType' ? row.businessType : row.kpis?.[key as KpiKey];
+                          const renderer = (customCellRender && key in customCellRender) ? customCellRender[key as KpiKey] : null;
+
                           return (
                               <TableCell 
                                   key={key} 
                                   style={colorStyle}
                                   className={key !== 'businessType' ? 'text-right' : 'sticky left-0 bg-background font-medium'}>
-                                  {key === 'businessType' 
-                                      ? row.businessType 
-                                      : formatKpiValue(row.kpis?.[key as KpiKey], key as KpiKey)
-                                  }
+                                  {renderer ? renderer(value) : (key === 'businessType' ? value : formatKpiValue(value, key as KpiKey))}
                               </TableCell>
                           )
                       })}

@@ -1,3 +1,4 @@
+
 // src/components/dashboard/thematic-analysis.tsx
 "use client";
 
@@ -94,82 +95,146 @@ const LossRatioOverview = ({ data }: { data: LossRatioByBiz[] }) => {
     );
 };
 
-const PremiumProgressOverview = ({ data }: { data: PremiumProgressByBiz[] }) => {
-    const tableData = data.map(item => ({
+const PremiumAnalysisTab = () => {
+    const { processedData, analysisMode, premiumTargets } = useDashboard();
+
+    const premiumProgressData: PremiumProgressByBiz[] = useMemo(() => {
+        const timeProgressKpiId: KpiKey = 'premium_time_progress_achievement_rate';
+        const isPopMode = analysisMode === 'pop';
+
+        const currentData = (isPopMode ? processedData?.popSummary : processedData?.summary);
+        const previousData = processedData?.compareSummary;
+
+        if (!currentData) return [];
+
+        const previousMap = new Map(previousData?.byBusinessType?.map(d => [d.businessType, d.kpis[timeProgressKpiId]]));
+        
+        return currentData.byBusinessType.map(d => {
+            const annualTarget = premiumTargets[d.businessType] || 0;
+            const target = isPopMode ? safeDivide(annualTarget, 52.14) : annualTarget;
+            
+            const achieved = d.kpis.premium_written;
+            const achievementRate = safeDivide(achieved, target) * 100;
+            const timeProgressRate = d.kpis[timeProgressKpiId];
+            const prevTimeProgressRate = previousMap.get(d.businessType);
+            const isWorsened = prevTimeProgressRate !== undefined ? timeProgressRate < prevTimeProgressRate : null;
+            const gap = target - achieved;
+
+            return {
+                businessType: d.businessType,
+                target,
+                achieved,
+                achievementRate,
+                timeProgressRate,
+                status: getPremiumProgressStatus(timeProgressRate),
+                isWorsened,
+                gap,
+            }
+        }).sort((a, b) => b.timeProgressRate - a.timeProgressRate);
+
+    }, [processedData, analysisMode, premiumTargets]);
+
+    const tableData = premiumProgressData.map(item => ({
         businessType: item.businessType,
         kpis: { 
             premium_target: item.target,
             premium_written: item.achieved,
             premium_achievement_rate: item.achievementRate,
+            premium_gap: item.gap,
         },
         vcr: 0,
     }));
-
-    KPIS['premium_target'] = { id: 'premium_target' as KpiKey, name: '年度目标', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '' };
+    
+    // Dynamically define KPIs for table view
+    KPIS['premium_target'] = { id: 'premium_target' as KpiKey, name: analysisMode === 'pop' ? '周度目标' : '年度目标', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '' };
     KPIS['premium_achievement_rate'] = { id: 'premium_achievement_rate' as KpiKey, name: '保费达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '' };
+    KPIS['premium_gap'] = { id: 'premium_gap' as KpiKey, name: '保费缺口', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '' };
 
 
     return (
-        <Tabs defaultValue="chart" className="w-full">
-            <div className="flex justify-end mb-2">
-                <TabsList>
-                    <TabsTrigger value="chart">图形视图</TabsTrigger>
-                    <TabsTrigger value="table">表格视图</TabsTrigger>
-                </TabsList>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-1">
+                <CardHeader>
+                    <CardTitle>保费进度概览</CardTitle>
+                    <CardDescription>对比{analysisMode === 'pop' ? '周度' : '累计'}签单保费与目标</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Tabs defaultValue="chart" className="w-full">
+                        <div className="flex justify-end mb-2">
+                            <TabsList>
+                                <TabsTrigger value="chart">图形视图</TabsTrigger>
+                                <TabsTrigger value="table">表格视图</TabsTrigger>
+                            </TabsList>
+                        </div>
+                        <TabsContent value="chart">
+                             <div className="space-y-4">
+                                {premiumProgressData.map(item => {
+                                    if (item.target <= 0) return null;
+                                    const config = premiumProgressStatusConfig[item.status];
+                                    const indicatorColor = getDynamicColorByPremiumProgress(item.timeProgressRate);
+                                    return (
+                                        <TooltipProvider key={item.businessType}>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <div className="grid grid-cols-[1fr,100px] items-center gap-4 text-sm">
+                                                        <div className="flex flex-col gap-1">
+                                                            <div className="truncate font-medium flex items-center justify-between">
+                                                                <span>{item.businessType}</span>
+                                                                <span className="text-xs text-muted-foreground font-mono">
+                                                                    {formatKpiValue(item.achieved, 'premium_written', true)} / {formatKpiValue(item.target, 'premium_written', true)}
+                                                                </span>
+                                                            </div>
+                                                            <DualProgress value={item.achievementRate} target={100} barColor={indicatorColor} />
+                                                        </div>
+                                                        <div className="flex items-center justify-end gap-2 font-semibold">
+                                                            {item.isWorsened && <TrendingDown className="h-4 w-4 text-red-500" />}
+                                                            <span style={{ color: indicatorColor }}>
+                                                                {item.achievementRate.toFixed(1)}%
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p className="font-bold">{item.businessType}</p>
+                                                    <p>保费达成率: {item.achievementRate.toFixed(1)}%</p>
+                                                    {analysisMode !== 'pop' && <p>时间进度达成率: {item.timeProgressRate.toFixed(1)}%</p>}
+                                                    <p>状态: {config.label}</p>
+                                                    <hr className="my-1" />
+                                                    <p>累计签单: {formatKpiValue(item.achieved, 'premium_written')} 万</p>
+                                                    <p>{analysisMode === 'pop' ? '周度目标' : '年度目标'}: {formatKpiValue(item.target, 'premium_written')} 万</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    );
+                                })}
+                            </div>
+                        </TabsContent>
+                        <TabsContent value="table">
+                            <ChartTableView
+                                data={tableData}
+                                columns={['businessType' as KpiKey, 'premium_target' as KpiKey, 'premium_written' as KpiKey, 'premium_gap' as KpiKey, 'premium_achievement_rate' as KpiKey]}
+                                defaultSortKey='premium_achievement_rate'
+                                customCellRender={{
+                                    premium_gap: (value: number) => (
+                                        <span className={value > 0 ? 'text-red-500' : 'text-emerald-500'}>
+                                            {formatKpiValue(value, 'premium_written')}
+                                        </span>
+                                    ),
+                                    premium_target: (value: number) => formatKpiValue(value, 'premium_written'),
+                                    premium_written: (value: number) => formatKpiValue(value, 'premium_written'),
+                                }}
+                            />
+                        </TabsContent>
+                    </Tabs>
+                </CardContent>
+            </Card>
+            <div className="lg:col-span-2 space-y-6">
+                <DrillDownTable title="签单保费分析" kpiId="premium_written" />
+                <DrillDownTable title="保单件数分析" kpiId="policy_count" />
             </div>
-            <TabsContent value="chart">
-                <div className="space-y-4">
-                    {data.map(item => {
-                        if (item.target <= 0) return null;
-                        const config = premiumProgressStatusConfig[item.status];
-                        const indicatorColor = getDynamicColorByPremiumProgress(item.timeProgressRate);
-                        return (
-                            <TooltipProvider key={item.businessType}>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <div className="grid grid-cols-[1fr,100px] items-center gap-4 text-sm">
-                                            <div className="flex flex-col gap-1">
-                                                <div className="truncate font-medium flex items-center justify-between">
-                                                    <span>{item.businessType}</span>
-                                                    <span className="text-xs text-muted-foreground font-mono">
-                                                        {formatKpiValue(item.achieved, 'premium_written', true)} / {formatKpiValue(item.target, 'premium_written', true)}
-                                                    </span>
-                                                </div>
-                                                <DualProgress value={item.achievementRate} target={100} barColor={indicatorColor} />
-                                            </div>
-                                            <div className="flex items-center justify-end gap-2 font-semibold">
-                                                {item.isWorsened && <TrendingDown className="h-4 w-4 text-red-500" />}
-                                                <span style={{ color: indicatorColor }}>
-                                                    {item.achievementRate.toFixed(1)}%
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <p className="font-bold">{item.businessType}</p>
-                                        <p>保费达成率: {item.achievementRate.toFixed(1)}%</p>
-                                        <p>时间进度达成率: {item.timeProgressRate.toFixed(1)}%</p>
-                                        <p>状态: {config.label}</p>
-                                        <hr className="my-1" />
-                                        <p>累计签单: {formatKpiValue(item.achieved, 'premium_written')} 万</p>
-                                        <p>年度目标: {formatKpiValue(item.target, 'premium_written')} 万</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-                        );
-                    })}
-                </div>
-            </TabsContent>
-            <TabsContent value="table">
-                <ChartTableView
-                    data={tableData}
-                    columns={['businessType' as KpiKey, 'premium_target' as KpiKey, 'premium_written' as KpiKey, 'premium_achievement_rate' as KpiKey]}
-                    defaultSortKey='premium_achievement_rate'
-                />
-            </TabsContent>
-        </Tabs>
-    );
-};
+        </div>
+    )
+}
 
 
 const DrillDownTable = ({ title, kpiId }: { title: string, kpiId: KpiKey }) => {
@@ -289,56 +354,6 @@ const LossAnalysisTab = () => {
     )
 }
 
-const PremiumAnalysisTab = () => {
-    const { processedData, analysisMode, premiumTargets } = useDashboard();
-
-    const premiumProgressData: PremiumProgressByBiz[] = useMemo(() => {
-        const timeProgressKpiId: KpiKey = 'premium_time_progress_achievement_rate';
-        const currentData = (analysisMode === 'pop' ? processedData?.popSummary : processedData?.summary);
-        const previousData = processedData?.compareSummary;
-
-        if (!currentData) return [];
-        const previousMap = new Map(previousData?.byBusinessType?.map(d => [d.businessType, d.kpis[timeProgressKpiId]]));
-        
-        return currentData.byBusinessType.map(d => {
-            const target = premiumTargets[d.businessType] || 0;
-            const achieved = d.kpis.premium_written;
-            const achievementRate = safeDivide(achieved, target) * 100;
-            const timeProgressRate = d.kpis[timeProgressKpiId];
-            const prevTimeProgressRate = previousMap.get(d.businessType);
-            const isWorsened = prevTimeProgressRate !== undefined ? timeProgressRate < prevTimeProgressRate : null;
-
-            return {
-                businessType: d.businessType,
-                target,
-                achieved,
-                achievementRate,
-                timeProgressRate,
-                status: getPremiumProgressStatus(timeProgressRate),
-                isWorsened,
-            }
-        }).sort((a, b) => b.timeProgressRate - a.timeProgressRate);
-
-    }, [processedData, analysisMode, premiumTargets]);
-
-    return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <Card className="lg:col-span-1">
-                <CardHeader>
-                    <CardTitle>保费进度概览</CardTitle>
-                    <CardDescription>对比年度目标与当前累计签单保费</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <PremiumProgressOverview data={premiumProgressData} />
-                </CardContent>
-            </Card>
-            <div className="lg:col-span-2 space-y-6">
-                <DrillDownTable title="签单保费分析" kpiId="premium_written" />
-                <DrillDownTable title="保单件数分析" kpiId="policy_count" />
-            </div>
-        </div>
-    )
-}
 
 export default function ThematicAnalysis() {
     const { status } = useDashboard();

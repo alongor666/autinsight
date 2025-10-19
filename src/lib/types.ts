@@ -10,7 +10,9 @@ export type KpiKey =
   // 核心战略KPI
   | 'premium_time_progress_achievement_rate'
   // 新增
-  | 'avg_expense_per_policy';
+  | 'avg_expense_per_policy'
+  // Thematic Analysis dynamic KPIs
+  | 'premium_target' | 'premium_achievement_rate' | 'premium_gap';
 
 export type KpiType = 'amount' | 'ratio' | 'count' | 'average' | 'index';
 export type KpiChangeDirection = 'positive' | 'negative';
@@ -183,6 +185,7 @@ export interface PremiumProgressByBiz {
   timeProgressRate: number; // The original time-adjusted rate
   status: PremiumProgressStatus;
   isWorsened: boolean | null;
+  gap: number;
 }
 
 
