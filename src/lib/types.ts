@@ -22,7 +22,9 @@ export type KpiKey =
   | 'policy_count_achievement_rate_ytd'
   | 'annual_avg_premium_target'
   | 'avg_premium_achievement_rate_ytd'
-  | 'premium_gap';
+  | 'premium_gap'
+  | 'latest_week_avg_premium' // For calculating policy count target
+  | 'latest_week_policy_count'; // For calculating avg premium target
 
 
 export type KpiType = 'amount' | 'ratio' | 'count' | 'average' | 'index';
@@ -206,4 +208,3 @@ export interface PremiumProgressByBiz {
 export interface PremiumTarget {
   [businessType: string]: number;
 }
-

@@ -34,7 +34,8 @@ const TimeProgressAnalysisCard = ({
     achievedKpi,
     targetKpi,
     achievementRateKpi,
-    gapKpi
+    gapKpi,
+    extraFactorKpi
 }: { 
     title: string, 
     description: string, 
@@ -42,7 +43,8 @@ const TimeProgressAnalysisCard = ({
     achievedKpi: KpiKey,
     targetKpi: KpiKey,
     achievementRateKpi: KpiKey,
-    gapKpi: KpiKey
+    gapKpi: KpiKey,
+    extraFactorKpi?: KpiKey
 }) => {
     const { processedData, analysisMode } = useDashboard();
 
@@ -56,7 +58,7 @@ const TimeProgressAnalysisCard = ({
                 kpis: d.kpis,
                 vcr: d.vcr,
             };
-        }).sort((a,b) => b.kpis[objectiveKpi] - a.kpis[objectiveKpi]);
+        }).sort((a,b) => (b.kpis[objectiveKpi] || 0) - (a.kpis[objectiveKpi] || 0));
 
     }, [processedData, analysisMode, objectiveKpi]);
 
@@ -64,11 +66,17 @@ const TimeProgressAnalysisCard = ({
         'businessType' as KpiKey,
         targetKpi,
         achievedKpi,
-        gapKpi,
         achievementRateKpi,
         'time_progress',
         objectiveKpi
     ];
+    if (extraFactorKpi) {
+        tableColumns.splice(2, 0, extraFactorKpi);
+    }
+    if (gapKpi === 'premium_gap') {
+        tableColumns.splice(3, 0, gapKpi);
+    }
+
 
     return (
         <Card>
@@ -168,22 +176,24 @@ const PremiumAnalysisTab = () => {
                 gapKpi="premium_gap"
             />
             <TimeProgressAnalysisCard 
-                title="保单件数进度分析"
+                title="保单件数分析"
                 description="衡量保单件数增长速度与时间流逝速度的对比"
                 objectiveKpi="policy_count_time_progress_achievement_rate"
                 achievedKpi="policy_count"
                 targetKpi="annual_policy_count_target"
                 achievementRateKpi="policy_count_achievement_rate_ytd"
-                gapKpi={'premium_gap'} // Placeholder, will not be shown as column is specific
+                gapKpi={'premium_gap'} // Placeholder
+                extraFactorKpi='latest_week_avg_premium'
             />
              <TimeProgressAnalysisCard 
-                title="单均保费进度分析"
+                title="单均保费分析"
                 description="衡量单均保费提升速度与时间流逝速度的对比"
                 objectiveKpi="avg_premium_per_policy_time_progress_achievement_rate"
                 achievedKpi="avg_premium_per_policy"
                 targetKpi="annual_avg_premium_target"
                 achievementRateKpi="avg_premium_achievement_rate_ytd"
                 gapKpi={'premium_gap'} // Placeholder
+                extraFactorKpi='latest_week_policy_count'
             />
         </div>
     )

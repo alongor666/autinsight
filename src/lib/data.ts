@@ -51,18 +51,14 @@ export const calculateKpis = (
   const premium_gap = annualPremiumTarget - p.premium_written;
 
   // Policy Count KPIs
-  const latestAvgPremiumForThisBusiness = (latestPopDataForThisBusiness?.premium_written ?? 0) * 10000 / (latestPopDataForThisBusiness?.policy_count ?? 0);
-  const latestAvgPremiumForScope = (latestPopDataForScope?.premium_written ?? 0) * 10000 / (latestPopDataForScope?.policy_count ?? 0);
-  const derivedAvgPremium = latestAvgPremiumForThisBusiness || latestAvgPremiumForScope;
-  const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, derivedAvgPremium);
+  const latest_week_avg_premium = safeDivide((latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0) * 10000, (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0));
+  const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, latest_week_avg_premium);
   const policy_count_achievement_rate_ytd = safeDivide(policy_count, annual_policy_count_target) * 100;
   const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
   
   // Avg Premium KPIs
-  const latestPolicyCountForThisBusiness = latestPopDataForThisBusiness?.policy_count || 0;
-  const latestPolicyCountForScope = latestPopDataForScope?.policy_count || 0;
-  const derivedPolicyCount = latestPolicyCountForThisBusiness || latestPolicyCountForScope;
-  const annual_avg_premium_target = safeDivide(annualPremiumTarget * 10000, derivedPolicyCount);
+  const latest_week_policy_count = latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0;
+  const annual_avg_premium_target = safeDivide(annualPremiumTarget * 10000, latest_week_policy_count);
   const avg_premium_achievement_rate_ytd = safeDivide(p.avg_premium_per_policy, annual_avg_premium_target) * 100;
   const avg_premium_per_policy_time_progress_achievement_rate = safeDivide(avg_premium_achievement_rate_ytd, time_progress) * 100;
 
@@ -101,7 +97,9 @@ export const calculateKpis = (
     policy_count_achievement_rate_ytd,
     annual_avg_premium_target,
     avg_premium_achievement_rate_ytd,
-    premium_gap
+    premium_gap,
+    latest_week_avg_premium,
+    latest_week_policy_count,
   };
 };
 
@@ -153,18 +151,14 @@ const recalculateAllKpisFromPopTotals = (
     const premium_gap = (annualPremiumTarget * (time_progress / 100)) - p.premium_written;
 
     // Policy Count KPIs
-    const latestAvgPremiumForThisBusiness = (latestPopDataForThisBusiness?.premium_written ?? 0) * 10000 / (latestPopDataForThisBusiness?.policy_count ?? 0);
-    const latestAvgPremiumForScope = (latestPopDataForScope?.premium_written ?? 0) * 10000 / (latestPopDataForScope?.policy_count ?? 0);
-    const derivedAvgPremium = latestAvgPremiumForThisBusiness || latestAvgPremiumForScope;
-    const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, derivedAvgPremium);
+    const latest_week_avg_premium = safeDivide((latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0) * 10000, (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0));
+    const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, latest_week_avg_premium);
     const policy_count_achievement_rate_ytd = safeDivide(ytdTotals.policy_count, annual_policy_count_target) * 100;
     const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
     
     // Avg Premium KPIs
-    const latestPolicyCountForThisBusiness = latestPopDataForThisBusiness?.policy_count || 0;
-    const latestPolicyCountForScope = latestPopDataForScope?.policy_count || 0;
-    const derivedPolicyCount = latestPolicyCountForThisBusiness || latestPolicyCountForScope;
-    const annual_avg_premium_target = safeDivide(annualPremiumTarget * 10000, derivedPolicyCount);
+    const latest_week_policy_count = latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0;
+    const annual_avg_premium_target = safeDivide(annualPremiumTarget * 10000, latest_week_policy_count);
     const avg_premium_achievement_rate_ytd = safeDivide(ytdTotals.avg_premium_per_policy, annual_avg_premium_target) * 100;
     const avg_premium_per_policy_time_progress_achievement_rate = safeDivide(avg_premium_achievement_rate_ytd, time_progress) * 100;
     // --- End of Time Progress KPI Calculation ---
@@ -197,7 +191,9 @@ const recalculateAllKpisFromPopTotals = (
         policy_count_achievement_rate_ytd,
         annual_avg_premium_target,
         avg_premium_achievement_rate_ytd,
-        premium_gap
+        premium_gap,
+        latest_week_avg_premium,
+        latest_week_policy_count,
     };
 };
 
@@ -630,7 +626,7 @@ export const formatKpiValue = (value: number | undefined, kpiId: KpiKey, compact
         case 'amount':
         case 'count':
         case 'average':
-            if (kpiId === 'annual_policy_count_target') {
+            if (kpiId === 'annual_policy_count_target' || kpiId === 'latest_week_policy_count') {
                  options.maximumFractionDigits = 0;
             } else if (kpiId !== 'premium_gap' && kpi.unit !== '件') {
                  options.maximumFractionDigits = 2;
@@ -747,10 +743,3 @@ export const loadPremiumTargets = (): PremiumTarget => {
     }
     return {};
 };
-
-
-
-
-
-
-    
