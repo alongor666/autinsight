@@ -35,14 +35,14 @@ export function getDynamicColorByVCR(vcr: number | null | undefined): string {
   // (90%, 94%]: Warning (Yellow) - higher VCR is worse (darker)
   if (vcr <= 94) {
     const t = (vcr - 90) / (94 - 90);
-    const lightness = lerp(60, 45, t); // Lighter (60) to darker (45)
+    const lightness = lerp(55, 40, t); // Lighter (55) to darker (40)
     return `hsl(50, ${saturation}%, ${lightness.toFixed(0)}%)`;
   }
 
   // (94%, 100%]: Dangerous (Red) - higher VCR is worse (darker)
   if (vcr <= 100) {
     const t = (vcr - 94) / (100 - 94);
-    const lightness = lerp(60, 45, t); // Lighter (60) to darker (45)
+    const lightness = lerp(55, 40, t); // Lighter (55) to darker (40)
     return `hsl(0, ${saturation}%, ${lightness.toFixed(0)}%)`;
   }
 
