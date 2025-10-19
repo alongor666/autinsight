@@ -121,6 +121,7 @@ export interface DashboardActions {
   setActiveView: (view: ActiveView) => void;
   reset: () => void;
   setPremiumTargets: (targets: PremiumTarget) => void;
+  initializeFromUrl: (params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView }) => void;
 }
 
 // =================================================================

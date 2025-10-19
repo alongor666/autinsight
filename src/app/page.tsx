@@ -4,7 +4,7 @@ import DashboardClient from '@/components/dashboard/dashboard-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Car } from 'lucide-react';
-import DashboardProvider from '@/components/dashboard/dashboard-page';
+import DashboardInitializer from '@/components/dashboard/dashboard-initializer';
 
 /**
  * A server-side rendered fallback component to display while the main dashboard is loading.
@@ -49,10 +49,9 @@ function PageLoading() {
 
 export default function Home() {
   return (
-    <Suspense fallback={<PageLoading />}>
-      <DashboardProvider>
+      <Suspense fallback={<PageLoading />}>
+        <DashboardInitializer />
         <DashboardClient />
-      </DashboardProvider>
-    </Suspense>
+      </Suspense>
   );
 }
