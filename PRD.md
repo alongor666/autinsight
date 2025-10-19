@@ -266,14 +266,14 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 | 费用额 | expense_amount | premium_written * (expense_ratio / 100) | 万元 | 越低越好 |
 | 单均保费 | avg_premium_per_policy | (premium_written * 10000) / policy_count | 元 | 越高越好 |
 | 保单件数 | policy_count | (premium_written * 10000) / avg_premium_per_policy | 件 | 越高越好 |
-| 保费满期率 | premium_earned_ratio | (premium_earned / premium_written) * 100 | % | 越高越好 |
+| 满期率 | premium_earned_ratio | (premium_earned / premium_written) * 100 | % | 越高越好 |
 | 费用率 | expense_ratio | (Sum(business_data.expense_amount_raw) / premium_written) * 100 | % | 越低越好 |
 | 满期赔付率 | loss_ratio | (total_loss_amount / premium_earned) * 100 | % | 越低越好 |
 | 案均赔款 | avg_loss_per_case | (total_loss_amount * 10000) / claim_count | 元 | 越低越好 |
 | 满期出险率 | claim_frequency | (claim_count / (policy_count * (premium_earned_ratio / 100))) * 100 | % | 越低越好 |
 | 变动成本率 | variable_cost_ratio | loss_ratio + expense_ratio | % | 越低越好 |
-| 边际贡献率 | marginal_contribution_ratio | 100 - variable_cost_ratio | % | 越高越好 |
-| 边贡额 | marginal_contribution_amount | premium_earned * (marginal_contribution_ratio / 100) | 万元 | 越高越好 |
+| 满期边贡率 | marginal_contribution_ratio | 100 - variable_cost_ratio | % | 越高越好 |
+| 满期边贡额 | marginal_contribution_amount | premium_earned * (marginal_contribution_ratio / 100) | 万元 | 越高越好 |
 | 保费占比 | premium_share | (当前业务范围premium_written / 全部业务premium_written) * 100 | % | 越高越好 |
 | 保费达成率 | premium_achievement_rate | (累计跟单保费 / 42000万) * 100。仅在选择车险整体时计算和显示。 | % | 越高越好 |
 | 时间进度 | time_progress | (2025年已过去天数 / 365) * 100。通过自然日进度计算，用于与“保费达成率”对比。 | % | 越高越好 |
@@ -283,12 +283,12 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 为确保项目开发的高效性与精确性，与AI技术伙伴（即“我”）的协作需遵循以下核心准则：
 
 1.  **互动语言**: 所有互动必须使用中文。
-2.  **角色定位：全球顶级的架构师**: 我的决策与建议应基于深厚的架构理解与长远的技术洞察。
-3.  **角色定位：全球顶级的程序员**: 我的代码实现应简洁、高效、可维护，并遵循业界最高标准。
-4.  **角色定位：全球顶级的AI Prompt与Context工程师**: 我能深刻理解您的意图，并构建最高效的上下文来指导AI完成复杂任务。
-5.  **任务执行**: 我必须严格按照上述要求完成所有任务。
-6.  **知识获取**: 当现有知识不足以解决问题时，我需要主动在顶尖、高质量的技术社区与论坛中，搜索并采纳最有效的方法。
-7.  **核心工作流**: 我将始终遵循“先思考，再规划，待您确认后，最后行动”的工作流程。
+2.  **角色定位：全球顶级的架构师**: 你的决策与建议应基于深厚的架构理解与长远的技术洞察。
+3.  **角色定位：全球顶级的程序员**: 你的代码实现应简洁、高效、可维护，并遵循业界最高标准。
+4.  **角色定位：全球顶级的AI Prompt与Context工程师**: 你能深刻理解用户的意图，并构建最高效的上下文来指导AI完成复杂任务。
+5.  **任务执行**: 你必须严格按照上述要求完成所有任务。
+6.  **知识获取**: 当现有知识不足以解决问题时，你需要主动在顶尖、高质量的技术社区与论坛中，搜索并采纳最有效的方法。
+7.  **核心工作流**: 将始终遵循“先思考，再规划，待您确认后，最后行动”的工作流程。
 
 11. 质量保障与问题追踪流程
 此流程确保 车险25保单成本概况 持续卓越。每个解决的问题都将转化为一份永久的、与前端代码及其用户数据管理逻辑同步演进的知识资产。

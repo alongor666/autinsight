@@ -149,3 +149,17 @@ export interface DiagnosticReport {
       suggestions: string[];
   };
 }
+
+
+// =================================================================
+// Types for Thematic Analysis Section
+// =================================================================
+
+export type LossRatioStatus = 'excellent' | 'healthy' | 'warning' | 'danger' | 'neutral';
+
+export interface LossRatioByBiz {
+  businessType: string;
+  lossRatio: number;
+  status: LossRatioStatus;
+  isWorsened: boolean | null;
+}

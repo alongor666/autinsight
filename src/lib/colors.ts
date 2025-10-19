@@ -1,7 +1,7 @@
 // src/lib/colors.ts
 import type { Kpi } from './kpi-config';
 import { KPIS } from './kpi-config';
-import type { KpiKey, KpiValues } from './types';
+import type { KpiKey, KpiValues, LossRatioStatus } from './types';
 
 const lerp = (start: number, end: number, t: number) => start * (1 - t) + end * t;
 
@@ -128,3 +128,19 @@ export function getKpiCardStatus(kpiId: KpiKey, kpis: KpiValues): KpiStatus {
             return 'neutral';
     }
 }
+
+
+/**
+ * Determines the status of a business type based on its loss ratio.
+ * Implements the 4-color scale from the Thematic Analysis requirement.
+ * @param lossRatio - The loss ratio (e.g., 75 for 75%).
+ * @returns A status string.
+ */
+export const getLossRatioStatus = (lossRatio: number | undefined): LossRatioStatus => {
+  if (lossRatio === undefined || !isFinite(lossRatio)) return 'neutral';
+
+  if (lossRatio < 68) return 'excellent';
+  if (lossRatio <= 72) return 'healthy';
+  if (lossRatio <= 76) return 'warning';
+  return 'danger';
+};

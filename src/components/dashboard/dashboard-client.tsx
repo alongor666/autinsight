@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UploadCloud, AlertCircle } from 'lucide-react';
+import ThematicAnalysis from './thematic-analysis';
 
 const ChartsSection = dynamic(() => import('./charts/charts-section'), {
     ssr: false,
@@ -103,6 +104,7 @@ export default function DashboardClient() {
                 <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
                     <GlobalFilters />
                     <KpiCardGrid />
+                    <ThematicAnalysis />
                     <ChartsSection />
                     {/* <DataTable /> -- Per user request, this is now hidden */}
                 </div>
