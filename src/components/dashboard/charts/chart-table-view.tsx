@@ -1,4 +1,3 @@
-
 // src/components/dashboard/charts/chart-table-view.tsx
 "use client";
 
@@ -36,8 +35,9 @@ export default function ChartTableView({ data, columns, defaultSortKey, customCe
             aValue = a.businessType;
             bValue = b.businessType;
         } else {
-            aValue = a.kpis?.[sortConfig.key as KpiKey];
-            bValue = b.kpis?.[sortConfig.key as KpiKey];
+            // Support both direct kpis object and nested kpis object
+            aValue = a.kpis?.[sortConfig.key as KpiKey] ?? (a as any)[sortConfig.key];
+            bValue = b.kpis?.[sortConfig.key as KpiKey] ?? (b as any)[sortConfig.key];
         }
 
         if (aValue === undefined || aValue === null) aValue = sortConfig.direction === 'asc' ? Infinity : -Infinity;
@@ -97,7 +97,7 @@ export default function ChartTableView({ data, columns, defaultSortKey, customCe
                           const isRatio = kpiDef && kpiDef.type === 'ratio';
                           const colorStyle = (isRatio && row.vcr) ? { color: getDynamicColorByVCR(row.vcr) } : {};
 
-                          const value = key === 'businessType' ? row.businessType : row.kpis?.[key as KpiKey];
+                          const value = key === 'businessType' ? row.businessType : (row.kpis?.[key as KpiKey] ?? (row as any)[key]);
                           const renderer = (customCellRender && key in customCellRender) ? customCellRender[key as KpiKey] : null;
 
                           return (
