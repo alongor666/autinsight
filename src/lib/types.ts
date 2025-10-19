@@ -12,7 +12,9 @@ export type KpiKey =
   // 新增
   | 'avg_expense_per_policy'
   // Thematic Analysis dynamic KPIs
-  | 'premium_target' | 'premium_achievement_rate' | 'premium_gap';
+  | 'premium_target' | 'premium_achievement_rate' | 'premium_gap'
+  | 'policy_count_target' | 'policy_count_achievement_rate' | 'policy_count_gap'
+  | 'avg_premium_per_policy_target' | 'avg_premium_per_policy_achievement_rate' | 'avg_premium_per_policy_gap';
 
 export type KpiType = 'amount' | 'ratio' | 'count' | 'average' | 'index';
 export type KpiChangeDirection = 'positive' | 'negative';
