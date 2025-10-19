@@ -1,4 +1,3 @@
-
 // src/lib/kpi-config.ts
 import type { Kpi, KpiKey } from './types';
 
@@ -37,7 +36,7 @@ export const KPIS: Record<KpiKey, Kpi> = {
     unit: '%', 
     type: 'ratio', 
     positiveChangeIs: 'increase', 
-    description: '核心战略目标。\n年累计模式: (累计保费/年计划) / (时间进度) * 100。\n当周模式: (当周保费 / (年计划/52)) * 100。' 
+    description: '核心战略目标。基于五级预警体系：>110% 卓越, 100-110% 健康, 90-100% 预警, 80-90% 危险, <80% 高危。' 
   },
   
   // 不再展示的 KPI

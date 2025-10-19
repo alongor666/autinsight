@@ -155,11 +155,20 @@ export interface DiagnosticReport {
 // Types for Thematic Analysis Section
 // =================================================================
 
-export type LossRatioStatus = 'excellent' | 'healthy' | 'warning' | 'danger' | 'neutral';
+export type LossRatioStatus = 'excellent' | 'healthy' | 'warning' | 'danger' | 'high_danger' | 'neutral';
 
 export interface LossRatioByBiz {
   businessType: string;
   lossRatio: number;
   status: LossRatioStatus;
+  isWorsened: boolean | null;
+}
+
+export type PremiumProgressStatus = 'excellent' | 'healthy' | 'warning' | 'danger' | 'high_danger' | 'neutral';
+
+export interface PremiumProgressByBiz {
+  businessType: string;
+  progressRate: number;
+  status: PremiumProgressStatus;
   isWorsened: boolean | null;
 }
