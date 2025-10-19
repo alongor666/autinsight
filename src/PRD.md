@@ -81,7 +81,7 @@ period_label (周期标签，例如 '2025年第26周')
 
 business_type (业务类型，例如 '非营业客车新车')
 
-premium_written (跟单保费)
+premium_written (签单保费)
 
 avg_premium_per_policy (单均保费)
 
@@ -93,7 +93,7 @@ claim_count (已报件数)
 
 avg_loss_per_case (案均赔款)
 
-total_loss_amount (总赔款)
+total_loss_amount (已报告赔款)
 
 loss_ratio (满期赔付率)
 
@@ -114,13 +114,13 @@ totals_for_period (周期总计信息，可能为JSON字符串)
 
 ### 6.1. 核心颜色系统 (Core Color System)
 
-应用中的颜色是传递信息的关键工具，而非纯粹的装饰。为了确保信息传达的准确性和一致性，我们定义了三种核心的、由数据驱动的动态颜色逻辑。
+应用中的颜色是传递信息的关键工具，而非纯粹的装饰。为了确保信息传达的准确性和一致性，我们定义了多种由数据驱动的动态颜色逻辑。
 
-#### 6.1.1. 动态风险色 (Dynamic Risk Color)
+#### 6.1.1. 全局动态风险色 (基于变动成本率 VCR)
 
--   **目标**: 反映**单个业务线**的健康度。其颜色由该业务线在当前筛选条件下的**“变动成本率” (VCR)** 动态计算得出。
+-   **目标**: 在图表和表格中，统一反映**单个业务线**的综合健康度。
 -   **实现逻辑**: `src/lib/colors.ts` -> `getDynamicColorByVCR(vcr)`
--   **颜色规则与范围**:
+-   **颜色规则与范围 (五级)**:
     | VCR 范围 | 业务含义 | 颜色 | 亮度逻辑 |
     | :--- | :--- | :--- | :--- |
     | **<= 85%** | **健康区** | **绿色** | VCR越低，颜色越深，代表越健康 |
@@ -128,36 +128,40 @@ totals_for_period (周期总计信息，可能为JSON字符串)
     | **(90%, 94%]** | **警告区** | **黄色** | VCR越高，颜色越深，风险越高 |
     | **(94%, 100%]**| **危险区** | **红色** | VCR越高，颜色越深，风险越高 |
     | **> 100%** | **亏损区** | **紫红色** | VCR越高，颜色越深，风险越高 |
--   **应用范围**:
-    -   所有图表中的条形 (`Bar`)
-    -   所有图表中的气泡 (`Scatter`)
-    -   占比分析图中的扇区 (`Pie`)
-    -   详细数据表中的特定比率型KPI单元格文本
+-   **应用范围**: 所有图表中的条形/气泡/扇区、详细数据表中的比率型KPI单元格文本。
 
-#### 6.1.2. 绩效指示色 (Performance Indicator Color)
+#### 6.1.2. 绩效指示色 (基于时间趋势)
 
 -   **目标**: 反映指标**随时间的变化趋势**（向好或向差）。
--   **实现逻辑**: `src/lib/data.ts` -> `getComparisonMetrics()` + `src/components/dashboard/kpi-card.tsx`
--   **颜色规则**:
-    -   **绿色**: 代表积极变化（如利润增长、成本下降）。
-    -   **红色**: 代表负面变化（如利润下降、成本上升）。
-    -   **灰色**: 无变化。
--   **判断依据**: 每个KPI在 `src/lib/kpi-config.ts` 中都定义了 `positiveChangeIs` 属性 (`'increase'` 或 `'decrease'`)。系统会比较当前值和对比值的差异，并结合此属性来判断变化是“更好”还是“更差”。
--   **应用范围**:
-    -   **仅限于** KPI核心指标看板 (`KpiCard`) 中描述变化的文本，例如 `+1.5 p.p. (+10.5%)`。
+-   **实现逻辑**: `src/lib/data.ts` -> `getComparisonMetrics()`
+-   **颜色规则**: **绿色**代表积极变化，**红色**代表负面变化。
+-   **应用范围**: **仅限于** KPI核心指标看板和专题分析卡片中描述变化的文本，例如 `+1.5 p.p. (+10.5%)`。
 
-#### 6.1.3. KPI状态背景色 (KPI Status Background Color)
+#### 6.1.3. 专题分析风险色 (五级预警体系)
 
--   **目标**: 反映**单个KPI的当前健康状态**。
--   **实现逻辑**: `src/lib/colors.ts` -> `getKpiCardStatus()` + `src/components/dashboard/kpi-card.tsx`
--   **颜色规则**:
-    -   **卓越状态**: 绿色背景
-    -   **健康状态**: 蓝色背景
-    -   **警告状态**: 黄色背景
-    -   **危险状态**: 红色背景
--   **判断依据**: 每个核心KPI（如`变动成本率`、`保费时间进度达成率`）都有预设的、符合业务直觉的阈值。系统根据当前值落在哪一个区间来决定其状态。
--   **应用范围**:
-    -   **仅限于** KPI核心指标看板 (`KpiCard`) 的卡片背景。
+这是为“专题分析”模块设计的、更精细的五级预警体系，包含专属的阈值和亮度逻辑。
+
+##### **赔付分析 (基于满期赔付率)**
+-   **实现逻辑**: `src/lib/colors.ts` -> `getDynamicColorByLossRatio(lossRatio)`
+-   **颜色规则与范围**:
+    | 赔付率 (LR) 范围 | 业务含义 | 颜色 | 亮度逻辑 |
+    | :--- | :--- | :--- | :--- |
+    | **< 68%** | **卓越** | **绿色** | LR越低，颜色越深 |
+    | **[68%, 72%]** | **健康** | **蓝色** | LR越接近68%，颜色越深 |
+    | **(72%, 76%]** | **预警** | **橙色** | LR越高，颜色越深 |
+    | **(76%, 80%]**| **危险** | **红色** | LR越高，颜色越深 |
+    | **> 80%** | **高危** | **紫色** | LR越高，颜色越深 |
+
+##### **保费/件数进度分析 (基于时间进度达成率)**
+-   **实现逻辑**: `src/lib/colors.ts` -> `getDynamicColorByPremiumProgress(rate)`
+-   **颜色规则与范围**:
+    | 达成率 (Rate) 范围 | 业务含义 | 颜色 | 亮度逻辑 |
+    | :--- | :--- | :--- | :--- |
+    | **< 80%** | **高危** | **紫色** | Rate越低，颜色越深 |
+    | **[80%, 90%)** | **危险** | **红色** | Rate越接近80%，颜色越深 |
+    | **[90%, 100%)** | **预警** | **橙色** | Rate越接近90%，颜色越深 |
+    | **[100%, 110%]**| **健康** | **蓝色** | Rate越高，颜色越深 |
+    | **> 110%** | **卓越** | **绿色** | Rate越高，颜色越深 |
 
 ### 6.2. 布局 (Layout)
 自上而下的信息架构。顶部固定品牌标识和用户操作入口，下方粘性固定全局筛选器，核心内容区可滚动。
@@ -259,24 +263,35 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 
 | 指标名称 | 英文ID | 定义/计算逻辑 (基于用户上传并解析后的数据) | 单位 | 升降趋势 |
 | --- | --- | --- | --- | --- |
-| 跟单保费 | premium_written | (数据源) - Sum(business_data.premium_written) | 万元 | 越高越好 |
+| 签单保费 | premium_written | (数据源) - Sum(business_data.premium_written) | 万元 | 越高越好 |
 | 满期保费 | premium_earned | (数据源) - Sum(business_data.premium_earned) | 万元 | 越高越好 |
-| 总赔款 | total_loss_amount | (数据源) - Sum(business_data.total_loss_amount) | 万元 | 越低越好 |
+| 已报告赔款 | total_loss_amount | (数据源) - Sum(business_data.total_loss_amount) | 万元 | 越低越好 |
 | 已报件数 | claim_count | (数据源) - Sum(business_data.claim_count) | 件 | 越低越好 |
 | 费用额 | expense_amount | premium_written * (expense_ratio / 100) | 万元 | 越低越好 |
 | 单均保费 | avg_premium_per_policy | (premium_written * 10000) / policy_count | 元 | 越高越好 |
+| 单均费用 | avg_expense_per_policy | (expense_amount * 10000) / policy_count | 元 | 越低越好 |
 | 保单件数 | policy_count | (premium_written * 10000) / avg_premium_per_policy | 件 | 越高越好 |
-| 保费满期率 | premium_earned_ratio | (premium_earned / premium_written) * 100 | % | 越高越好 |
+| 满期率 | premium_earned_ratio | (premium_earned / premium_written) * 100 | % | 越高越好 |
 | 费用率 | expense_ratio | (Sum(business_data.expense_amount_raw) / premium_written) * 100 | % | 越低越好 |
 | 满期赔付率 | loss_ratio | (total_loss_amount / premium_earned) * 100 | % | 越低越好 |
 | 案均赔款 | avg_loss_per_case | (total_loss_amount * 10000) / claim_count | 元 | 越低越好 |
 | 满期出险率 | claim_frequency | (claim_count / (policy_count * (premium_earned_ratio / 100))) * 100 | % | 越低越好 |
 | 变动成本率 | variable_cost_ratio | loss_ratio + expense_ratio | % | 越低越好 |
-| 边际贡献率 | marginal_contribution_ratio | 100 - variable_cost_ratio | % | 越高越好 |
-| 边贡额 | marginal_contribution_amount | premium_earned * (marginal_contribution_ratio / 100) | 万元 | 越高越好 |
+| 满期边贡率 | marginal_contribution_ratio | 100 - variable_cost_ratio | % | 越高越好 |
+| 满期边贡额 | marginal_contribution_amount | premium_earned * (marginal_contribution_ratio / 100) | 万元 | 越高越好 |
 | 保费占比 | premium_share | (当前业务范围premium_written / 全部业务premium_written) * 100 | % | 越高越好 |
-| 保费时间进度达成率 | premium_time_progress_achievement_rate | `(累计跟单保费 / 42000万) / (当年已过自然日数 / 当年总自然日数) * 100`。结果 > 100% 代表进度超前。 | % | 越高越好 |
 | 商业险平均自主系数 | avg_commercial_index | (数据源) | - | 越低越好 |
+| **保费时间进度达成率** | premium_time_progress_achievement_rate | `(premium_achievement_rate_ytd / time_progress) * 100` | % | 越高越好 |
+| **件数时间进度达成率** | policy_count_time_progress_achievement_rate | `(policy_count_achievement_rate_ytd / time_progress) * 100` | % | 越高越好 |
+| ---- | ---- | **以下为计算上述核心进度指标的派生过程因子：** | | |
+| 年度保费目标 | annual_premium_target | (来自用户在`/targets`页面的设置) | 万元 | - |
+| 年度保费达成率 | premium_achievement_rate_ytd | `(YTD签单保费 / annual_premium_target) * 100` | % | 越高越好 |
+| 保费缺口 | premium_gap | PoP模式下: `(年度保费目标 * 时间进度%) - YTD签单保费` | 万元 | 越低越好 |
+| 年度时间进度 | time_progress | `(当年已过天数 / 当年总天数) * 100` | % | - |
+| 最新周单均保费 | latest_week_avg_premium | `(最新一周签单保费 * 10000) / 最新一周保单件数` | 元 | - |
+| 年度件数目标 | annual_policy_count_target | `(annual_premium_target * 最新一周保单件数) / 最新一周签单保费` | 件 | - |
+| 年度件数达成率 | policy_count_achievement_rate_ytd | `(YTD保单件数 / annual_policy_count_target) * 100` | % | 越高越好 |
+
 
 10. AI协作准则与要求
 为确保项目开发的高效性与精确性，与AI技术伙伴（即“我”）的协作需遵循以下核心准则：
