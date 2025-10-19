@@ -33,6 +33,24 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
     positiveChangeIs: 'increase', 
     description: '核心战略目标。基于五级预警体系：>110% 卓越, 100-110% 健康, 90-100% 预警, 80-90% 危险, <80% 高危。' 
   },
+   policy_count_time_progress_achievement_rate: {
+    id: 'policy_count_time_progress_achievement_rate',
+    name: '件数时间进度达成率',
+    shortName: '件数进度达成率',
+    unit: '%',
+    type: 'ratio',
+    positiveChangeIs: 'increase',
+    description: '衡量保单件数增长速度与时间流逝速度的对比。'
+  },
+  avg_premium_per_policy_time_progress_achievement_rate: {
+    id: 'avg_premium_per_policy_time_progress_achievement_rate',
+    name: '均价时间进度达成率',
+    shortName: '均价进度达成率',
+    unit: '%',
+    type: 'ratio',
+    positiveChangeIs: 'increase',
+    description: '衡量单均保费提升速度与时间流逝速度的对比。'
+  },
   avg_expense_per_policy: {
     id: 'avg_expense_per_policy',
     name: '单均费用',

@@ -10,9 +10,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { AlertTriangle, CheckCircle, Info, ShieldAlert, TrendingDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { getLossRatioStatus, getDynamicColorByLossRatio, getPremiumProgressStatus, getDynamicColorByPremiumProgress } from '@/lib/colors';
 import { KPIS } from '@/lib/kpi-config';
-import { formatKpiValue, getComparisonMetrics, safeDivide } from '@/lib/data';
-import type { LossRatioByBiz, LossRatioStatus, KpiKey, PremiumProgressStatus } from '@/lib/types';
-import ObjectiveAnalysisCard from './objective-analysis-card';
+import { formatKpiValue, getComparisonMetrics } from '@/lib/data';
+import type { LossRatioStatus, KpiKey } from '@/lib/types';
 import ChartTableView from './charts/chart-table-view';
 
 const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, icon: React.ReactNode }> = {
@@ -24,17 +23,7 @@ const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, icon: Reac
     neutral: { label: '无数据', icon: <Info className="h-4 w-4 text-gray-500" /> },
 };
 
-const premiumProgressStatusConfig: Record<PremiumProgressStatus, { label: string }> = {
-    high_danger: { label: '高危' },
-    danger: { label: '危险' },
-    warning: { label: '预警' },
-    healthy: { label: '健康' },
-    excellent: { label: '卓越' },
-    neutral: { label: '无数据' },
-};
-
-
-const PremiumProgressOverview = () => {
+const TimeProgressAnalysisCard = ({ title, description, objectiveKpi }: { title: string, description: string, objectiveKpi: KpiKey }) => {
     const { processedData, analysisMode } = useDashboard();
 
     const data = useMemo(() => {
@@ -42,7 +31,7 @@ const PremiumProgressOverview = () => {
         if (!currentData) return [];
 
         return currentData.byBusinessType.map(d => {
-            const timeProgressRate = d.kpis.premium_time_progress_achievement_rate;
+            const timeProgressRate = d.kpis[objectiveKpi];
             return {
                 businessType: d.businessType,
                 timeProgressRate,
@@ -52,19 +41,19 @@ const PremiumProgressOverview = () => {
             };
         }).sort((a,b) => b.timeProgressRate - a.timeProgressRate);
 
-    }, [processedData, analysisMode]);
+    }, [processedData, analysisMode, objectiveKpi]);
 
     const tableData = useMemo(() => data.map(d => ({
         businessType: d.businessType,
-        kpis: { 'premium_time_progress_achievement_rate': d.timeProgressRate },
+        kpis: { [objectiveKpi]: d.timeProgressRate },
         vcr: d.vcr,
-    })), [data]);
+    })), [data, objectiveKpi]);
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>保费时间进度分析</CardTitle>
-                <CardDescription>衡量各业务线保费收入相对于时间流逝的快慢</CardDescription>
+                <CardTitle>{title}</CardTitle>
+                <CardDescription>{description}</CardDescription>
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="chart">
@@ -77,7 +66,7 @@ const PremiumProgressOverview = () => {
                     <TabsContent value="chart">
                         <div className="space-y-4 max-h-[500px] overflow-y-auto pr-4">
                             {data.map(item => {
-                                const config = premiumProgressStatusConfig[item.status];
+                                const config = getPremiumProgressStatus(item.timeProgressRate);
                                 const indicatorColor = getDynamicColorByPremiumProgress(item.timeProgressRate);
                                 return (
                                      <TooltipProvider key={item.businessType}>
@@ -109,8 +98,8 @@ const PremiumProgressOverview = () => {
                                             </TooltipTrigger>
                                             <TooltipContent>
                                                 <p className="font-bold">{item.businessType}</p>
-                                                <p>时间进度达成率: {item.timeProgressRate.toFixed(1)}%</p>
-                                                <p>状态: {config.label}</p>
+                                                <p>{KPIS[objectiveKpi].name}: {item.timeProgressRate.toFixed(1)}%</p>
+                                                <p>状态: {config}</p>
                                             </TooltipContent>
                                         </Tooltip>
                                     </TooltipProvider>
@@ -121,12 +110,12 @@ const PremiumProgressOverview = () => {
                     <TabsContent value="table">
                         <ChartTableView
                             data={tableData}
-                            columns={['businessType' as KpiKey, 'premium_time_progress_achievement_rate']}
-                            defaultSortKey="premium_time_progress_achievement_rate"
+                            columns={['businessType' as KpiKey, objectiveKpi]}
+                            defaultSortKey={objectiveKpi}
                             customCellRender={{
-                                ['premium_time_progress_achievement_rate']: (value: number) => (
+                                [objectiveKpi]: (value: number) => (
                                     <span style={{ color: getDynamicColorByPremiumProgress(value) }}>
-                                        {formatKpiValue(value, 'premium_time_progress_achievement_rate')}
+                                        {formatKpiValue(value, objectiveKpi)}
                                     </span>
                                 )
                             }}
@@ -138,39 +127,27 @@ const PremiumProgressOverview = () => {
     )
 }
 
-
 const PremiumAnalysisTab = () => {
-    const { trendData } = useDashboard();
-    
-    // Get latest week's avg_premium_per_policy and policy_count for dynamic target calculation
-    const latestAvgPremium = trendData && trendData.length > 0 ? trendData[0].pop_kpis.avg_premium_per_policy : 0;
-    const latestPolicyCount = trendData && trendData.length > 0 ? trendData[0].pop_kpis.policy_count : 0;
-    
     return (
         <div className="space-y-6">
-            {/* 上区 - 保费时间进度分析 */}
-            <PremiumProgressOverview />
-            
-            {/* 中区 - 保单件数分析 */}
-            <ObjectiveAnalysisCard 
-                title="保单件数分析"
-                objectiveKpi="policy_count"
-                objectiveUnit="件"
-                baseTargetType="policy_count"
-                latestAvgPremium={latestAvgPremium}
+            <TimeProgressAnalysisCard 
+                title="保费进度分析"
+                description="衡量各业务线保费收入相对于时间流逝的快慢"
+                objectiveKpi="premium_time_progress_achievement_rate"
             />
-             {/* 下区 - 单均保费分析 */}
-            <ObjectiveAnalysisCard 
-                title="单均保费分析"
-                objectiveKpi="avg_premium_per_policy"
-                objectiveUnit="元"
-                baseTargetType="avg_premium"
-                latestPolicyCount={latestPolicyCount}
+            <TimeProgressAnalysisCard 
+                title="保单件数进度分析"
+                description="衡量保单件数增长速度与时间流逝速度的对比"
+                objectiveKpi="policy_count_time_progress_achievement_rate"
+            />
+            <TimeProgressAnalysisCard 
+                title="单均保费进度分析"
+                description="衡量单均保费提升速度与时间流逝速度的对比"
+                objectiveKpi="avg_premium_per_policy_time_progress_achievement_rate"
             />
         </div>
     )
 }
-
 
 const DrillDownTable = ({ title, kpiId }: { title: string, kpiId: KpiKey }) => {
     const { processedData, analysisMode } = useDashboard();

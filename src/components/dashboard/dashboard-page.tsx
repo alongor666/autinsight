@@ -136,10 +136,16 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     }
   }
 
+  // Memoize trendData separately because it has fewer dependencies.
+  const trendData = useMemo(() => {
+    const { rawData, currentPeriodId, selectedBusinessTypes, premiumTargets } = state;
+    if (!rawData || !currentPeriodId) return null;
+    return processTrendData(rawData, currentPeriodId, selectedBusinessTypes, premiumTargets, TREND_DATA_WINDOW);
+  }, [state.rawData, state.currentPeriodId, state.selectedBusinessTypes, state.premiumTargets]);
 
   useEffect(() => {
     const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, premiumTargets } = state;
-    if (!rawData || !currentPeriodId) return;
+    if (!rawData || !currentPeriodId || !trendData) return;
 
     // Only process data if status is 'loading' to prevent re-running on every render
     if (state.status !== 'loading') return;
@@ -152,7 +158,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     if (!compareId) return;
 
     try {
-      const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode, premiumTargets);
+      const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode, premiumTargets, trendData);
       
       // Boundary condition check for PoP mode
       if (analysisMode === 'pop' && !pData.popSummary) {
@@ -164,10 +170,8 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
          setState(s => ({ ...s, analysisMode: 'ytd' })); // This will trigger a re-run of the effect
          return; // Stop processing this cycle
       }
-
-      const tData = processTrendData(rawData, currentPeriodId, selectedBusinessTypes, premiumTargets, TREND_DATA_WINDOW);
       
-      setState(s => ({ ...s, processedData: pData, trendData: tData, status: 'ready' }));
+      setState(s => ({ ...s, processedData: pData, trendData: trendData, status: 'ready' }));
     } catch (e) {
       const errorMessage = e instanceof Error ? e.message : "未知的处理错误";
       console.error("Error during data processing:", e);
@@ -179,8 +183,9 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
       setState(s => ({ ...s, error: `数据处理失败: ${errorMessage}`, status: 'error' }));
     }
   // This effect depends on the core filter criteria.
+  // We add trendData here to ensure processDashboardData runs after trendData is calculated.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.premiumTargets, state.status]);
+  }, [state.status, trendData]);
 
 
   // Effect to sync state to URL, now in the provider to be truly global.
@@ -216,6 +221,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   const contextValue = useMemo(() => ({
     ...state,
+    trendData, // Ensure the memoized trendData is in the context
     setPeriod,
     setComparePeriod,
     setAnalysisMode,
@@ -223,7 +229,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     setActiveView,
     setPremiumTargets,
     reset,
-  }), [state, reset]);
+  }), [state, trendData, reset]);
 
   return (
     <DashboardContext.Provider value={contextValue}>
