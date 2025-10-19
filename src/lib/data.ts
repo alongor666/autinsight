@@ -71,7 +71,13 @@ export const calculateKpis = (data: RawBusinessData, totalPremiumWrittenInScope:
  * @param totalPremiumWrittenInScope - Total premium for the scope in the current period.
  * @returns A fully recalculated KpiValues object for the PoP.
  */
-const recalculateAllKpisFromPopTotals = (popTotals: KpiValues, totalPremiumWrittenInScope: number, periodId: string, premiumTargets: PremiumTarget): KpiValues => {
+const recalculateAllKpisFromPopTotals = (
+    popTotals: KpiValues, 
+    ytdTotals: KpiValues,
+    totalPremiumWrittenInScope: number, 
+    periodId: string, 
+    premiumTarget: number
+): KpiValues => {
     const p = popTotals;
     
     // First, recalculate averages based on PoP totals
@@ -91,9 +97,10 @@ const recalculateAllKpisFromPopTotals = (popTotals: KpiValues, totalPremiumWritt
     const marginal_contribution_amount = p.premium_earned * (marginal_contribution_ratio / 100);
     const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
 
-    // PoP achievement rate logic (weekly target)
-    const weeklyTarget = safeDivide(premiumTargets['车险整体'] || 0, 52); // Fallback to overall target
-    const premium_time_progress_achievement_rate = safeDivide(p.premium_written, weeklyTarget) * 100;
+    // CORRECTED LOGIC: PoP mode must use the same time-adjusted calculation as YTD
+    const premium_achievement_rate_ytd = safeDivide(ytdTotals.premium_written, premiumTarget) * 100;
+    const time_progress = calculateTimeProgress(periodId);
+    const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
 
     return {
         ...p,
@@ -261,16 +268,21 @@ const getProcessedPeriodData = (
 const calculateAbsolutePop = (currentYtd: PeriodSummary, previousYtd: PeriodSummary, premiumTargets: PremiumTarget): PeriodSummary => {
     const totalPremiumAllTypesCurrentPeriod = currentYtd.byBusinessType.reduce((sum, d) => sum + d.kpis['premium_written'], 0);
     
+    const summaryTarget = Object.keys(premiumTargets).length > 0 ? premiumTargets['车险整体'] || 0 : 0;
+
     // 1. Calculate PoP for the summary totals
     const popBaseKpis = calculatePeriodOverPeriod(currentYtd.kpis, previousYtd.kpis);
-    const popRecalculatedKpis = recalculateAllKpisFromPopTotals(popBaseKpis, totalPremiumAllTypesCurrentPeriod, currentYtd.periodId, premiumTargets);
+    const popRecalculatedKpis = recalculateAllKpisFromPopTotals(popBaseKpis, currentYtd.kpis, totalPremiumAllTypesCurrentPeriod, currentYtd.periodId, summaryTarget);
 
     // 2. Calculate PoP for each business type
     const popByBusinessType = currentYtd.byBusinessType.map(currentBusiness => {
         const prevBusiness = previousYtd.byBusinessType.find(pb => pb.businessType === currentBusiness.businessType);
         
         const popBusinessBaseKpis = calculatePeriodOverPeriod(currentBusiness.kpis, prevBusiness?.kpis);
-        const popBusinessRecalculatedKpis = recalculateAllKpisFromPopTotals(popBusinessBaseKpis, totalPremiumAllTypesCurrentPeriod, currentYtd.periodId, premiumTargets);
+        const ytdBusinessKpis = currentBusiness.kpis;
+        const businessTarget = premiumTargets[currentBusiness.businessType] || 0;
+
+        const popBusinessRecalculatedKpis = recalculateAllKpisFromPopTotals(popBusinessBaseKpis, ytdBusinessKpis, totalPremiumAllTypesCurrentPeriod, currentYtd.periodId, businessTarget);
 
         return { 
             ...currentBusiness, 
@@ -608,5 +620,6 @@ export const loadPremiumTargets = (): PremiumTarget => {
     }
     return {};
 };
+
 
 
