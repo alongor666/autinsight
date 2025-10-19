@@ -1,17 +1,10 @@
-
 // src/lib/kpi-config.ts
 import type { Kpi, KpiKey } from './types';
 
 // =================================================================
-// 核心业务常量 (Core Business Constants)
-// =================================================================
-// 全局保费目标已被移除，将通过动态加载的目标数据进行计算
-// export const PREMIUM_TARGET_2025 = 42000; // 单位：万元
-
-// =================================================================
 // 指标定义 (KPI Dictionary)
 // =================================================================
-export const KPIS: Record<KpiKey, Kpi> = {
+export const KPIS: Record<KpiKey | string, Kpi> = {
   // 核心KPIs
   premium_written: { id: 'premium_written', name: '签单保费', shortName: '签单保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '统计周期内承保的保费总额。' },
   premium_earned: { id: 'premium_earned', name: '满期保费', shortName: '满期保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '已赚取的保费部分，反映真实收入。' },
@@ -75,8 +68,6 @@ export const KPI_GRID_LAYOUT: KpiKey[] = [
 
 export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)
   .filter(k => k.id !== 'avg_commercial_index')
-  .map(k => k.id);
+  .map(k => k.id as KpiKey);
 
-export const DONUT_PARETO_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count').map(k => k.id);
-
-
+export const DONUT_PARETO_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count').map(k => k.id as KpiKey);

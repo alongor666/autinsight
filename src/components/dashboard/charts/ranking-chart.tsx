@@ -1,21 +1,24 @@
 // src/components/dashboard/charts/ranking-chart.tsx
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { BarChart, Bar, ResponsiveContainer, Tooltip, XAxis, YAxis, LabelList, Cell } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDashboard } from '@/hooks/use-dashboard';
-import { KPIS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
+import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
-import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
+import type { KpiKey } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ChartTableView from './chart-table-view';
 
-export default function RankingChart() {
+interface RankingChartProps {
+  selectedKpi: KpiKey;
+  setSelectedKpi: (kpi: KpiKey) => void;
+}
+
+export default function RankingChart({ selectedKpi, setSelectedKpi }: RankingChartProps) {
   const { processedData } = useDashboard();
-  const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
   const sortedData = useMemo(() => {
     if (!processedData) return [];
@@ -32,14 +35,7 @@ export default function RankingChart() {
                 <CardTitle>业务分布排名</CardTitle>
                 <CardDescription>展示各业务线在单个核心指标上的分布和排名</CardDescription>
             </div>
-            <Select value={selectedKpi} onValueChange={(v) => setSelectedKpi(v as KpiKey)}>
-                <SelectTrigger className="w-48">
-                    <SelectValue placeholder="选择指标" />
-                </SelectTrigger>
-                <SelectContent>
-                    {CHARTABLE_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}
-                </SelectContent>
-            </Select>
+            {/* Control is now in parent component */}
         </div>
       </CardHeader>
       <CardContent>

@@ -1,13 +1,11 @@
-
 // src/components/dashboard/charts/pareto-chart.tsx
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { ComposedChart, Bar, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend, Cell } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDashboard } from '@/hooks/use-dashboard';
-import { KPIS, DONUT_PARETO_KPI_IDS } from '@/lib/kpi-config';
+import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue, safeDivide } from '@/lib/data';
 import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
@@ -30,9 +28,13 @@ const CustomTooltip = ({ active, payload }: any) => {
     return null;
 };
 
-export default function ParetoChart() {
+interface ParetoChartProps {
+    selectedKpi: KpiKey;
+    setSelectedKpi: (kpi: KpiKey) => void;
+}
+
+export default function ParetoChart({ selectedKpi, setSelectedKpi }: ParetoChartProps) {
   const { processedData } = useDashboard();
-  const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
   const paretoData = useMemo(() => {
     if (!processedData) return [];
@@ -57,7 +59,7 @@ export default function ParetoChart() {
             ...item,
             kpiId: selectedKpi,
             cumulativePercentage,
-            kpis: { ...item.kpis, cumulativePercentage } // Add to kpis for table view
+            kpis: { ...item.kpis, cumulativePercentage }
         };
     });
   }, [processedData, selectedKpi]);
@@ -81,14 +83,7 @@ export default function ParetoChart() {
                 <CardTitle>帕累托分析 (80/20法则)</CardTitle>
                 <CardDescription>识别贡献了绝大部分结果的关键业务线</CardDescription>
             </div>
-            <Select value={selectedKpi} onValueChange={(v) => setSelectedKpi(v as KpiKey)}>
-                <SelectTrigger className="w-48">
-                    <SelectValue placeholder="选择指标" />
-                </SelectTrigger>
-                <SelectContent>
-                    {DONUT_PARETO_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}
-                </SelectContent>
-            </Select>
+            {/* Control is now in parent component */}
         </div>
       </CardHeader>
       <CardContent>

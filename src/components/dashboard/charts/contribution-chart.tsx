@@ -1,23 +1,26 @@
-
 // src/components/dashboard/charts/contribution-chart.tsx
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Line, LineChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDashboard } from '@/hooks/use-dashboard';
-import { KPIS, DONUT_PARETO_KPI_IDS } from '@/lib/kpi-config';
-import { safeDivide, formatKpiValue } from '@/lib/data';
-import type { KpiKey, TrendData, ProcessedBusinessData } from '@/lib/types';
+import { KPIS } from '@/lib/kpi-config';
+import { safeDivide } from '@/lib/data';
+import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { CustomTooltip } from './custom-tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ChartTableView from './chart-table-view';
 
-export default function ContributionChart() {
-  const { trendData, processedData } = useDashboard();
-  const [kpi1, setKpi1] = useState<KpiKey>('premium_written');
-  const [kpi2, setKpi2] = useState<KpiKey>('total_loss_amount');
+interface ContributionChartProps {
+    kpi1: KpiKey;
+    setKpi1: (kpi: KpiKey) => void;
+    kpi2: KpiKey;
+    setKpi2: (kpi: KpiKey) => void;
+}
+
+export default function ContributionChart({ kpi1, setKpi1, kpi2, setKpi2 }: ContributionChartProps) {
+  const { trendData } = useDashboard();
   
   const chartData = useMemo(() => {
     return trendData?.map(d => {
@@ -27,12 +30,10 @@ export default function ContributionChart() {
       const ytd2 = d.ytd_kpis[kpi2];
       
       return {
-        // for chart
         periodLabel: d.periodLabel.replace('年第', '-W'),
         kpi1Share: safeDivide(pop1, ytd1) * 100,
         kpi2Share: safeDivide(pop2, ytd2) * 100,
-        // for table
-        businessType: d.periodLabel, // Use periodLabel for table's "businessType" field
+        businessType: d.periodLabel,
         vcr: d.vcr,
         kpis: {
             ...d.pop_kpis,
@@ -49,7 +50,6 @@ export default function ContributionChart() {
   const kpi1ShareId = 'kpi1Share' as KpiKey;
   const kpi2ShareId = 'kpi2Share' as KpiKey;
 
-  // Add dynamic KPIs to the KPIS object for the table view
   KPIS[kpi1ShareId] = { id: kpi1ShareId, name: `${kpi1Def.name}贡献度`, unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '' };
   KPIS[kpi2ShareId] = { id: kpi2ShareId, name: `${kpi2Def.name}贡献度`, unit: '%', type: 'ratio', positiveChangeIs: kpi2Def.positiveChangeIs, description: '' };
   
@@ -67,24 +67,7 @@ export default function ContributionChart() {
                 <CardTitle>贡献度分析</CardTitle>
                 <CardDescription>对比两个核心指标贡献度的变化趋势</CardDescription>
             </div>
-            <div className="flex gap-2">
-                <Select value={kpi1} onValueChange={(v) => setKpi1(v as KpiKey)}>
-                    <SelectTrigger className="w-36">
-                        <SelectValue placeholder="指标1" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {DONUT_PARETO_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-                <Select value={kpi2} onValueChange={(v) => setKpi2(v as KpiKey)}>
-                    <SelectTrigger className="w-36">
-                        <SelectValue placeholder="指标2" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {DONUT_PARETO_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-            </div>
+            {/* Controls are now in parent */}
         </div>
       </CardHeader>
       <CardContent>

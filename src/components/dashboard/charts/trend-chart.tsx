@@ -1,23 +1,27 @@
 // src/components/dashboard/charts/trend-chart.tsx
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Bar, BarChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, LabelList, Cell } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDashboard } from '@/hooks/use-dashboard';
-import { KPIS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
+import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
-import type { KpiKey, TrendData, ProcessedBusinessData } from '@/lib/types';
+import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
 import { CustomTooltip } from './custom-tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ChartTableView from './chart-table-view';
 
-export default function TrendChart() {
-  const { trendData, analysisMode } = useDashboard();
-  const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
+interface TrendChartProps {
+  selectedKpi: KpiKey;
+  setSelectedKpi: (kpi: KpiKey) => void;
+}
+
+export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartProps) {
+  const { trendData, analysisMode } = useDashboard();
+  
   const kpi = KPIS[selectedKpi];
   const isRatioOrAverage = kpi.type === 'ratio' || kpi.type === 'average' || kpi.type === 'index';
   
@@ -27,13 +31,13 @@ export default function TrendChart() {
     return trendData?.map(d => ({
       periodLabel: d.periodLabel.replace('年第', '-W'),
       value: d[dataKey][selectedKpi],
-      ...d // Pass all data to tooltip
+      ...d
     })) || [];
   }, [trendData, selectedKpi, dataKey]);
 
   const tableData: ProcessedBusinessData[] = useMemo(() => {
     return trendData?.map(d => ({
-        businessType: d.periodLabel, // Use period label as the "businessType" for the table rows
+        businessType: d.periodLabel,
         kpis: d[dataKey],
         vcr: d.vcr,
     })) || [];
@@ -49,14 +53,7 @@ export default function TrendChart() {
                 <CardTitle>指标趋势分析</CardTitle>
                 <CardDescription>追踪单个核心指标在连续时间周期内的表现</CardDescription>
             </div>
-            <Select value={selectedKpi} onValueChange={(v) => setSelectedKpi(v as KpiKey)}>
-                <SelectTrigger className="w-48">
-                    <SelectValue placeholder="选择指标" />
-                </SelectTrigger>
-                <SelectContent>
-                    {CHARTABLE_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}
-                </SelectContent>
-            </Select>
+            {/* Control is now in parent component */}
         </div>
       </CardHeader>
       <CardContent>
