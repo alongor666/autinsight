@@ -1,3 +1,4 @@
+
 // src/lib/ai-text-generator.ts
 import { formatKpiValue, getComparisonMetrics, safeDivide } from "./data";
 import { KPIS } from "./kpi-config";
@@ -167,13 +168,13 @@ const analyzeTotalLossAmountDrivers = (current: PeriodSummary, previous: PeriodS
     if (claimCountChange > 0 && (avgLossChange <= 0 || claimCountRelativeChange >= avgLossRelativeChange)) {
         return {
             kpiId: 'claim_count',
-            insight: '总赔款增长的核心驱动力为“已报件数”（出险频率）的增加。',
+            insight: '已报告赔款增长的核心驱动力为“已报件数”（出险频率）的增加。',
             contributors: findTopContributors('claim_count', 'increase', current.byBusinessType, previous.byBusinessType)
         };
     } else {
         return {
             kpiId: 'avg_loss_per_case',
-            insight: '总赔款增长的核心驱动力为“案均赔款”（赔案严重程度）的增加。',
+            insight: '已报告赔款增长的核心驱动力为“案均赔款”（赔案严重程度）的增加。',
             contributors: findTopContributors('avg_loss_per_case', 'increase', current.byBusinessType, previous.byBusinessType)
         };
     }
@@ -201,7 +202,7 @@ const generateDrillDownAnalysis = (
             if (lossAmountChange > 0 && lossAmountWeight >= 0.5) {
                 return {
                     kpiId: 'total_loss_amount',
-                    insight: "赔付率恶化的主因在于“总赔款”（分子）增长过快。",
+                    insight: "赔付率恶化的主因在于“已报告赔款”（分子）增长过快。",
                     subAnalysis: analyzeTotalLossAmountDrivers(current, previous)
                 };
             } else {
@@ -229,7 +230,7 @@ const generateDrillDownAnalysis = (
             } else {
                 return {
                     kpiId: 'premium_written',
-                    insight: "费用率恶化的主因在于“跟单保费”（分母）增长乏力或下降。",
+                    insight: "费用率恶化的主因在于“签单保费”（分母）增长乏力或下降。",
                     contributors: findParetoContributors('premium_written', current.byBusinessType, previous.byBusinessType),
                     premiumDriverAnalysis: true,
                 };
@@ -258,7 +259,7 @@ const generateDrillDownAnalysis = (
         case 'marginal_contribution_ratio': {
             return {
                 kpiId: 'variable_cost_ratio',
-                insight: `边际贡献率的下降，根源在于“${KPIS.variable_cost_ratio.name}”的上升。`,
+                insight: `满期边贡率的下降，根源在于“${KPIS.variable_cost_ratio.name}”的上升。`,
                 subAnalysis: generateDrillDownAnalysis('variable_cost_ratio', current, previous)
             }
         }
@@ -267,7 +268,7 @@ const generateDrillDownAnalysis = (
             const contributors = findParetoContributors('premium_written', current.byBusinessType, previous.byBusinessType);
             return {
                 kpiId: 'premium_written',
-                insight: '保费时间进度未达标，根源在于“跟单保费”增长乏力。核心影响业务如下（贡献超80%）：',
+                insight: '保费时间进度未达标，根源在于“签单保费”增长乏力。核心影响业务如下（贡献超80%）：',
                 contributors: contributors,
                 premiumDriverAnalysis: true, // Flag to trigger deeper analysis in the UI
             }

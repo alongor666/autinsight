@@ -1,3 +1,4 @@
+
 // src/components/dashboard/charts/contribution-chart.tsx
 "use client";
 

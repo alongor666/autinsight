@@ -1,3 +1,4 @@
+
 // src/components/dashboard/charts/pareto-chart.tsx
 "use client";
 

@@ -1,3 +1,4 @@
+
 // src/lib/kpi-config.ts
 import type { Kpi, KpiKey } from './types';
 
@@ -11,24 +12,24 @@ export const PREMIUM_TARGET_2025 = 42000; // 单位：万元
 // =================================================================
 export const KPIS: Record<KpiKey, Kpi> = {
   // 核心KPIs
-  premium_written: { id: 'premium_written', name: '跟单保费', shortName: '跟单保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '统计周期内承保的保费总额。' },
+  premium_written: { id: 'premium_written', name: '签单保费', shortName: '签单保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '统计周期内承保的保费总额。' },
   premium_earned: { id: 'premium_earned', name: '满期保费', shortName: '满期保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '已赚取的保费部分，反映真实收入。' },
-  total_loss_amount: { id: 'total_loss_amount', name: '总赔款', shortName: '总赔款', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '已发生的赔款总额。' },
+  total_loss_amount: { id: 'total_loss_amount', name: '已报告赔款', shortName: '已报告赔款', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '已发生的赔款总额。' },
   claim_count: { id: 'claim_count', name: '已报件数', shortName: '已报件数', unit: '件', type: 'count', positiveChangeIs: 'decrease', description: '已报案的案件数量。' },
-  expense_amount: { id: 'expense_amount', name: '费用额', shortName: '费用额', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '跟单保费乘以费用率。' },
+  expense_amount: { id: 'expense_amount', name: '费用额', shortName: '费用额', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '签单保费乘以费用率。' },
   avg_premium_per_policy: { id: 'avg_premium_per_policy', name: '单均保费', shortName: '单均保费', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '每张保单的平均保费。' },
   policy_count: { id: 'policy_count', name: '保单件数', shortName: '保单件数', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '承保的保单总数量。' },
-  premium_earned_ratio: { id: 'premium_earned_ratio', name: '保费满期率', shortName: '满期率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '满期保费占跟单保费的比例。' },
-  expense_ratio: { id: 'expense_ratio', name: '费用率', shortName: '费用率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '费用额占跟单保费的比例。' },
-  loss_ratio: { id: 'loss_ratio', name: '满期赔付率', shortName: '赔付率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '总赔款占满期保费的比例，核心亏损指标。' },
+  premium_earned_ratio: { id: 'premium_earned_ratio', name: '满期率', shortName: '满期率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '满期保费占签单保费的比例。' },
+  expense_ratio: { id: 'expense_ratio', name: '费用率', shortName: '费用率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '费用额占签单保费的比例。' },
+  loss_ratio: { id: 'loss_ratio', name: '满期赔付率', shortName: '赔付率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '已报告赔款占满期保费的比例，核心亏损指标。' },
   avg_loss_per_case: { id: 'avg_loss_per_case', name: '案均赔款', shortName: '案均赔款', unit: '元', type: 'average', positiveChangeIs: 'decrease', description: '平均每起案件的赔付金额。' },
   claim_frequency: { id: 'claim_frequency', name: '满期出险率', shortName: '出险率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '赔案数量相对于风险单位的比率。' },
   variable_cost_ratio: { id: 'variable_cost_ratio', name: '变动成本率', shortName: '变动成本率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '满期赔付率与费用率之和，衡量业务直接成本。' },
-  marginal_contribution_ratio: { id: 'marginal_contribution_ratio', name: '边际贡献率', shortName: '边贡率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '1 - 变动成本率，衡量业务盈利空间。' },
-  marginal_contribution_amount: { id: 'marginal_contribution_amount', name: '边贡额', shortName: '边贡额', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '满期保费乘以边际贡献率，核心利润指标。' },
+  marginal_contribution_ratio: { id: 'marginal_contribution_ratio', name: '满期边贡率', shortName: '边贡率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '1 - 变动成本率，衡量业务盈利空间。' },
+  marginal_contribution_amount: { id: 'marginal_contribution_amount', name: '满期边贡额', shortName: '边贡额', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '满期保费乘以满期边贡率，核心利润指标。' },
   
   // 动态/内部 KPIs
-  premium_share: { id: 'premium_share', name: '保费占比', shortName: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围跟单保费占总保费的比例。' },
+  premium_share: { id: 'premium_share', name: '保费占比', shortName: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围签单保费占总保费的比例。' },
   premium_time_progress_achievement_rate: { 
     id: 'premium_time_progress_achievement_rate', 
     name: '保费时间进度达成率', 

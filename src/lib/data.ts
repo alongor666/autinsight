@@ -480,7 +480,7 @@ export const formatKpiValue = (value: number | undefined, kpiId: KpiKey, compact
             options.maximumFractionDigits = 0; 
             if (compact && Math.abs(value) >= 1000) {
                 options.notation = 'compact';
-                options.minimumFractionDigits = (value % 1000 !== 0) ? 1 : 0;
+                options.minimumFractionDigits = 0;
                 options.maximumFractionDigits = 1;
             }
             return new Intl.NumberFormat('zh-CN', options).format(value);
