@@ -2,17 +2,16 @@
 // src/components/dashboard/dashboard-page.tsx
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
 import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTarget } from '@/lib/types';
 import { extractFilterOptions, processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
-import DashboardClient from './dashboard-client';
 import { useToast } from '@/hooks/use-toast';
 
 const TREND_DATA_WINDOW = 15;
 
-export default function DashboardPage() {
+export default function DashboardProvider({ children }: PropsWithChildren) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -36,6 +35,11 @@ export default function DashboardPage() {
 
   // Effect to load data from localStorage on initial render
   useEffect(() => {
+    // This effect should only run on the client, where localStorage is available.
+    // The check `typeof window !== 'undefined'` ensures that.
+    if (typeof window === 'undefined') {
+      return;
+    }
     try {
       const storedDataString = localStorage.getItem('insurDashData');
       const loadedTargets = loadPremiumTargets();
@@ -86,13 +90,18 @@ export default function DashboardPage() {
 
   const reset = useCallback(() => {
     localStorage.removeItem('insurDashData');
-    router.push(pathname);
-    setState(s => ({
-      ...s,
-      status: 'initial', rawData: null, error: null, periods: [], businessTypes: [],
-      currentPeriodId: null, comparePeriodId: null, analysisMode: 'ytd',
-      selectedBusinessTypes: [], processedData: null, trendData: null, activeView: 'kpi',
-    }));
+    if(pathname === '/') {
+        // If on main page, just reset state
+        setState(s => ({
+          ...s,
+          status: 'initial', rawData: null, error: null, periods: [], businessTypes: [],
+          currentPeriodId: null, comparePeriodId: null, analysisMode: 'ytd',
+          selectedBusinessTypes: [], processedData: null, trendData: null, activeView: 'kpi',
+        }));
+    } else {
+        // If on another page (like /targets), redirect to a clean main page
+        router.push('/');
+    }
     toast({
         title: "数据已清除",
         description: "所有本地存储的仪表盘数据已被移除。",
@@ -165,6 +174,8 @@ export default function DashboardPage() {
 
 
   useEffect(() => {
+    if (pathname !== '/') return;
+
     const { status, currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
     if (status !== 'ready' || state.rawData === null) return;
 
@@ -200,8 +211,7 @@ export default function DashboardPage() {
 
   return (
     <DashboardContext.Provider value={contextValue}>
-      <DashboardClient />
+      {children}
     </DashboardContext.Provider>
   );
 }
-

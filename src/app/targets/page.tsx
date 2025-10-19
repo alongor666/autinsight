@@ -18,19 +18,25 @@ import Link from 'next/link';
 export default function TargetsPage() {
     const router = useRouter();
     const { businessTypes, premiumTargets, setPremiumTargets } = useDashboard();
-    const [targets, setTargets] = useState<PremiumTarget>(premiumTargets);
+    const [targets, setTargets] = useState<PremiumTarget>({});
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         // Initialize local state with either existing targets or a new structure
-        const initialTargets: PremiumTarget = {};
-        // Ensure '车险整体' is always present
-        initialTargets['车险整体'] = premiumTargets['车险整体'] || 0;
-        businessTypes.forEach(bt => {
-            initialTargets[bt] = premiumTargets[bt] || 0;
-        });
-        setTargets(initialTargets);
+        if (businessTypes.length > 0) {
+            const initialTargets: PremiumTarget = {};
+            // Ensure '车险整体' is always present
+            initialTargets['车险整体'] = premiumTargets['车险整体'] || 0;
+            businessTypes.forEach(bt => {
+                if(bt !== '车险整体') {
+                   initialTargets[bt] = premiumTargets[bt] || 0;
+                }
+            });
+            setTargets(initialTargets);
+        } else {
+            setTargets(premiumTargets);
+        }
     }, [businessTypes, premiumTargets]);
 
     const handleTargetChange = (businessType: string, value: string) => {
@@ -59,7 +65,8 @@ export default function TargetsPage() {
                         setError("CSV文件必须包含 'business_type' 和 'premium_target' 列。");
                         return;
                     }
-                    const newTargets: PremiumTarget = {};
+                    
+                    const newTargets: PremiumTarget = { ...targets }; // Start with existing targets
                     (data as { business_type: string, premium_target: number }[]).forEach(row => {
                         if (row.business_type && typeof row.premium_target === 'number') {
                             newTargets[row.business_type] = row.premium_target;
@@ -74,7 +81,7 @@ export default function TargetsPage() {
                 }
             });
         }
-    }, []);
+    }, [targets]);
 
     const { getRootProps, getInputProps, isDragActive, acceptedFiles } = useDropzone({
         onDrop,
@@ -82,7 +89,7 @@ export default function TargetsPage() {
         multiple: false
     });
 
-    const hasTargets = Object.keys(targets).length > 0 && businessTypes.length > 0;
+    const hasDataToConfigure = businessTypes.length > 0;
 
     return (
         <div className="container mx-auto p-4 md:p-8">
@@ -102,7 +109,7 @@ export default function TargetsPage() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {!hasTargets ? (
+                    {!hasDataToConfigure ? (
                         <div className="text-center p-8 border-2 border-dashed rounded-lg">
                             <h3 className="text-lg font-semibold mb-2">未发现业务类型</h3>
                             <p className="text-muted-foreground mb-4">请先上传您的主业务数据，系统将自动识别所有业务类型，然后您才能在此处为其设置目标。</p>
@@ -134,9 +141,10 @@ export default function TargetsPage() {
                                                     <TableCell className="text-right">
                                                         <Input
                                                             type="number"
-                                                            value={target}
+                                                            value={target || ''}
                                                             onChange={(e) => handleTargetChange(bt, e.target.value)}
                                                             className="w-40 ml-auto text-right"
+                                                            placeholder="输入目标值"
                                                         />
                                                     </TableCell>
                                                 </TableRow>

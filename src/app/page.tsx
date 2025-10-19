@@ -1,7 +1,7 @@
 
 // src/app/page.tsx
 import { Suspense } from 'react';
-import DashboardPage from '@/components/dashboard/dashboard-page';
+import DashboardClient from '@/components/dashboard/dashboard-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Car } from 'lucide-react';
@@ -51,7 +51,7 @@ function PageLoading() {
 export default function Home() {
   return (
     <Suspense fallback={<PageLoading />}>
-      <DashboardPage />
+      <DashboardClient />
     </Suspense>
   );
 }
