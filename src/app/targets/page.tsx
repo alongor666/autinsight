@@ -16,9 +16,8 @@ import { Loader2, UploadCloud, FileText, Save, ArrowLeft, Download, AlertCircle 
 import Link from 'next/link';
 import { formatKpiValue } from '@/lib/data';
 import { cn } from '@/lib/utils';
-import DashboardProvider from '@/components/dashboard/dashboard-provider';
 
-function TargetsPageContent() {
+export default function TargetsPage() {
     const router = useRouter();
     const { businessTypes, premiumTargets, setPremiumTargets } = useDashboard();
     const [targets, setTargets] = useState<PremiumTarget>({});
@@ -268,12 +267,4 @@ function TargetsPageContent() {
             </Card>
         </div>
     );
-}
-
-export default function TargetsPage() {
-    return (
-        <DashboardProvider>
-            <TargetsPageContent />
-        </DashboardProvider>
-    )
 }

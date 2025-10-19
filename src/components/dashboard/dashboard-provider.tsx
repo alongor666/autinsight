@@ -1,9 +1,8 @@
-
 // src/components/dashboard/dashboard-provider.tsx
 "use client";
 
 import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
 import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTarget } from '@/lib/types';
 import { extractFilterOptions, processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
@@ -12,7 +11,9 @@ import { useToast } from '@/hooks/use-toast';
 const TREND_DATA_WINDOW = 15;
 
 export default function DashboardProvider({ children }: PropsWithChildren) {
+  const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
 
   const [state, setState] = useState<DashboardState>({
@@ -31,7 +32,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     premiumTargets: {},
   });
 
-  // Effect to load data from localStorage on initial render
+  // Effect to load data from localStorage and initialize filters from URL
   useEffect(() => {
     if (typeof window === 'undefined') {
       return;
@@ -51,13 +52,30 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             return;
           }
 
+          // Initialize filters from URL or use defaults
+          const latestPeriod = periods[0]?.id;
+          const previousPeriod = periods[1]?.id || latestPeriod;
+          
+          const params = {
+            p: searchParams.get('p') || latestPeriod,
+            cp: searchParams.get('cp') || previousPeriod,
+            m: (searchParams.get('m') as AnalysisMode) || 'pop',
+            bt: searchParams.getAll('bt') || [],
+            view: (searchParams.get('view') as ActiveView) || 'kpi',
+          };
+          
           setState(s => ({
             ...s,
-            status: 'loading', // Important: trigger the initializer and data processing
+            status: 'loading',
             rawData: data,
             periods,
             businessTypes,
             premiumTargets: loadedTargets,
+            currentPeriodId: params.p,
+            comparePeriodId: params.cp,
+            analysisMode: params.m,
+            selectedBusinessTypes: params.bt,
+            activeView: params.view,
             error: null,
           }));
         } else {
@@ -72,7 +90,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
       setState(s => ({ ...s, status: 'error', error: '无法加载本地数据，数据可能已损坏。' }));
       localStorage.removeItem('insurDashData');
     }
-  }, []); 
+  }, [searchParams]); 
 
 
   const reset = useCallback(() => {
@@ -108,24 +126,9 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     }
   }, [toast]);
 
-  const initializeFromUrl = useCallback((params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView }) => {
-    setState(s => {
-      // Prevent re-initialization if data is already processed or not loading
-      if (s.status !== 'loading' || s.processedData) return s;
-      
-      const latestPeriod = s.periods[0]?.id;
-      const previousPeriod = s.periods[1]?.id || latestPeriod;
+  // This is now an empty function as initialization is handled in the main useEffect.
+  const initializeFromUrl = useCallback(() => {}, []);
 
-      return {
-        ...s,
-        currentPeriodId: params.p || latestPeriod,
-        comparePeriodId: params.cp || previousPeriod,
-        analysisMode: params.m || 'pop',
-        selectedBusinessTypes: params.bt || [],
-        activeView: params.view || 'kpi',
-      };
-    });
-  }, []);
 
   // Effect to process data when filters change
   useEffect(() => {
@@ -175,7 +178,11 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   // Effect to sync state to URL
   useEffect(() => {
-    if (pathname !== '/' || state.status !== 'ready' || !state.currentPeriodId || !state.processedData) return;
+    if (state.status !== 'ready' || !state.currentPeriodId || !state.processedData) return;
+    
+    const currentPath = pathname;
+    // Only update URL for the main dashboard page
+    if (currentPath !== '/') return;
 
     const params = new URLSearchParams();
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
@@ -192,13 +199,13 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     selectedBusinessTypes.forEach(bt => params.append('bt', bt));
     
     const newSearch = params.toString();
-    window.history.replaceState(
-      { ...window.history.state, as: `${pathname}?${newSearch}`, url: `${pathname}?${newSearch}` },
-      '',
-      `${pathname}?${newSearch}`
-    );
+    const newUrl = `${currentPath}?${newSearch}`;
 
-  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname, state.processedData]);
+    // Only push state if the URL has actually changed.
+    if (window.location.search !== `?${newSearch}`) {
+      router.push(newUrl, { scroll: false });
+    }
+  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.processedData, pathname, router]);
 
   const contextValue = useMemo(() => ({
     ...state,
@@ -209,7 +216,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     setActiveView,
     setPremiumTargets,
     reset,
-    initializeFromUrl,
+    initializeFromUrl, // Keep this for API consistency, though it does nothing now.
   }), [state, reset, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setPremiumTargets, initializeFromUrl]);
 
   return (

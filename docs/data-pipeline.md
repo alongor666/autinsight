@@ -3,7 +3,7 @@
 
 模块负责人: TBD
 
-最后更新: 2025-07-16
+最后更新: 2025-07-28
 
 文档版本: v2.2.0
 
@@ -19,12 +19,12 @@
 - v2.2.0 - **修正PoP平均值计算**: 重构 `calculateAbsolutePop` 函数，确保“当周”分析模式下的平均值指标（如单均保费、案均赔款）是基于当周的总额和总件数重新计算，而不是错误地对YTD平均值进行减法。
 
 ## 1. 核心目标 (Core Objective)
-作为 InsurDash 的**纯逻辑“数据处理引擎”**，本模块的核心职责是接收由上层业务逻辑（`DashboardPage`）传入的原始数据数组，并对其执行所有 KPI 指标的计算、处理和转换。
+作为 InsurDash 的**纯逻辑“数据处理引擎”**，本模块的核心职责是接收由上层业务逻辑（`DashboardProvider`）传入的原始数据数组，并对其执行所有 KPI 指标的计算、处理和转换。
 
 它是一个**无状态、与数据源完全解耦**的模块，确保了整个应用数据计算口径的严谨一致性，以及所有操作完全在浏览器端高效完成。
 
 ## 2. 数据源与模型
-- **数据输入**: `RawBusinessData[]`。此数据由 `DashboardPage` 组件在初始化时从浏览器 `localStorage` 中加载，并在用户交互时传入本模块的各个处理函数。
+- **数据输入**: `RawBusinessData[]`。此数据由 `DashboardProvider` 组件在初始化时从浏览器 `localStorage` 中加载，并在用户交互时传入本模块的各个处理函数。
 - **核心数据结构**:
   - `RawBusinessData`: 直接从用户上传的 CSV 文件解析而来的原始行数据类型。
   - `ProcessedBusinessData`: 经过 KPI 计算后的业务线数据类型。
@@ -33,10 +33,10 @@
 - **配置中心**: `src/lib/kpi-config.ts` 定义了所有 KPI 的元数据。
 
 ## 3. 核心功能与交互逻辑
-本模块是纯逻辑模块，不包含任何 UI 元素。其核心功能由一系列精心设计的导出函数构成，这些函数现在由 `DashboardPage` 在适当的时机（如应用初始化、用户更改筛选器）调用。
+本模块是纯逻辑模块，不包含任何 UI 元素。其核心功能由一系列精心设计的导出函数构成，这些函数现在由 `DashboardProvider` 在适当的时机（如应用初始化、用户更改筛选器）调用。
 
 ### 3.1. 数据提取与预处理
-- `extractFilterOptions(rawData)`: 接收完整的原始数据集，智能地从中提取所有不重复的周期和业务类型列表，供 `DashboardPage` 用于初始化筛选器。
+- `extractFilterOptions(rawData)`: 接收完整的原始数据集，智能地从中提取所有不重复的周期和业务类型列表，供 `DashboardProvider` 用于初始化筛选器。
 - `processDashboardData(...)` 中的内部逻辑会根据用户选择的条件，从完整的 `rawData` 中高效筛选出相关的数据子集。
 
 ### 3.2. 数据处理与计算 (核心引擎)
@@ -53,7 +53,7 @@
 - `calculateKpis(singleRawDataRow)`: **核心计算引擎**。接收单条 `RawBusinessData`，根据 `kpi-config.ts` 的定义，精确计算并返回所有核心 KPI 的值。
   - **新增**：包含了对 `premium_time_progress_achievement_rate` 的计算逻辑。
 
-- `aggregateRawData(...)`, `calculatePeriodOverPeriod(...)`, `calculateAbsolutePop(...)`: 辅助聚合和计算函数。其中 `calculateAbsolutePop` 负责精确计算“当周”发生额，并通过 `recalculateAllKpisFromPopTotals` 确保所有比率和平均值指标都基于当周数据被正确重算。
+- `aggregateRawData(...)`, `calculatePeriodOverPeriod(...)`, `recalculateAllKpisFromPopTotals(...)`: 辅助聚合和计算函数。其中 `recalculateAllKpisFromPopTotals` 负责精确计算“当周”发生额的比率和平均值指标。
 
 ## 4. 关系图谱 (Relationship Map)
 - **关联全局宪法 `PRD.md`**:
@@ -62,11 +62,11 @@
   - 对应 `PRD.md §7.1` 中功能 `F-REQ-01`。
 - **与其他模块的交互**:
   - **被依赖**:
-    - `dashboard-context.md` (通过 `src/app/page.tsx`): 强依赖。`DashboardPage` 组件调用本模块的数据处理函数来驱动整个应用的数据流。
+    - `dashboard-context.md`: `DashboardProvider` 组件调用本模块的数据处理函数来驱动整个应用的数据流。
   - **不再依赖**: 无任何外部依赖，是独立的纯函数模块。
 
 ## 5. 修改与维护指南
-- **修改 KPI 计算口径**: 唯一且最关键的修改点是 `src/lib/data.ts` 中的 `calculateKpis` 函数。
+- **修改 KPI 计算口径**: 唯一且最关键的修改点是 `src/lib/data.ts` 中的 `calculateKpis` 和 `recalculateAllKpisFromPopTotals` 函数。
 - **新增 KPI**:
   1. 在 `src/lib/types.ts` 中为 `KpiKey` 添加新的 ID。
   2. 在 `src/lib/kpi-config.ts` 的 `KPIS` 对象中添加新指标的完整定义。

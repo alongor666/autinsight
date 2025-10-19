@@ -6,14 +6,7 @@ import type { RawBusinessData, KpiValues, DashboardData, AnalysisMode, TrendData
 // =================================================================
 // LVL 4: 核心指标计算 (Core KPI Calculation)
 // =================================================================
-// 这是最基础的计算单元，负责为单条数据记录（可以是一条业务线，也可以是聚合后的总计）计算出所有的核心KPI指标。
 
-/**
- * Calculates all KPI values for a single row of raw data.
- * @param data - A single row of business data.
- * @param totalPremiumWrittenInScope - The total premium written for the entire scope (all business types), used for calculating premium share.
- * @returns An object containing all calculated KPI values.
- */
 export const calculateKpis = (
     data: RawBusinessData, 
     totalPremiumWrittenInScope: number = 0, 
@@ -43,22 +36,16 @@ export const calculateKpis = (
 
   const time_progress = calculateTimeProgress(p.period_id);
 
-  // --- Start of Time Progress KPI Calculation ---
-  
-  // Premium KPIs
   const premium_achievement_rate_ytd = safeDivide(p.premium_written, annualPremiumTarget) * 100;
   const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
   const premium_gap = annualPremiumTarget - p.premium_written;
 
-  // Policy Count KPIs
   const latest_week_pop_premium_b = (latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0);
   const latest_week_pop_policies_b = (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0);
   const latest_week_avg_premium = safeDivide(latest_week_pop_premium_b * 10000, latest_week_pop_policies_b);
   const annual_policy_count_target = safeDivide(annualPremiumTarget * latest_week_pop_policies_b, latest_week_pop_premium_b);
   const policy_count_achievement_rate_ytd = safeDivide(policy_count, annual_policy_count_target) * 100;
   const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
-
-  // --- End of Time Progress KPI Calculation ---
 
   return {
     premium_written: p.premium_written,
@@ -80,12 +67,8 @@ export const calculateKpis = (
     premium_share,
     avg_commercial_index: p.avg_commercial_index,
     avg_expense_per_policy,
-
-    // Time Progress Main KPIs
     premium_time_progress_achievement_rate,
     policy_count_time_progress_achievement_rate,
-    
-    // Time Progress Factor KPIs
     time_progress,
     annual_premium_target: annualPremiumTarget,
     premium_achievement_rate_ytd,
@@ -97,13 +80,6 @@ export const calculateKpis = (
   };
 };
 
-/**
- * Recalculates all ratio and average KPIs based on a set of PoP totals.
- * This is crucial for correctly calculating ratios and averages for a PoP, as they cannot be simply subtracted.
- * @param popTotals - An object with PoP values for absolute metrics (amount, count).
- * @param totalPremiumWrittenInScope - Total premium for the scope in the current period.
- * @returns A fully recalculated KpiValues object for the PoP.
- */
 const recalculateAllKpisFromPopTotals = (
     popTotals: KpiValues, 
     ytdTotals: KpiValues,
@@ -117,12 +93,10 @@ const recalculateAllKpisFromPopTotals = (
     const p = popTotals;
     const annualPremiumTarget = premiumTargets[businessType] || 0;
     
-    // First, recalculate averages based on PoP totals
     const avg_premium_per_policy = safeDivide(p.premium_written * 10000, p.policy_count);
     const avg_loss_per_case = safeDivide(p.total_loss_amount * 10000, p.claim_count);
     const avg_expense_per_policy = safeDivide(p.expense_amount * 10000, p.policy_count);
     
-    // Then, recalculate ratios based on the PoP totals
     const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
     const loss_ratio = safeDivide(p.total_loss_amount, p.premium_earned) * 100;
     const expense_ratio = safeDivide(p.expense_amount, p.premium_written) * 100;
@@ -137,23 +111,16 @@ const recalculateAllKpisFromPopTotals = (
     
     const time_progress = calculateTimeProgress(periodId);
 
-    // --- Start of Time Progress KPI Calculation for POP ---
-    // CORRECTED: Use YTD values for achievement rates to compare against time progress.
-
-    // Premium KPIs
     const premium_achievement_rate_ytd = safeDivide(ytdTotals.premium_written, annualPremiumTarget) * 100;
     const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
     const premium_gap = (annualPremiumTarget * (time_progress / 100)) - ytdTotals.premium_written;
 
-    // Policy Count KPIs
     const latest_week_pop_premium_b = (latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0);
     const latest_week_pop_policies_b = (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0);
     const latest_week_avg_premium = safeDivide(latest_week_pop_premium_b * 10000, latest_week_pop_policies_b);
     const annual_policy_count_target = safeDivide(annualPremiumTarget * latest_week_pop_policies_b, latest_week_pop_premium_b);
     const policy_count_achievement_rate_ytd = safeDivide(ytdTotals.policy_count, annual_policy_count_target) * 100;
     const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
-    // --- End of Time Progress KPI Calculation ---
-
 
     return {
         ...p,
@@ -169,12 +136,8 @@ const recalculateAllKpisFromPopTotals = (
         marginal_contribution_amount,
         avg_marginal_contribution_per_policy,
         premium_share,
-        
-        // Time Progress Main KPIs
         premium_time_progress_achievement_rate,
         policy_count_time_progress_achievement_rate,
-
-        // Time Progress Factor KPIs
         time_progress,
         annual_premium_target: annualPremiumTarget,
         premium_achievement_rate_ytd,
@@ -189,13 +152,7 @@ const recalculateAllKpisFromPopTotals = (
 // =================================================================
 // LVL 3: 数据聚合 (Aggregation)
 // =================================================================
-// 这一层负责将多条业务线的数据聚合为一条总计数据。
 
-/**
- * Aggregates an array of raw business data into a single summary row.
- * @param data - An array of RawBusinessData for a specific period and scope.
- * @returns A single RawBusinessData object representing the sum.
- */
 export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
   if (data.length === 0) {
     const zeroData: Partial<RawBusinessData> = {};
@@ -233,48 +190,33 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     avg_premium_per_policy: isNaN(avg_premium_per_policy) ? 0 : avg_premium_per_policy,
     expense_ratio: isNaN(expense_ratio) ? 0 : expense_ratio,
     avg_commercial_index: isNaN(avg_commercial_index) ? 0 : avg_commercial_index,
-    // These are calculated later, so initial values don't matter here
     claim_frequency: 0, loss_ratio: 0, variable_cost_ratio: 0, avg_loss_per_case: 0,
   };
 };
 
-/**
- * Calculates the period-over-period difference for absolute value KPIs.
- * Note: This only subtracts amounts and counts. Ratios and averages are recalculated later.
- * @param current - The KpiValues for the current period.
- * @param previous - The KpiValues for the previous period.
- * @returns A KpiValues object containing the PoP differences for absolute values.
- */
 export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValues): KpiValues => {
     const popKpis = {} as KpiValues;
     for (const key in current) {
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
+        // Only subtract absolute values. Ratios/Averages will be recalculated.
         if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count')) {
              popKpis[kpiKey] = current[kpiKey] - (previous ? previous[kpiKey] : 0);
         } else {
-            // For ratios, averages, and indices, we carry over the current value.
-            // They will be recalculated from PoP totals in recalculateAllKpisFromPopTotals.
+            // Carry over YTD value for non-absolute kpis, they will be recalculated.
             popKpis[kpiKey] = current[kpiKey];
         }
     }
+    // PoP policy count MUST be calculated by subtracting, as avg_premium can change.
+    popKpis.policy_count = current.policy_count - (previous ? previous.policy_count : 0);
+
     return popKpis;
 };
 
 // =================================================================
 // LVL 2: 周期数据处理 (Period Processing)
 // =================================================================
-// 这一层负责处理单个完整周期的数据，无论是年累计（YTD）还是当周（PoP）。
 
-/**
- * Processes all data for a single period to generate a PeriodSummary.
- * This includes filtering, calculating KPIs for each business type, and calculating the summary KPIs.
- * @param allRawData - The complete raw dataset.
- * @param periodId - The ID of the period to process.
- * @param businessTypeFilter - The function to filter business types.
- * @param selectedBusinessTypes - The array of selected business types.
- * @returns A fully processed PeriodSummary object.
- */
 const getProcessedPeriodData = (
     allRawData: RawBusinessData[], 
     periodId: string, 
@@ -285,7 +227,6 @@ const getProcessedPeriodData = (
 ): PeriodSummary => {
     const rawDataForPeriod = allRawData.filter(d => d.period_id === periodId);
     
-    // This is the total premium for ALL business types in this period, used as the denominator for 'premium_share'
     const totalPremiumAllTypesForPeriod = rawDataForPeriod.reduce((sum, d) => sum + d.premium_written, 0);
 
     const { businessTypes } = extractFilterOptions(allRawData);
@@ -314,11 +255,10 @@ const getProcessedPeriodData = (
     });
 
     const summaryData = aggregateRawData(filteredData);
-    const summaryTarget = selectedBusinessTypes.length > 0
-        ? selectedBusinessTypes.reduce((sum, bt) => sum + (premiumTargets[bt] || 0), 0)
-        : premiumTargets['车险整体'] || 0;
+    const summaryTargetKey = isOverallSelection ? '车险整体' : summaryData.business_type;
+    const summaryTarget = premiumTargets[summaryTargetKey] || 0;
         
-    const summaryKpis = calculateKpis(summaryData, totalPremiumAllTypesForPeriod, {'车险整体': summaryTarget}, null, latestPopDataForScope);
+    const summaryKpis = calculateKpis(summaryData, totalPremiumAllTypesForPeriod, {'车险整体': summaryTarget, ...premiumTargets}, null, latestPopDataForScope);
     
     return {
         periodId: periodId,
@@ -328,12 +268,6 @@ const getProcessedPeriodData = (
     };
 };
 
-/**
- * Calculates the absolute Period-over-Period (PoP) summary by subtracting two YTD summaries.
- * @param currentYtd - The processed summary for the current period (YTD).
- * @param previousYtd - The processed summary for the previous period (YTD).
- * @returns A fully recalculated PeriodSummary object representing the PoP data.
- */
 const calculateAbsolutePop = (
     currentYtd: PeriodSummary, 
     previousYtd: PeriodSummary, 
@@ -343,11 +277,9 @@ const calculateAbsolutePop = (
     const totalPremiumAllTypesCurrentPeriod = currentYtd.byBusinessType.reduce((sum, d) => sum + d.kpis['premium_written'], 0);
     const latestPopDataForScope = latestPopTrendData?.pop_kpis || null;
 
-    // 1. Calculate PoP for the summary totals
     const popBaseKpis = calculatePeriodOverPeriod(currentYtd.kpis, previousYtd.kpis);
     const popRecalculatedKpis = recalculateAllKpisFromPopTotals(popBaseKpis, currentYtd.kpis, totalPremiumAllTypesCurrentPeriod, currentYtd.periodId, premiumTargets, '车险整体', null, latestPopDataForScope);
 
-    // 2. Calculate PoP for each business type
     const popByBusinessType = currentYtd.byBusinessType.map(currentBusiness => {
         const prevBusiness = previousYtd.byBusinessType.find(pb => pb.businessType === currentBusiness.businessType);
         
@@ -372,13 +304,7 @@ const calculateAbsolutePop = (
 // =================================================================
 // LVL 1: 主流程编排 (Orchestration)
 // =================================================================
-// 这是最高层级的函数，负责根据UI选择，编排整个数据处理流程。
 
-/**
- * The main data processing function for the dashboard.
- * Orchestrates filtering, aggregation, and calculation based on user selections.
- * @returns A comprehensive DashboardData object for UI rendering.
- */
 export const processDashboardData = (
   allRawData: RawBusinessData[],
   currentPeriodId: string,
@@ -395,7 +321,6 @@ export const processDashboardData = (
     const { periods } = extractFilterOptions(allRawData);
     const latestPopTrendData = trendData && trendData.length > 0 ? trendData[0] : null;
     
-    // --- YTD / Comparison Mode Logic ---
     if (analysisMode === 'ytd' || analysisMode === 'comparison') {
         const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, selectedBusinessTypes, premiumTargets, latestPopTrendData);
         const compareYtdSummary = getProcessedPeriodData(allRawData, comparePeriodId, businessTypeFilter, selectedBusinessTypes, premiumTargets, latestPopTrendData);
@@ -404,37 +329,32 @@ export const processDashboardData = (
             byBusinessType: currentYtdSummary.byBusinessType,
             summary: currentYtdSummary,
             compareSummary: compareYtdSummary,
-            popSummary: null, // Not applicable in this mode
+            popSummary: null,
         };
     }
 
-    // --- POP (Period-over-Period) Mode Logic ---
-    // This mode requires 3 consecutive periods to calculate current PoP and the comparison (previous) PoP.
     const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
-    if (currentIdx > periods.length - 2) { // Not enough historical data
+    if (currentIdx > periods.length - 2) {
          return {
             byBusinessType: [],
             summary: getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, selectedBusinessTypes, premiumTargets, latestPopTrendData),
-            compareSummary: getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, selectedBusinessTypes, premiumTargets, latestPopTrendData), // Fallback
-            popSummary: null, // Signal error to the UI
+            compareSummary: getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, selectedBusinessTypes, premiumTargets, latestPopTrendData),
+            popSummary: null,
          };
     }
 
     const prevPeriodId = periods[currentIdx + 1].id;
     
-    // 1. Get YTD data for current and previous periods to calculate current PoP
     const currentYtdSummary = getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, selectedBusinessTypes, premiumTargets, latestPopTrendData);
     const prevYtdSummary = getProcessedPeriodData(allRawData, prevPeriodId, businessTypeFilter, selectedBusinessTypes, premiumTargets, latestPopTrendData);
     const currentPopSummary = calculateAbsolutePop(currentYtdSummary, prevYtdSummary, premiumTargets, latestPopTrendData);
     
-    // 2. Get YTD data for previous and pre-previous periods to calculate comparison PoP
     const prev2PeriodId = periods[currentIdx + 2]?.id;
-    if (!prev2PeriodId) { // Handle edge case where there are only 2 periods of data
+    if (!prev2PeriodId) {
        return {
          byBusinessType: currentPopSummary.byBusinessType,
-         summary: currentYtdSummary, // Main summary is always YTD for context
-         // Create a zeroed-out summary for comparison
-         compareSummary: { ...currentPopSummary, kpis: Object.fromEntries(Object.keys(currentPopSummary.kpis).map(k => [k, 0])) as KpiValues }, 
+         summary: currentYtdSummary,
+         compareSummary: { ...currentPopSummary, kpis: Object.fromEntries(Object.keys(currentPopSummary.kpis).map(k => [k, 0])) as KpiValues, byBusinessType: [] }, 
          popSummary: currentPopSummary,
        };
     }
@@ -442,25 +362,13 @@ export const processDashboardData = (
     const comparePopSummary = calculateAbsolutePop(prevYtdSummary, prev2YtdSummary, premiumTargets, latestPopTrendData);
 
     return {
-        // For the data table in PoP mode, we show the PoP data
         byBusinessType: currentPopSummary.byBusinessType,
-        // The main summary object is still the YTD summary of the current period for context
         summary: currentYtdSummary,
-        // The comparison summary for PoP mode is the *previous period's PoP*
         compareSummary: comparePopSummary, 
-        // The data for the KPI cards in PoP mode is the current period's PoP
         popSummary: currentPopSummary,
     };
 };
 
-/**
- * Processes data specifically for the trend chart.
- * @param allRawData - The complete raw dataset.
- * @param endPeriodId - The latest period to be included in the trend.
- * @param selectedBusinessTypes - The currently selected business types.
- * @param count - The number of periods to include in the trend.
- * @returns An array of TrendData objects.
- */
 export const processTrendData = (
   allRawData: RawBusinessData[],
   endPeriodId: string,
@@ -472,18 +380,16 @@ export const processTrendData = (
     const endIdx = periods.findIndex(p => p.id === endPeriodId);
     if (endIdx === -1) return [];
 
-    // Need one extra period at the start to calculate PoP for the first data point
     const trendPeriods = periods.slice(endIdx, endIdx + count + 1).reverse();
     
-    // This is a temporary TrendData to pass for calculation, we do it twice to get the correct latest pop data
     const tempLatestPopData: TrendData = {
         periodId: '', periodLabel: '', endDate: '',
         ytd_kpis: {} as KpiValues, pop_kpis: {} as KpiValues,
         ytd_byBusinessType: [], pop_byBusinessType: [], vcr: 0
     };
 
-    // Pre-calculate latest pop data to pass into YTD calculations
     const businessTypeFilter = (d: RawBusinessData) => selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
+    
     const ytdDataForPopCal = trendPeriods.map(period => 
         getProcessedPeriodData(allRawData, period.id, businessTypeFilter, selectedBusinessTypes, premiumTargets, tempLatestPopData)
     );
@@ -505,19 +411,17 @@ export const processTrendData = (
         };
     }
 
-
-    // Now, recalculate with the correct latest pop data
     const ytdData = trendPeriods.map(period => 
         getProcessedPeriodData(allRawData, period.id, businessTypeFilter, selectedBusinessTypes, premiumTargets, latestPopTrendData)
     );
 
     return ytdData.slice(1).map((currentYtd, index) => {
-        const previousYtd = ytdData[index]; // This is the YTD of the period just before currentYtd
+        const previousYtd = ytdData[index];
         const popSummary = calculateAbsolutePop(currentYtd, previousYtd, premiumTargets, latestPopTrendData);
         
         return {
             periodId: currentYtd.periodId,
-            periodLabel: currentYtd.periodId.replace('2025-W', 'W'),
+            periodLabel: currentYtd.periodId.replace(/20\d{2}-W/, 'W'),
             endDate: getEndDateFromPeriodId(currentYtd.periodId),
             ytd_kpis: currentYtd.kpis,
             pop_kpis: popSummary.kpis,
@@ -533,9 +437,6 @@ export const processTrendData = (
 // 辅助工具函数 (Utilities)
 // =================================================================
 
-/**
- * Safely divides two numbers, returning 0 if the denominator is invalid.
- */
 export const safeDivide = (numerator: number, denominator: number): number => {
   if (denominator === 0 || !isFinite(denominator) || isNaN(denominator)) {
     return 0;
@@ -543,11 +444,6 @@ export const safeDivide = (numerator: number, denominator: number): number => {
   return numerator / denominator;
 };
 
-/**
- * Extracts all unique periods and business types from the raw data.
- * @param rawData The complete raw dataset.
- * @returns An object containing sorted lists of periods and business types.
- */
 export const extractFilterOptions = (rawData: RawBusinessData[]) => {
   const periods = new Map<string, string>();
   const businessTypes = new Set<string>();
@@ -571,22 +467,14 @@ export const extractFilterOptions = (rawData: RawBusinessData[]) => {
   };
 };
 
-/**
- * Calculates the time progress for the year 2025 based on the period ID.
- * @param periodId - The period ID, e.g., '2025-W26'.
- * @returns A percentage (0-100) of the year that has passed.
- */
 export const calculateTimeProgress = (periodId: string): number => {
     try {
         const [yearStr] = periodId.split('-W');
         const year = parseInt(yearStr, 10);
-        if (year !== 2025) {
-            return year < 2025 ? 0 : 100;
-        }
         
         const endDate = new Date(getEndDateFromPeriodId(periodId));
-        const startOfYear = new Date(Date.UTC(2025, 0, 1));
-        const endOfYear = new Date(Date.UTC(2026, 0, 1));
+        const startOfYear = new Date(Date.UTC(year, 0, 1));
+        const endOfYear = new Date(Date.UTC(year + 1, 0, 1));
 
         const totalMillisecondsInYear = endOfYear.getTime() - startOfYear.getTime();
         const elapsedMilliseconds = endDate.getTime() - startOfYear.getTime();
@@ -597,13 +485,6 @@ export const calculateTimeProgress = (periodId: string): number => {
     }
 };
 
-/**
- * Formats a KPI value for display based on its type and unit.
- * @param value - The numeric value of the KPI.
- * @param kpiId - The ID of the KPI to look up its metadata.
- * @param compact - Whether to use compact notation (e.g., '1.2K' instead of '1,200').
- * @returns A formatted string representation of the value.
- */
 export const formatKpiValue = (value: number | undefined, kpiId: KpiKey, compact: boolean = false): string => {
     if (value == null || !isFinite(value)) return "N/A";
     const kpi = KPIS[kpiId];
@@ -649,13 +530,6 @@ export const formatKpiValue = (value: number | undefined, kpiId: KpiKey, compact
     }
 };
 
-/**
- * Calculates comparison metrics between two values for a given KPI.
- * @param current - The current period's value.
- * @param previous - The previous period's value.
- * @param kpiId - The ID of the KPI.
- * @returns An object with formatted change strings and a boolean indicating if the change was positive.
- */
 export const getComparisonMetrics = (current: number, previous: number, kpiId: KpiKey) => {
     const kpi = KPIS[kpiId];
     const emptyReturn = { change: 'N/A', changePerc: '', isBetter: null, diff: 0 };
@@ -693,21 +567,13 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
     };
 };
 
-/**
- * Converts a period ID (e.g., '2025-W26') to an end date string (e.g., '2025-06-28').
- * @param periodId - The period ID string.
- * @returns The calculated end date string.
- */
 export const getEndDateFromPeriodId = (periodId: string): string => {
   try {
       const [year, week] = periodId.split('-W').map(Number);
       if (isNaN(year) || isNaN(week) || week < 1 || week > 53) return periodId;
 
-      // Using UTC to avoid timezone issues. Jan 4th is always in week 1 of any year.
       const d = new Date(Date.UTC(year, 0, 4));
 
-      // Set date to the Saturday of the target week.
-      // Go to the first day of week 1 (Sunday) and add weeks.
       d.setUTCDate(d.getUTCDate() - d.getUTCDay() + ((week -1) * 7) + 6);
       
       return d.toISOString().split('T')[0];
@@ -717,15 +583,13 @@ export const getEndDateFromPeriodId = (periodId: string): string => {
   }
 };
 
-/**
- * Loads premium targets from localStorage.
- * @returns A PremiumTarget object.
- */
 export const loadPremiumTargets = (): PremiumTarget => {
     try {
-        const storedTargets = localStorage.getItem('insurDashPremiumTargets');
-        if (storedTargets) {
-            return JSON.parse(storedTargets);
+        if (typeof window !== 'undefined') {
+            const storedTargets = localStorage.getItem('insurDashPremiumTargets');
+            if (storedTargets) {
+                return JSON.parse(storedTargets);
+            }
         }
     } catch (e) {
         console.error("Failed to load or parse premium targets from localStorage", e);
