@@ -173,7 +173,9 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   }, [state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, state.status, state.premiumTargets, toast]);
 
 
+  // Effect to sync state to URL, now in the provider to be truly global.
   useEffect(() => {
+    // Only sync URL if we are on the main dashboard page.
     if (pathname !== '/') return;
 
     const { status, currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
