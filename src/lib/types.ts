@@ -8,7 +8,9 @@ export type KpiKey =
   | 'claim_frequency' | 'variable_cost_ratio' | 'marginal_contribution_ratio' 
   | 'marginal_contribution_amount' | 'premium_share' | 'avg_commercial_index'
   // 核心战略KPI
-  | 'premium_time_progress_achievement_rate';
+  | 'premium_time_progress_achievement_rate'
+  // 新增
+  | 'avg_expense_per_policy';
 
 export type KpiType = 'amount' | 'ratio' | 'count' | 'average' | 'index';
 export type KpiChangeDirection = 'positive' | 'negative';

@@ -16,7 +16,7 @@ export const KPIS: Record<KpiKey, Kpi> = {
   premium_written: { id: 'premium_written', name: '签单保费', shortName: '签单保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '统计周期内承保的保费总额。' },
   premium_earned: { id: 'premium_earned', name: '满期保费', shortName: '满期保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '已赚取的保费部分，反映真实收入。' },
   total_loss_amount: { id: 'total_loss_amount', name: '已报告赔款', shortName: '已报告赔款', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '已发生的赔款总额。' },
-  claim_count: { id: 'claim_count', name: '已报件数', shortName: '已报件数', unit: '件', type: 'count', positiveChangeIs: 'decrease', description: '已报案的案件数量。' },
+  claim_count: { id: 'claim_count', name: '赔案件数', shortName: '赔案件数', unit: '件', type: 'count', positiveChangeIs: 'decrease', description: '已报案的案件数量。' },
   expense_amount: { id: 'expense_amount', name: '费用额', shortName: '费用额', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '签单保费乘以费用率。' },
   avg_premium_per_policy: { id: 'avg_premium_per_policy', name: '单均保费', shortName: '单均保费', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '每张保单的平均保费。' },
   policy_count: { id: 'policy_count', name: '保单件数', shortName: '保单件数', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '承保的保单总数量。' },
@@ -40,6 +40,15 @@ export const KPIS: Record<KpiKey, Kpi> = {
     positiveChangeIs: 'increase', 
     description: '核心战略目标。基于五级预警体系：>110% 卓越, 100-110% 健康, 90-100% 预警, 80-90% 危险, <80% 高危。' 
   },
+  avg_expense_per_policy: {
+    id: 'avg_expense_per_policy',
+    name: '单均费用',
+    shortName: '单均费用',
+    unit: '元',
+    type: 'average',
+    positiveChangeIs: 'decrease',
+    description: '平均每张保单的费用额。'
+  },
   
   // 不再展示的 KPI
   avg_commercial_index: { id: 'avg_commercial_index', name: '商业险平均自主系数', shortName: '自主系数', unit: '-', type: 'index', positiveChangeIs: 'decrease', description: '反映定价折扣力度，越低说明折扣越大。' },
@@ -52,16 +61,16 @@ export const KPIS: Record<KpiKey, Kpi> = {
 // 新的、基于业务逻辑联动的战略性KPI看板布局
 export const KPI_GRID_LAYOUT: KpiKey[] = [
   // --- 第一行: 核心战略与盈利能力 (一级指标) ---
-  'marginal_contribution_ratio', 'premium_written', 'premium_time_progress_achievement_rate', 'variable_cost_ratio',
+  'marginal_contribution_ratio', 'premium_time_progress_achievement_rate', 'loss_ratio', 'expense_ratio',
   
   // --- 第二行: 盈利能力诊断 (边贡的构成) ---
-  'marginal_contribution_amount', 'premium_earned', 'total_loss_amount', 'expense_amount',
+  'marginal_contribution_amount', 'premium_written', 'total_loss_amount', 'expense_amount',
 
   // --- 第三行: 成本结构诊断 (变动成本的构成) ---
-  'premium_earned_ratio', 'policy_count', 'loss_ratio', 'expense_ratio',
+  'variable_cost_ratio', 'premium_earned_ratio', 'claim_frequency', 'policy_count',
 
   // --- 第四行: 赔付与定价诊断 (赔付率的构成) ---
-  'avg_premium_per_policy', 'claim_count', 'avg_loss_per_case', 'claim_frequency',
+  'claim_count', 'avg_premium_per_policy', 'avg_loss_per_case', 'avg_expense_per_policy',
 ];
 
 export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)
@@ -69,4 +78,5 @@ export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)
   .map(k => k.id);
 
 export const DONUT_PARETO_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count').map(k => k.id);
+
 

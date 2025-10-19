@@ -38,6 +38,8 @@ export const calculateKpis = (data: RawBusinessData, totalPremiumWrittenInScope:
   const time_progress = calculateTimeProgress(p.period_id);
   const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
 
+  const avg_expense_per_policy = safeDivide(expense_amount * 10000, policy_count);
+
 
   return {
     premium_written: p.premium_written,
@@ -58,6 +60,7 @@ export const calculateKpis = (data: RawBusinessData, totalPremiumWrittenInScope:
     premium_share,
     premium_time_progress_achievement_rate,
     avg_commercial_index: p.avg_commercial_index,
+    avg_expense_per_policy,
   };
 };
 
@@ -74,6 +77,7 @@ const recalculateAllKpisFromPopTotals = (popTotals: KpiValues, totalPremiumWritt
     // First, recalculate averages based on PoP totals
     const avg_premium_per_policy = safeDivide(p.premium_written * 10000, p.policy_count);
     const avg_loss_per_case = safeDivide(p.total_loss_amount * 10000, p.claim_count);
+    const avg_expense_per_policy = safeDivide(p.expense_amount * 10000, p.policy_count);
     
     // Then, recalculate ratios based on the PoP totals
     const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
@@ -95,6 +99,7 @@ const recalculateAllKpisFromPopTotals = (popTotals: KpiValues, totalPremiumWritt
         ...p,
         avg_premium_per_policy,
         avg_loss_per_case,
+        avg_expense_per_policy,
         premium_earned_ratio,
         loss_ratio,
         expense_ratio,
@@ -171,7 +176,7 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
     for (const key in current) {
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
-        if (kpiDef.type === 'amount' || kpiDef.type === 'count') {
+        if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count')) {
              popKpis[kpiKey] = current[kpiKey] - (previous ? previous[kpiKey] : 0);
         } else {
             // For ratios, averages, and indices, we carry over the current value.
@@ -595,3 +600,4 @@ export const loadPremiumTargets = (): PremiumTarget => {
     }
     return {};
 };
+
