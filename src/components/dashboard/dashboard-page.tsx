@@ -1,11 +1,12 @@
+
 // src/components/dashboard/dashboard-page.tsx
 "use client";
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
-import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView } from '@/lib/types';
-import { extractFilterOptions, processDashboardData, processTrendData } from '@/lib/data';
+import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTarget } from '@/lib/types';
+import { extractFilterOptions, processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
 import DashboardClient from './dashboard-client';
 import { useToast } from '@/hooks/use-toast';
 
@@ -30,12 +31,15 @@ export default function DashboardPage() {
     processedData: null,
     trendData: null,
     activeView: 'kpi',
+    premiumTargets: {},
   });
 
   // Effect to load data from localStorage on initial render
   useEffect(() => {
     try {
       const storedDataString = localStorage.getItem('insurDashData');
+      const loadedTargets = loadPremiumTargets();
+
       if (storedDataString) {
         const storedData = JSON.parse(storedDataString);
         const data: RawBusinessData[] = storedData.data;
@@ -56,6 +60,7 @@ export default function DashboardPage() {
             rawData: data,
             periods,
             businessTypes,
+            premiumTargets: loadedTargets,
             currentPeriodId: searchParams.get('p') || latestPeriod,
             comparePeriodId: searchParams.get('cp') || previousPeriod,
             analysisMode: (searchParams.get('m') as AnalysisMode) || 'pop', // Default to pop
@@ -68,7 +73,7 @@ export default function DashboardPage() {
            localStorage.removeItem('insurDashData');
         }
       } else {
-        setState(s => ({ ...s, status: 'initial' }));
+        setState(s => ({ ...s, status: 'initial', premiumTargets: loadedTargets }));
       }
     } catch (e) {
       console.error("Failed to load or parse data from localStorage", e);
@@ -82,11 +87,12 @@ export default function DashboardPage() {
   const reset = useCallback(() => {
     localStorage.removeItem('insurDashData');
     router.push(pathname);
-    setState({
+    setState(s => ({
+      ...s,
       status: 'initial', rawData: null, error: null, periods: [], businessTypes: [],
       currentPeriodId: null, comparePeriodId: null, analysisMode: 'ytd',
       selectedBusinessTypes: [], processedData: null, trendData: null, activeView: 'kpi',
-    });
+    }));
     toast({
         title: "数据已清除",
         description: "所有本地存储的仪表盘数据已被移除。",
@@ -98,10 +104,26 @@ export default function DashboardPage() {
   const setAnalysisMode = (mode: AnalysisMode) => setState(s => ({ ...s, status: 'loading', analysisMode: mode }));
   const setSelectedBusinessTypes = (types: string[]) => setState(s => ({ ...s, status: 'loading', selectedBusinessTypes: types }));
   const setActiveView = (view: ActiveView) => setState(s => ({ ...s, activeView: view }));
+  const setPremiumTargets = (targets: PremiumTarget) => {
+    try {
+        localStorage.setItem('insurDashPremiumTargets', JSON.stringify(targets));
+        setState(s => ({ ...s, status: 'loading', premiumTargets: targets }));
+        toast({
+            title: "保费目标已更新",
+            description: "新的年度保费目标已保存并应用。",
+        });
+    } catch (e) {
+         toast({
+            variant: "destructive",
+            title: "保存失败",
+            description: "无法将保费目标保存到浏览器存储。",
+        });
+    }
+  }
 
 
   useEffect(() => {
-    const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, status } = state;
+    const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, status, premiumTargets } = state;
     if (status !== 'loading' || !rawData || !currentPeriodId) return;
 
     let compareId = state.comparePeriodId;
@@ -112,7 +134,7 @@ export default function DashboardPage() {
     if (!compareId) return;
 
     try {
-      const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode);
+      const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode, premiumTargets);
       
       // Boundary condition check for PoP mode
       if (analysisMode === 'pop' && !pData.popSummary) {
@@ -125,7 +147,7 @@ export default function DashboardPage() {
          return; // Stop processing this cycle
       }
 
-      const tData = processTrendData(rawData, currentPeriodId, selectedBusinessTypes, TREND_DATA_WINDOW);
+      const tData = processTrendData(rawData, currentPeriodId, selectedBusinessTypes, premiumTargets, TREND_DATA_WINDOW);
       
       setState(s => ({ ...s, processedData: pData, trendData: tData, status: 'ready' }));
     } catch (e) {
@@ -139,7 +161,7 @@ export default function DashboardPage() {
       setState(s => ({ ...s, error: `数据处理失败: ${errorMessage}`, status: 'error' }));
     }
 
-  }, [state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, state.status, toast]);
+  }, [state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, state.status, state.premiumTargets, toast]);
 
 
   useEffect(() => {
@@ -172,6 +194,7 @@ export default function DashboardPage() {
     setAnalysisMode,
     setSelectedBusinessTypes,
     setActiveView,
+    setPremiumTargets,
     reset,
   }), [state, reset]);
 
@@ -181,3 +204,4 @@ export default function DashboardPage() {
     </DashboardContext.Provider>
   );
 }
+

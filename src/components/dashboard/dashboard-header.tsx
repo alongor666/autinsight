@@ -1,10 +1,11 @@
+
 // src/components/dashboard/dashboard-header.tsx
 "use client";
 
 import Link from 'next/link';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { Button } from '@/components/ui/button';
-import { Car, FileUp, RotateCcw } from 'lucide-react';
+import { Car, FileUp, RotateCcw, Target } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,6 +43,12 @@ export default function DashboardHeader() {
       )}
 
       <div className="flex items-center gap-2">
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/targets">
+            <Target className="mr-2 h-4 w-4" />
+            目标管理
+          </Link>
+        </Button>
         {status !== 'initial' && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -76,3 +83,4 @@ export default function DashboardHeader() {
     </header>
   );
 }
+

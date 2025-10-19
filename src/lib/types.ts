@@ -1,3 +1,4 @@
+
 // src/lib/types.ts
 
 export type KpiKey = 
@@ -93,6 +94,7 @@ export interface DashboardState {
   status: 'initial' | 'ready' | 'loading' | 'error';
   error: string | null;
   activeView: ActiveView;
+  premiumTargets: PremiumTarget;
 }
 
 export interface DashboardActions {
@@ -102,6 +104,7 @@ export interface DashboardActions {
   setSelectedBusinessTypes: (types: string[]) => void;
   setActiveView: (view: ActiveView) => void;
   reset: () => void;
+  setPremiumTargets: (targets: PremiumTarget) => void;
 }
 
 // =================================================================
@@ -175,4 +178,12 @@ export interface PremiumProgressByBiz {
   progressRate: number;
   status: PremiumProgressStatus;
   isWorsened: boolean | null;
+}
+
+
+// =================================================================
+// Types for Premium Target Management
+// =================================================================
+export interface PremiumTarget {
+  [businessType: string]: number;
 }
