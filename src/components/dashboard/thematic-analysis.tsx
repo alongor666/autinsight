@@ -198,38 +198,3 @@ export default function ThematicAnalysis() {
         </div>
     );
 }
-
-// Add a new CSS class to tailwind.config.ts if you want to use it
-const progressIndicatorColors = {
-    danger: 'bg-red-500',
-    warning: 'bg-orange-400',
-    healthy: 'bg-blue-500',
-    excellent: 'bg-green-500',
-    neutral: 'bg-gray-300',
-}
-
-// Extend Progress component to accept indicator color class
-declare module 'react' {
-    interface HTMLAttributes<T> extends AriaAttributes, DOMAttributes<T> {
-        indicatorClassName?: string;
-    }
-}
-
-// Add this to your ui/progress.tsx if you want to make it permanent
-// This is a local extension for now
-const originalIndicator = Progress.render().type.prototype.render;
-Progress.render().type.prototype.render = function() {
-    const { indicatorClassName, ...props } = this.props;
-    const originalElement = originalIndicator.call(this);
-    if (indicatorClassName) {
-        return (
-            <div {...originalElement.props}>
-                <div 
-                    className={cn(originalElement.props.children.props.className, indicatorClassName)} 
-                    style={originalElement.props.children.props.style}
-                />
-            </div>
-        );
-    }
-    return originalElement;
-}
