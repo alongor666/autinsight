@@ -35,20 +35,20 @@ export function getDynamicColorByVCR(vcr: number | null | undefined): string {
   // (90%, 94%]: Warning (Yellow) - higher VCR is worse (darker)
   if (vcr <= 94) {
     const t = (vcr - 90) / (94 - 90);
-    const lightness = lerp(55, 40, t); // Lighter (55) to darker (40)
+    const lightness = lerp(60, 45, t); // Lighter (60) to darker (45)
     return `hsl(50, ${saturation}%, ${lightness.toFixed(0)}%)`;
   }
 
   // (94%, 100%]: Dangerous (Red) - higher VCR is worse (darker)
   if (vcr <= 100) {
     const t = (vcr - 94) / (100 - 94);
-    const lightness = lerp(55, 40, t); // Lighter (55) to darker (40)
+    const lightness = lerp(60, 40, t); // Lighter (60) to darker (40)
     return `hsl(0, ${saturation}%, ${lightness.toFixed(0)}%)`;
   }
 
   // > 100%: Loss (Purple/Magenta) - higher VCR is worse (darker)
   const t = Math.min(1, (vcr - 100) / 15); // Normalize up to 115% VCR
-  const lightness = lerp(55, 35, t); // Lighter (55) to darker (35)
+  const lightness = lerp(60, 35, t); // Lighter (60) to darker (35)
   return `hsl(300, ${saturation}%, ${lightness.toFixed(0)}%)`;
 }
 
@@ -143,4 +143,39 @@ export const getLossRatioStatus = (lossRatio: number | undefined): LossRatioStat
   if (lossRatio <= 72) return 'healthy';
   if (lossRatio <= 76) return 'warning';
   return 'danger';
+};
+
+/**
+ * Generates a dynamic HSL color for the Loss Ratio progress bars.
+ * Applies the same brightness logic as getDynamicColorByVCR.
+ * @param lossRatio The loss ratio value (e.g., 75 for 75%).
+ * @returns An HSL color string.
+ */
+export const getDynamicColorByLossRatio = (lossRatio: number | undefined): string => {
+    if (lossRatio === undefined || !isFinite(lossRatio)) return 'hsl(210, 10%, 80%)';
+
+    const saturation = 65;
+
+    // < 68%: Excellent (Green) - lower is better (darker)
+    if (lossRatio < 68) {
+        const t = Math.max(0, (lossRatio - 58) / (68 - 58));
+        const lightness = lerp(35, 55, t);
+        return `hsl(120, ${saturation}%, ${lightness.toFixed(0)}%)`;
+    }
+    // [68%, 72%]: Healthy (Blue) - lower is better (darker)
+    if (lossRatio <= 72) {
+        const t = (lossRatio - 68) / (72 - 68);
+        const lightness = lerp(45, 60, t);
+        return `hsl(210, ${saturation}%, ${lightness.toFixed(0)}%)`;
+    }
+    // (72%, 76%]: Warning (Orange) - higher is worse (darker)
+    if (lossRatio <= 76) {
+        const t = (lossRatio - 72) / (76 - 72);
+        const lightness = lerp(60, 48, t);
+        return `hsl(35, ${saturation + 10}%, ${lightness.toFixed(0)}%)`;
+    }
+    // > 76%: Danger (Red) - higher is worse (darker)
+    const t = Math.min(1, (lossRatio - 76) / 10);
+    const lightness = lerp(60, 45, t);
+    return `hsl(0, ${saturation + 5}%, ${lightness.toFixed(0)}%)`;
 };

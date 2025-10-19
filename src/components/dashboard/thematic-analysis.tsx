@@ -1,7 +1,7 @@
 // src/components/dashboard/thematic-analysis.tsx
 "use client";
 
-import { useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,19 +9,19 @@ import { Progress } from '@/components/ui/progress';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle, Info, TrendingDown } from 'lucide-react';
-import { getLossRatioStatus } from '@/lib/colors';
+import { getLossRatioStatus, getDynamicColorByLossRatio } from '@/lib/colors';
 import { KPIS } from '@/lib/kpi-config';
 import { getComparisonMetrics, formatKpiValue } from '@/lib/data';
 import type { LossRatioByBiz, LossRatioStatus, KpiKey } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 
-const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, color: string, icon: React.ReactNode }> = {
-    danger: { label: '危险', color: 'bg-red-500', icon: <AlertTriangle className="h-4 w-4 text-red-600" /> },
-    warning: { label: '预警', color: 'bg-orange-400', icon: <AlertTriangle className="h-4 w-4 text-orange-500" /> },
-    healthy: { label: '健康', color: 'bg-blue-500', icon: <CheckCircle className="h-4 w-4 text-blue-600" /> },
-    excellent: { label: '优秀', color: 'bg-green-500', icon: <CheckCircle className="h-4 w-4 text-green-600" /> },
-    neutral: { label: '无数据', color: 'bg-gray-300', icon: <Info className="h-4 w-4 text-gray-500" /> },
+const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, icon: React.ReactNode }> = {
+    danger: { label: '危险', icon: <AlertTriangle className="h-4 w-4 text-red-600" /> },
+    warning: { label: '预警', icon: <AlertTriangle className="h-4 w-4 text-orange-500" /> },
+    healthy: { label: '健康', icon: <CheckCircle className="h-4 w-4 text-blue-600" /> },
+    excellent: { label: '优秀', icon: <CheckCircle className="h-4 w-4 text-green-600" /> },
+    neutral: { label: '无数据', icon: <Info className="h-4 w-4 text-gray-500" /> },
 };
 
 
@@ -30,19 +30,23 @@ const LossRatioOverview = ({ data }: { data: LossRatioByBiz[] }) => {
         <div className="space-y-4">
             {data.map(item => {
                 const config = lossRatioStatusConfig[item.status];
+                const indicatorColor = getDynamicColorByLossRatio(item.lossRatio);
                 return (
                     <TooltipProvider key={item.businessType}>
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <div className="grid grid-cols-[150px,1fr,80px] items-center gap-4 text-sm">
                                     <div className="truncate font-medium">{item.businessType}</div>
-                                    <Progress value={item.lossRatio > 100 ? 100 : item.lossRatio} className="h-3" indicatorClassName={config.color} />
+                                    <Progress 
+                                        value={item.lossRatio > 100 ? 100 : item.lossRatio} 
+                                        className="h-3" 
+                                        indicatorStyle={{ backgroundColor: indicatorColor }} 
+                                    />
                                     <div className="flex items-center justify-end gap-2 font-semibold">
                                         {item.isWorsened && <TrendingDown className="h-4 w-4 text-red-500" />}
-                                        <span className={cn(
-                                            item.status === 'danger' && 'text-red-600',
-                                            item.status === 'warning' && 'text-orange-500'
-                                        )}>{item.lossRatio.toFixed(1)}%</span>
+                                        <span style={{ color: indicatorColor }}>
+                                            {item.lossRatio.toFixed(1)}%
+                                        </span>
                                     </div>
                                 </div>
                             </TooltipTrigger>
