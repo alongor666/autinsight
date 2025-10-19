@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { AlertTriangle, CheckCircle, Info, ShieldAlert, TrendingDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Info, ShieldAlert, TrendingDown, ArrowUp, ArrowDown, Minus } from 'lucide-react';
 import { getLossRatioStatus, getDynamicColorByLossRatio, getPremiumProgressStatus, getDynamicColorByPremiumProgress } from '@/lib/colors';
 import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue, getComparisonMetrics } from '@/lib/data';
@@ -26,23 +26,23 @@ const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, icon: Reac
 };
 
 
-const TimeProgressAnalysisCard = ({ 
-    title, 
-    description, 
+const TimeProgressAnalysisCard = ({
+    title,
+    description,
     objectiveKpi,
     achievedKpi,
     targetKpi,
     achievementRateKpi,
     gapKpi,
     extraFactorKpi
-}: { 
-    title: string, 
-    description: string, 
+}: {
+    title: string,
+    description: string,
     objectiveKpi: KpiKey,
     achievedKpi: KpiKey,
     targetKpi: KpiKey,
     achievementRateKpi: KpiKey,
-    gapKpi: KpiKey,
+    gapKpi?: KpiKey,
     extraFactorKpi?: KpiKey
 }) => {
     const { processedData, analysisMode } = useDashboard();
@@ -50,7 +50,7 @@ const TimeProgressAnalysisCard = ({
     const data = useMemo(() => {
         const currentData = (analysisMode === 'pop' ? processedData?.popSummary : processedData?.summary);
         if (!currentData) return [];
-        
+
         return currentData.byBusinessType.map(d => {
             return {
                 businessType: d.businessType,
@@ -65,15 +65,14 @@ const TimeProgressAnalysisCard = ({
         'businessType' as KpiKey,
         targetKpi,
         achievedKpi,
-        achievementRateKpi,
-        'time_progress',
-        objectiveKpi
     ];
+    if (gapKpi) {
+        tableColumns.push(gapKpi);
+    }
+    tableColumns.push(achievementRateKpi, 'time_progress', objectiveKpi);
+
     if (extraFactorKpi) {
         tableColumns.splice(2, 0, extraFactorKpi);
-    }
-    if (gapKpi === 'premium_gap') {
-        tableColumns.splice(3, 0, gapKpi);
     }
 
 
@@ -98,10 +97,13 @@ const TimeProgressAnalysisCard = ({
                                 const status = getPremiumProgressStatus(timeProgressRate);
                                 const indicatorColor = getDynamicColorByPremiumProgress(timeProgressRate);
                                 const achievedValue = item.kpis[achievedKpi];
-                                
+
                                 let targetValue = item.kpis[targetKpi];
                                 if (analysisMode === 'pop') {
-                                    targetValue = item.kpis[objectiveKpi] > 0 ? (item.kpis[achievedKpi] / (item.kpis[objectiveKpi]/100)) / (item.kpis['time_progress']/100) / 52.14 : 0;
+                                    targetValue = item.kpis[objectiveKpi] > 0 ? (item.kpis[achievedKpi] / (item.kpis[objectiveKpi]/100)) / (item.kpis['time_progress']/100) : 0;
+                                    if(achievedKpi === 'policy_count') {
+                                        targetValue = item.kpis[objectiveKpi] > 0 ? (item.kpis[achievedKpi] / (item.kpis[objectiveKpi]/100)) / (item.kpis['time_progress']/100) : 0;
+                                    }
                                 }
 
                                 return (
@@ -119,8 +121,8 @@ const TimeProgressAnalysisCard = ({
                                                 {formatKpiValue(achievedValue, achievedKpi)} / {formatKpiValue(targetValue, targetKpi)}
                                             </p>
                                             <DualProgress
-                                              value={achievedValue}
-                                              target={targetValue}
+                                              value={item.kpis[achievementRateKpi]}
+                                              target={item.kpis.time_progress}
                                               barColor={indicatorColor}
                                               className="mt-2"
                                             />
@@ -141,11 +143,13 @@ const TimeProgressAnalysisCard = ({
                                         {formatKpiValue(value, objectiveKpi)}
                                     </span>
                                 ),
-                                [gapKpi]: (value: number) => (
-                                    <span className={cn(value > 0 ? "text-red-500" : "text-green-500")}>
-                                        {formatKpiValue(value, gapKpi)}
-                                    </span>
-                                )
+                                ...(gapKpi && {
+                                    [gapKpi]: (value: number) => (
+                                        <span className={cn(value > 0 ? "text-red-500" : "text-green-500")}>
+                                            {formatKpiValue(value, gapKpi!)}
+                                        </span>
+                                    )
+                                })
                             }}
                         />
                     </TabsContent>
@@ -155,10 +159,78 @@ const TimeProgressAnalysisCard = ({
     )
 }
 
+const AvgPremiumAnalysisCard = () => {
+    const { processedData, analysisMode } = useDashboard();
+    const kpiId = 'avg_premium_per_policy';
+    
+    const data = useMemo(() => {
+        const currentData = (analysisMode === 'pop' ? processedData?.popSummary : processedData?.summary)?.byBusinessType;
+        const previousData = processedData?.compareSummary?.byBusinessType;
+        if (!currentData || !previousData) return [];
+
+        const previousMap = new Map(previousData.map(d => [d.businessType, d.kpis[kpiId]]));
+        
+        return currentData.map(d => {
+            const currentValue = d.kpis[kpiId];
+            const previousValue = previousMap.get(d.businessType);
+            const comparison = getComparisonMetrics(currentValue, previousValue!, kpiId);
+            return {
+                businessType: d.businessType,
+                currentValue,
+                previousValue,
+                comparison
+            };
+        }).sort((a,b) => b.currentValue - a.currentValue);
+
+    }, [processedData, analysisMode, kpiId]);
+
+    const TrendIcon = ({ isBetter }: { isBetter: boolean | null }) => {
+        if (isBetter === null) return <Minus className="h-4 w-4 text-muted-foreground" />;
+        const Icon = isBetter ? ArrowUp : ArrowDown;
+        const color = isBetter ? "text-emerald-500" : "text-red-500";
+        return <Icon className={cn("h-4 w-4", color)} />;
+    };
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>单均保费分析</CardTitle>
+                <CardDescription>对比各业务线单均保费的环比变化</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {data.map(item => (
+                        <Card key={item.businessType} className="flex flex-col justify-between">
+                            <CardHeader className="pb-2">
+                                <CardTitle className="text-base truncate" title={item.businessType}>
+                                    {item.businessType}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="text-3xl font-bold mb-2">
+                                    {formatKpiValue(item.currentValue, kpiId)}
+                                </div>
+                                <div className={cn("flex items-center gap-1 text-sm font-semibold", item.comparison.isBetter ? 'text-emerald-500' : 'text-red-500')}>
+                                    <TrendIcon isBetter={item.comparison.isBetter} />
+                                    {item.comparison.change}
+                                    <span className="font-normal text-muted-foreground">{item.comparison.changePerc}</span>
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-2">
+                                    上期: {formatKpiValue(item.previousValue, kpiId)}
+                                </p>
+                            </CardContent>
+                        </Card>
+                    ))}
+                 </div>
+            </CardContent>
+        </Card>
+    );
+};
+
 const PremiumAnalysisTab = () => {
     return (
         <div className="space-y-6">
-            <TimeProgressAnalysisCard 
+            <TimeProgressAnalysisCard
                 title="保费进度分析"
                 description="衡量各业务线保费收入相对于时间流逝的快慢"
                 objectiveKpi="premium_time_progress_achievement_rate"
@@ -167,17 +239,16 @@ const PremiumAnalysisTab = () => {
                 achievementRateKpi="premium_achievement_rate_ytd"
                 gapKpi="premium_gap"
             />
-            <TimeProgressAnalysisCard 
+            <TimeProgressAnalysisCard
                 title="保单件数分析"
                 description="衡量保单件数增长速度与时间流逝速度的对比"
                 objectiveKpi="policy_count_time_progress_achievement_rate"
                 achievedKpi="policy_count"
                 targetKpi="annual_policy_count_target"
                 achievementRateKpi="policy_count_achievement_rate_ytd"
-                gapKpi={'premium_gap'} // Placeholder
                 extraFactorKpi='latest_week_avg_premium'
             />
-            <DrillDownTable title="单均保费分析" kpiId="avg_premium_per_policy" />
+            <AvgPremiumAnalysisCard />
         </div>
     )
 }
@@ -296,12 +367,12 @@ const LossAnalysisTab = () => {
                                 <div key={item.businessType} className="grid grid-cols-[1fr,80px] items-center gap-4 text-sm">
                                     <div className="flex flex-col gap-1">
                                         <div className="truncate font-medium">{item.businessType}</div>
-                                        <div 
+                                        <div
                                             className="relative h-2 w-full overflow-hidden rounded-full bg-secondary"
                                             title={`赔付率: ${item.lossRatio.toFixed(1)}%`}
                                         >
-                                            <div 
-                                                className="h-full" 
+                                            <div
+                                                className="h-full"
                                                 style={{ width: `${Math.min(item.lossRatio, 100)}%`, backgroundColor: indicatorColor }}
                                             />
                                         </div>

@@ -50,8 +50,10 @@ export const calculateKpis = (
   const premium_gap = annualPremiumTarget - p.premium_written;
 
   // Policy Count KPIs
-  const latest_week_avg_premium = safeDivide((latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0) * 10000, (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0));
-  const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, latest_week_avg_premium);
+  const pop_premium_b = (latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0);
+  const pop_policies_b = (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0);
+  const latest_week_avg_premium = safeDivide(pop_premium_b * 10000, pop_policies_b);
+  const annual_policy_count_target = safeDivide(annualPremiumTarget * pop_policies_b, pop_premium_b);
   const policy_count_achievement_rate_ytd = safeDivide(policy_count, annual_policy_count_target) * 100;
   const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
 
@@ -137,11 +139,13 @@ const recalculateAllKpisFromPopTotals = (
     // Premium KPIs
     const premium_achievement_rate_ytd = safeDivide(ytdTotals.premium_written, annualPremiumTarget) * 100;
     const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
-    const premium_gap = (annualPremiumTarget * (time_progress / 100)) - p.premium_written;
+    const premium_gap = (annualPremiumTarget * (time_progress / 100)) - ytdTotals.premium_written;
 
     // Policy Count KPIs
-    const latest_week_avg_premium = safeDivide((latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0) * 10000, (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0));
-    const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, latest_week_avg_premium);
+    const pop_premium_b = (latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0);
+    const pop_policies_b = (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0);
+    const latest_week_avg_premium = safeDivide(pop_premium_b * 10000, pop_policies_b);
+    const annual_policy_count_target = safeDivide(annualPremiumTarget * pop_policies_b, pop_premium_b);
     const policy_count_achievement_rate_ytd = safeDivide(ytdTotals.policy_count, annual_policy_count_target) * 100;
     const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
     // --- End of Time Progress KPI Calculation ---
@@ -605,9 +609,9 @@ export const formatKpiValue = (value: number | undefined, kpiId: KpiKey, compact
         case 'amount':
         case 'count':
         case 'average':
-            if (kpiId === 'annual_policy_count_target' || kpiId === 'latest_week_policy_count') {
+            if (kpi.unit === '元') {
                  options.maximumFractionDigits = 0;
-            } else if (kpiId !== 'premium_gap' && kpi.unit !== '件') {
+            } else if (kpi.unit !== '件') {
                  options.maximumFractionDigits = 2;
             } else {
                 options.maximumFractionDigits = 0;
