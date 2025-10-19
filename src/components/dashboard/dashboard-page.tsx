@@ -60,7 +60,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
           setState(s => ({
             ...s,
-            status: 'loading',
+            status: 'loading', // Set to loading to trigger the data processing effect
             rawData: data,
             periods,
             businessTypes,
@@ -90,18 +90,24 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   const reset = useCallback(() => {
     localStorage.removeItem('insurDashData');
-    if(pathname === '/') {
-        // If on main page, just reset state
-        setState(s => ({
-          ...s,
-          status: 'initial', rawData: null, error: null, periods: [], businessTypes: [],
-          currentPeriodId: null, comparePeriodId: null, analysisMode: 'ytd',
-          selectedBusinessTypes: [], processedData: null, trendData: null, activeView: 'kpi',
-        }));
+    localStorage.removeItem('insurDashPremiumTargets'); // Also clear targets
+    
+    // Create a fresh initial state
+    const initialState: DashboardState = {
+      status: 'initial', rawData: null, error: null, periods: [], businessTypes: [],
+      currentPeriodId: null, comparePeriodId: null, analysisMode: 'ytd',
+      selectedBusinessTypes: [], processedData: null, trendData: null, activeView: 'kpi',
+      premiumTargets: {}
+    };
+
+    if (pathname === '/') {
+        setState(initialState);
     } else {
-        // If on another page (like /targets), redirect to a clean main page
+        // If on another page, still reset state but then redirect
+        setState(initialState);
         router.push('/');
     }
+
     toast({
         title: "数据已清除",
         description: "所有本地存储的仪表盘数据已被移除。",
@@ -132,8 +138,11 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
 
   useEffect(() => {
-    const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, status, premiumTargets } = state;
-    if (status !== 'loading' || !rawData || !currentPeriodId) return;
+    const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, premiumTargets } = state;
+    if (!rawData || !currentPeriodId) return;
+
+    // Only process data if status is 'loading' to prevent re-running on every render
+    if (state.status !== 'loading') return;
 
     let compareId = state.comparePeriodId;
     if (analysisMode !== 'comparison') {
@@ -169,36 +178,41 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
       });
       setState(s => ({ ...s, error: `数据处理失败: ${errorMessage}`, status: 'error' }));
     }
-
-  }, [state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, state.status, state.premiumTargets, toast]);
+  // This effect depends on the core filter criteria.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.premiumTargets, state.status]);
 
 
   // Effect to sync state to URL, now in the provider to be truly global.
   useEffect(() => {
-    // Only sync URL if we are on the main dashboard page.
-    if (pathname !== '/') return;
+    // Only sync URL if we are on the main dashboard page and data is ready.
+    if (pathname !== '/' || state.status !== 'ready' || !state.rawData) return;
 
-    const { status, currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
-    if (status !== 'ready' || state.rawData === null) return;
-
+    const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
+    
     const params = new URLSearchParams(searchParams);
     if (currentPeriodId) params.set('p', currentPeriodId);
+    
     if (analysisMode === 'comparison' && comparePeriodId) {
       params.set('cp', comparePeriodId);
     } else {
       params.delete('cp');
     }
+    
     if (analysisMode) params.set('m', analysisMode);
     if (activeView) params.set('view', activeView);
     
     params.delete('bt');
     selectedBusinessTypes.forEach(bt => params.append('bt', bt));
     
-    // prevent infinite loop by comparing strings
-    if (params.toString() !== searchParams.toString()) {
-        router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    const currentSearch = searchParams.toString();
+    const newSearch = params.toString();
+
+    if (newSearch !== currentSearch) {
+        router.replace(`${pathname}?${newSearch}`, { scroll: false });
     }
-  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname, router, searchParams]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname]);
 
   const contextValue = useMemo(() => ({
     ...state,

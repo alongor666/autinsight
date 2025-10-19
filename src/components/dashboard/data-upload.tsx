@@ -57,7 +57,7 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
           const validData = (data as RawBusinessData[]).filter(d => {
             const isMeaningfulRow = d.period_id != null && d.period_id !== "";
             // 关键修复：过滤掉作为汇总行或无效分类的“保单年”
-            const isNotSummaryRow = d.business_type !== '保单年';
+            const isNotSummaryRow = d.business_type !== '保单年' && d.business_type;
             return isMeaningfulRow && isNotSummaryRow;
           });
           
