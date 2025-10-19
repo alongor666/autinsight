@@ -215,7 +215,15 @@ const getProcessedPeriodData = (
 
     const { businessTypes } = extractFilterOptions(allRawData);
     const isOverallSelection = selectedBusinessTypes.length === 0 || selectedBusinessTypes.length === businessTypes.length;
-    const dynamicKpiId: KpiKey = isOverallSelection ? 'premium_time_progress_achievement_rate' : 'premium_share';
+
+    let dynamicKpiId: KpiKey;
+    if (isOverallSelection) {
+        dynamicKpiId = 'premium_time_progress_achievement_rate';
+    } else {
+        const selectedScopeTarget = selectedBusinessTypes.reduce((sum, bt) => sum + (premiumTargets[bt] || 0), 0);
+        dynamicKpiId = selectedScopeTarget > 0 ? 'premium_time_progress_achievement_rate' : 'premium_share';
+    }
+
 
     const filteredData = rawDataForPeriod.filter(businessTypeFilter);
     
@@ -600,4 +608,5 @@ export const loadPremiumTargets = (): PremiumTarget => {
     }
     return {};
 };
+
 
