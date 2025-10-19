@@ -6,16 +6,14 @@ import { useDashboard } from '@/hooks/use-dashboard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { TrendingDown } from 'lucide-react';
 import { getPremiumProgressStatus, getDynamicColorByPremiumProgress } from '@/lib/colors';
 import { KPIS } from '@/lib/kpi-config';
-import { formatKpiValue, safeDivide, getComparisonMetrics } from '@/lib/data';
+import { formatKpiValue, safeDivide } from '@/lib/data';
 import type { KpiKey, PremiumProgressStatus } from '@/lib/types';
-import { cn } from '@/lib/utils';
 import { DualProgress } from '../ui/dual-progress';
 import ChartTableView from './charts/chart-table-view';
 
-type BaseTargetType = 'premium' | 'policy_count' | 'avg_premium';
+type BaseTargetType = 'policy_count' | 'avg_premium';
 
 interface ObjectiveAnalysisCardProps {
     title: string;
@@ -55,18 +53,13 @@ export default function ObjectiveAnalysisCard({
             const annualPremiumTarget = premiumTargets[d.businessType] || 0;
             let target = 0;
 
-            // Calculate dynamic target based on type
-            if (baseTargetType === 'premium') {
-                target = isPopMode ? safeDivide(annualPremiumTarget, 52.14) : annualPremiumTarget;
-            } else if (baseTargetType === 'policy_count' && latestAvgPremium) {
+            if (baseTargetType === 'policy_count' && latestAvgPremium && latestAvgPremium > 0) {
                 const annualPolicyTarget = safeDivide(annualPremiumTarget, latestAvgPremium);
                 target = isPopMode ? safeDivide(annualPolicyTarget, 52.14) : annualPolicyTarget;
-            } else if (baseTargetType === 'avg_premium' && latestPolicyCount) {
-                const annualPolicyTarget = safeDivide(annualPremiumTarget, latestPolicyCount > 0 ? latestPolicyCount : 1);
-                target = isPopMode ? safeDivide(annualPolicyTarget, 52.14) : annualPolicyTarget;
-                 if(baseTargetType === 'avg_premium') {
-                    target = safeDivide(annualPremiumTarget * 10000, latestPolicyCount);
-                 }
+            } else if (baseTargetType === 'avg_premium' && latestPolicyCount && latestPolicyCount > 0) {
+                 const annualPolicyTarget = safeDivide(annualPremiumTarget * 10000, latestPolicyCount);
+                 // Note: avg_premium target is an annual concept, not divided by week.
+                 target = annualPolicyTarget;
             }
             
             const achieved = d.kpis[objectiveKpi];
@@ -113,7 +106,7 @@ export default function ObjectiveAnalysisCard({
         <Card>
             <CardHeader>
                 <CardTitle>{title}</CardTitle>
-                <CardDescription>对比{analysisMode === 'pop' ? '周度' : '累计'}达成与目标</CardDescription>
+                <CardDescription>对比{analysisMode === 'pop' ? '周度' : '累计'}达成与动态目标</CardDescription>
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="chart" className="w-full">
@@ -141,7 +134,7 @@ export default function ObjectiveAnalysisCard({
                                                                 {formatKpiValue(item.achieved, objectiveKpi, true)} / {formatKpiValue(item.target, objectiveKpi, true)}
                                                             </span>
                                                         </div>
-                                                        <DualProgress value={item.achievementRate} target={100} barColor={indicatorColor} />
+                                                        <DualProgress value={item.achievementRate} barColor={indicatorColor} />
                                                     </div>
                                                     <div className="flex items-center justify-end gap-2 font-semibold">
                                                         <span style={{ color: indicatorColor }}>
@@ -153,10 +146,11 @@ export default function ObjectiveAnalysisCard({
                                             <TooltipContent>
                                                 <p className="font-bold">{item.businessType}</p>
                                                 <p>达成率: {item.achievementRate.toFixed(1)}%</p>
-                                                <p>状态: {config.label}</p>
+                                                <p>状态(基于时间进度): {config.label}</p>
                                                 <hr className="my-1" />
                                                 <p>已达成: {formatKpiValue(item.achieved, objectiveKpi)}</p>
                                                 <p>目标: {formatKpiValue(item.target, objectiveKpi)}</p>
+                                                <p>缺口: {formatKpiValue(item.gap, objectiveKpi)}</p>
                                             </TooltipContent>
                                         </Tooltip>
                                     </TooltipProvider>

@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils"
 
 interface DualProgressProps extends React.HTMLAttributes<HTMLDivElement> {
   value: number;
-  target: number;
   barColor?: string;
 }
 
 const DualProgress = React.forwardRef<HTMLDivElement, DualProgressProps>(
-  ({ className, value, target, barColor, ...props }, ref) => {
-    const progressPercentage = target > 0 ? (value / target) * 100 : 0;
+  ({ className, value, barColor, ...props }, ref) => {
+    // Value is a percentage, e.g., 85 for 85%
+    const progressPercentage = value;
 
     return (
       <div
@@ -23,7 +23,7 @@ const DualProgress = React.forwardRef<HTMLDivElement, DualProgressProps>(
         )}
         {...props}
       >
-        {/* Target Marker */}
+        {/* Target Marker at 100% */}
         <div 
             className="absolute top-0 h-full w-0.5 bg-foreground/50 z-10"
             style={{ left: '100%' }}
@@ -33,7 +33,7 @@ const DualProgress = React.forwardRef<HTMLDivElement, DualProgressProps>(
         <div
           className="h-full w-full flex-1 transition-all"
           style={{ 
-              width: `${Math.min(progressPercentage, 100)}%`,
+              width: `${progressPercentage}%`,
               backgroundColor: barColor || 'hsl(var(--primary))' 
             }}
         />

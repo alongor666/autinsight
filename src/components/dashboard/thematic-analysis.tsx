@@ -6,12 +6,14 @@ import { useDashboard } from '@/hooks/use-dashboard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AlertTriangle, CheckCircle, Info, ShieldAlert, TrendingDown, ArrowUp, ArrowDown } from 'lucide-react';
-import { getLossRatioStatus, getDynamicColorByLossRatio } from '@/lib/colors';
+import { getLossRatioStatus, getDynamicColorByLossRatio, getPremiumProgressStatus, getDynamicColorByPremiumProgress } from '@/lib/colors';
 import { KPIS } from '@/lib/kpi-config';
-import { formatKpiValue, getComparisonMetrics } from '@/lib/data';
-import type { LossRatioByBiz, LossRatioStatus, KpiKey } from '@/lib/types';
+import { formatKpiValue, getComparisonMetrics, safeDivide } from '@/lib/data';
+import type { LossRatioByBiz, LossRatioStatus, KpiKey, PremiumProgressStatus } from '@/lib/types';
 import ObjectiveAnalysisCard from './objective-analysis-card';
+import ChartTableView from './charts/chart-table-view';
 
 const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, icon: React.ReactNode }> = {
     high_danger: { label: '高危', icon: <ShieldAlert className="h-4 w-4 text-purple-600" /> },
@@ -21,6 +23,120 @@ const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, icon: Reac
     excellent: { label: '卓越', icon: <CheckCircle className="h-4 w-4 text-green-600" /> },
     neutral: { label: '无数据', icon: <Info className="h-4 w-4 text-gray-500" /> },
 };
+
+const premiumProgressStatusConfig: Record<PremiumProgressStatus, { label: string }> = {
+    high_danger: { label: '高危' },
+    danger: { label: '危险' },
+    warning: { label: '预警' },
+    healthy: { label: '健康' },
+    excellent: { label: '卓越' },
+    neutral: { label: '无数据' },
+};
+
+
+const PremiumProgressOverview = () => {
+    const { processedData, analysisMode } = useDashboard();
+
+    const data = useMemo(() => {
+        const currentData = (analysisMode === 'pop' ? processedData?.popSummary : processedData?.summary);
+        if (!currentData) return [];
+
+        return currentData.byBusinessType.map(d => {
+            const timeProgressRate = d.kpis.premium_time_progress_achievement_rate;
+            return {
+                businessType: d.businessType,
+                timeProgressRate,
+                status: getPremiumProgressStatus(timeProgressRate),
+                kpis: d.kpis,
+                vcr: d.vcr,
+            };
+        }).sort((a,b) => b.timeProgressRate - a.timeProgressRate);
+
+    }, [processedData, analysisMode]);
+
+    const tableData = useMemo(() => data.map(d => ({
+        businessType: d.businessType,
+        kpis: { 'premium_time_progress_achievement_rate': d.timeProgressRate },
+        vcr: d.vcr,
+    })), [data]);
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>保费时间进度分析</CardTitle>
+                <CardDescription>衡量各业务线保费收入相对于时间流逝的快慢</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Tabs defaultValue="chart">
+                     <div className="flex justify-end mb-2">
+                        <TabsList>
+                            <TabsTrigger value="chart">图形视图</TabsTrigger>
+                            <TabsTrigger value="table">表格视图</TabsTrigger>
+                        </TabsList>
+                    </div>
+                    <TabsContent value="chart">
+                        <div className="space-y-4 max-h-[500px] overflow-y-auto pr-4">
+                            {data.map(item => {
+                                const config = premiumProgressStatusConfig[item.status];
+                                const indicatorColor = getDynamicColorByPremiumProgress(item.timeProgressRate);
+                                return (
+                                     <TooltipProvider key={item.businessType}>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <div className="grid grid-cols-[1fr,100px] items-center gap-4 text-sm">
+                                                    <div className="flex flex-col gap-1">
+                                                        <div className="truncate font-medium">{item.businessType}</div>
+                                                        <div className="relative h-2 w-full overflow-hidden rounded-full bg-secondary">
+                                                            <div 
+                                                                className="h-full"
+                                                                style={{ 
+                                                                    width: `${Math.min(item.timeProgressRate, 130)}%`, // Cap width at 130% for visual sanity
+                                                                    backgroundColor: indicatorColor 
+                                                                }}
+                                                            />
+                                                            <div 
+                                                                className="absolute top-0 h-full w-0.5 bg-foreground/50 z-10"
+                                                                style={{ left: `${100 / 130 * 100}%` }} // Position target line relative to capped width
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center justify-end gap-2 font-semibold">
+                                                        <span style={{ color: indicatorColor }}>
+                                                            {item.timeProgressRate.toFixed(1)}%
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                <p className="font-bold">{item.businessType}</p>
+                                                <p>时间进度达成率: {item.timeProgressRate.toFixed(1)}%</p>
+                                                <p>状态: {config.label}</p>
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    </TooltipProvider>
+                                )
+                            })}
+                        </div>
+                    </TabsContent>
+                    <TabsContent value="table">
+                        <ChartTableView
+                            data={tableData}
+                            columns={['businessType' as KpiKey, 'premium_time_progress_achievement_rate']}
+                            defaultSortKey="premium_time_progress_achievement_rate"
+                            customCellRender={{
+                                ['premium_time_progress_achievement_rate']: (value: number) => (
+                                    <span style={{ color: getDynamicColorByPremiumProgress(value) }}>
+                                        {formatKpiValue(value, 'premium_time_progress_achievement_rate')}
+                                    </span>
+                                )
+                            }}
+                        />
+                    </TabsContent>
+                </Tabs>
+            </CardContent>
+        </Card>
+    )
+}
 
 
 const PremiumAnalysisTab = () => {
@@ -32,13 +148,9 @@ const PremiumAnalysisTab = () => {
     
     return (
         <div className="space-y-6">
-            {/* 上区 - 保费进度分析 */}
-            <ObjectiveAnalysisCard 
-                title="保费进度分析"
-                objectiveKpi="premium_written"
-                objectiveUnit="万元"
-                baseTargetType="premium"
-            />
+            {/* 上区 - 保费时间进度分析 */}
+            <PremiumProgressOverview />
+            
             {/* 中区 - 保单件数分析 */}
             <ObjectiveAnalysisCard 
                 title="保单件数分析"
