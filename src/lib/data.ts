@@ -23,7 +23,7 @@ export const calculateKpis = (
     latestPolicyCountForScope: number = 0
 ): KpiValues => {
   const p = { ...data };
-  const annualPremiumTarget = premiumTargets[data.business_type] || 0;
+  const annualPremiumTarget = premiumTarget[data.business_type] || 0;
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
   const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
@@ -689,3 +689,6 @@ export const loadPremiumTargets = (): PremiumTarget => {
 
 
 
+
+
+    
