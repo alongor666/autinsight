@@ -85,54 +85,47 @@ const TimeProgressAnalysisCard = ({
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="chart">
-                     <div className="flex justify-end mb-2">
+                     <div className="flex justify-end mb-4">
                         <TabsList>
                             <TabsTrigger value="chart">图形视图</TabsTrigger>
                             <TabsTrigger value="table">表格视图</TabsTrigger>
                         </TabsList>
                     </div>
                     <TabsContent value="chart">
-                        <div className="space-y-4 max-h-[500px] overflow-y-auto pr-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                             {data.map(item => {
                                 const timeProgressRate = item.kpis[objectiveKpi];
                                 const status = getPremiumProgressStatus(timeProgressRate);
                                 const indicatorColor = getDynamicColorByPremiumProgress(timeProgressRate);
                                 const achievedValue = item.kpis[achievedKpi];
                                 
-                                const targetValue = analysisMode === 'pop' 
-                                    ? item.kpis[targetKpi] / 52.14 
-                                    : item.kpis[targetKpi];
-                                
+                                let targetValue = item.kpis[targetKpi];
+                                if (analysisMode === 'pop') {
+                                    targetValue = item.kpis[objectiveKpi] > 0 ? (item.kpis[achievedKpi] / (item.kpis[objectiveKpi]/100)) / (item.kpis['time_progress']/100) / 52.14 : 0;
+                                }
+
                                 return (
-                                     <TooltipProvider key={item.businessType}>
-                                        <Tooltip>
-                                            <TooltipTrigger asChild>
-                                                <div className="grid grid-cols-[1fr,150px] items-center gap-4 text-sm">
-                                                    <div className="flex flex-col gap-1">
-                                                        <div className="truncate font-medium">{item.businessType}</div>
-                                                        <DualProgress
-                                                          value={achievedValue}
-                                                          target={targetValue}
-                                                          barColor={indicatorColor}
-                                                        />
-                                                    </div>
-                                                    <div className="flex flex-col items-end">
-                                                        <span className="font-semibold text-xs text-muted-foreground">
-                                                            {formatKpiValue(achievedValue, achievedKpi)} / {formatKpiValue(targetValue, targetKpi)}
-                                                        </span>
-                                                        <span className="font-bold text-lg" style={{ color: indicatorColor }}>
-                                                            {formatKpiValue(timeProgressRate, objectiveKpi)}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </TooltipTrigger>
-                                            <TooltipContent>
-                                                <p className="font-bold">{item.businessType}</p>
-                                                <p>{KPIS[objectiveKpi].name}: {formatKpiValue(timeProgressRate, objectiveKpi)}</p>
-                                                <p>状态: {status}</p>
-                                            </TooltipContent>
-                                        </Tooltip>
-                                    </TooltipProvider>
+                                    <Card key={item.businessType} className="flex flex-col justify-between">
+                                        <CardHeader className="pb-2">
+                                            <CardTitle className="text-base truncate" title={item.businessType}>
+                                                {item.businessType}
+                                            </CardTitle>
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="text-3xl font-bold mb-2" style={{ color: indicatorColor }}>
+                                                {formatKpiValue(timeProgressRate, objectiveKpi)}
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                {formatKpiValue(achievedValue, achievedKpi)} / {formatKpiValue(targetValue, targetKpi)}
+                                            </p>
+                                            <DualProgress
+                                              value={achievedValue}
+                                              target={targetValue}
+                                              barColor={indicatorColor}
+                                              className="mt-2"
+                                            />
+                                        </CardContent>
+                                    </Card>
                                 )
                             })}
                         </div>
@@ -144,7 +137,7 @@ const TimeProgressAnalysisCard = ({
                             defaultSortKey={objectiveKpi}
                             customCellRender={{
                                 [objectiveKpi]: (value: number) => (
-                                    <span style={{ color: getDynamicColorByPremiumProgress(value) }}>
+                                    <span style={{ color: getDynamicColorByPremiumProgress(value) }} className="font-bold">
                                         {formatKpiValue(value, objectiveKpi)}
                                     </span>
                                 ),
@@ -358,4 +351,11 @@ export default function ThematicAnalysis() {
             </Tabs>
         </div>
     );
+}
+
+interface LossRatioByBiz {
+  businessType: string;
+  lossRatio: number;
+  status: LossRatioStatus;
+  isWorsened: boolean | null;
 }

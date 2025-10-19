@@ -14,9 +14,20 @@ interface DualProgressProps extends React.HTMLAttributes<HTMLDivElement> {
 const DualProgress = React.forwardRef<HTMLDivElement, DualProgressProps>(
   ({ className, value, target, barColor, ...props }, ref) => {
     
-    const progressPercentage = safeDivide(value, target) * 100;
     // Determine the max value for the bar's scale, giving some headroom.
     const visualMax = Math.max(value, target) * 1.25;
+    if (visualMax === 0) {
+        return (
+             <div
+                ref={ref}
+                className={cn(
+                "relative h-2 w-full overflow-hidden rounded-full bg-secondary",
+                className
+                )}
+                {...props}
+            />
+        )
+    }
     
     const valueWidth = safeDivide(value, visualMax) * 100;
     const targetPosition = safeDivide(target, visualMax) * 100;
