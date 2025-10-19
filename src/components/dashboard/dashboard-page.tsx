@@ -136,19 +136,19 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     }
   }
 
-  // Memoize trendData separately because it has fewer dependencies.
-  const trendData = useMemo(() => {
-    const { rawData, currentPeriodId, selectedBusinessTypes, premiumTargets } = state;
-    if (!rawData || !currentPeriodId) return null;
-    return processTrendData(rawData, currentPeriodId, selectedBusinessTypes, premiumTargets, TREND_DATA_WINDOW);
-  }, [state.rawData, state.currentPeriodId, state.selectedBusinessTypes, state.premiumTargets]);
-
+  // Effect to process data when filters change
   useEffect(() => {
-    const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, premiumTargets } = state;
-    if (!rawData || !currentPeriodId || !trendData) return;
+    if (state.status !== 'loading' || !state.rawData) {
+        return;
+    }
 
-    // Only process data if status is 'loading' to prevent re-running on every render
-    if (state.status !== 'loading') return;
+    const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, premiumTargets } = state;
+    if (!currentPeriodId) return;
+    
+    // This calculation now happens inside the effect, so it doesn't need to be a dependency.
+    const trendData = processTrendData(rawData, currentPeriodId, selectedBusinessTypes, premiumTargets, TREND_DATA_WINDOW);
+
+    if (!trendData) return;
 
     let compareId = state.comparePeriodId;
     if (analysisMode !== 'comparison') {
@@ -160,15 +160,14 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     try {
       const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode, premiumTargets, trendData);
       
-      // Boundary condition check for PoP mode
       if (analysisMode === 'pop' && !pData.popSummary) {
          toast({
             title: "无法进行当周分析",
             description: "当前周期历史数据不足，已自动切换至“年累计”模式。",
             variant: "default"
          });
-         setState(s => ({ ...s, analysisMode: 'ytd' })); // This will trigger a re-run of the effect
-         return; // Stop processing this cycle
+         setState(s => ({ ...s, analysisMode: 'ytd' }));
+         return;
       }
       
       setState(s => ({ ...s, processedData: pData, trendData: trendData, status: 'ready' }));
@@ -182,15 +181,12 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
       });
       setState(s => ({ ...s, error: `数据处理失败: ${errorMessage}`, status: 'error' }));
     }
-  // This effect depends on the core filter criteria.
-  // We add trendData here to ensure processDashboardData runs after trendData is calculated.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.status, trendData]);
+  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, state.premiumTargets]);
 
 
-  // Effect to sync state to URL, now in the provider to be truly global.
+  // Effect to sync state to URL
   useEffect(() => {
-    // Only sync URL if we are on the main dashboard page and data is ready.
     if (pathname !== '/' || state.status !== 'ready' || !state.currentPeriodId) return;
 
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
@@ -210,18 +206,17 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     params.delete('bt');
     selectedBusinessTypes.forEach(bt => params.append('bt', bt));
     
-    const currentSearch = searchParams.toString();
     const newSearch = params.toString();
 
-    if (newSearch !== currentSearch) {
-        router.replace(`${pathname}?${newSearch}`, { scroll: false });
-    }
+    // router.replace is enough and will not cause a full page reload.
+    router.replace(`${pathname}?${newSearch}`, { scroll: false });
+
+  // Only depend on the actual values that affect the URL
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname]);
 
   const contextValue = useMemo(() => ({
     ...state,
-    trendData, // Ensure the memoized trendData is in the context
     setPeriod,
     setComparePeriod,
     setAnalysisMode,
@@ -229,7 +224,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     setActiveView,
     setPremiumTargets,
     reset,
-  }), [state, trendData, reset]);
+  }), [state, reset]);
 
   return (
     <DashboardContext.Provider value={contextValue}>
