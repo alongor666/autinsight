@@ -191,7 +191,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   // Effect to sync state to URL, now in the provider to be truly global.
   useEffect(() => {
     // Only sync URL if we are on the main dashboard page and data is ready.
-    if (pathname !== '/' || state.status !== 'ready' || !state.rawData) return;
+    if (pathname !== '/' || state.status !== 'ready' || !state.currentPeriodId) return;
 
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
     
@@ -217,7 +217,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         router.replace(`${pathname}?${newSearch}`, { scroll: false });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname]);
+  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname]);
 
   const contextValue = useMemo(() => ({
     ...state,
