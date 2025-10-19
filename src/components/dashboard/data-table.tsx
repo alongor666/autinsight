@@ -59,6 +59,9 @@ export default function DataTable() {
         headerSet.add(processedData.summary.dynamicKpiId);
     }
     
+    // **KEY ENHANCEMENT**: Always include avg_premium_per_policy
+    headerSet.add('avg_premium_per_policy');
+
     return Array.from(headerSet);
   }, [processedData?.summary.dynamicKpiId]);
 
