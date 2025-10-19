@@ -74,6 +74,9 @@ const TimeProgressAnalysisCard = ({
     if (extraFactorKpi) {
         tableColumns.splice(2, 0, extraFactorKpi);
     }
+    if(objectiveKpi === "policy_count_time_progress_achievement_rate") {
+        tableColumns.splice(3, 0, 'latest_week_policy_count' as KpiKey);
+    }
 
 
     return (
@@ -159,9 +162,8 @@ const TimeProgressAnalysisCard = ({
     )
 }
 
-const AvgPremiumAnalysisCard = () => {
+const TrendAnalysisCard = ({ title, description, kpiId }: { title: string, description: string, kpiId: KpiKey }) => {
     const { processedData, analysisMode } = useDashboard();
-    const kpiId = 'avg_premium_per_policy';
     
     const data = useMemo(() => {
         const currentData = (analysisMode === 'pop' ? processedData?.popSummary : processedData?.summary)?.byBusinessType;
@@ -186,16 +188,26 @@ const AvgPremiumAnalysisCard = () => {
 
     const TrendIcon = ({ isBetter }: { isBetter: boolean | null }) => {
         if (isBetter === null) return <Minus className="h-4 w-4 text-muted-foreground" />;
-        const Icon = isBetter ? ArrowUp : ArrowDown;
-        const color = isBetter ? "text-emerald-500" : "text-red-500";
+        const kpi = KPIS[kpiId];
+        const isIncrease = kpi.positiveChangeIs === 'increase';
+        let Icon, color;
+
+        if (isBetter) {
+            Icon = isIncrease ? ArrowUp : ArrowDown;
+            color = "text-emerald-500";
+        } else {
+            Icon = isIncrease ? ArrowDown : ArrowUp;
+            color = "text-red-500";
+        }
+        
         return <Icon className={cn("h-4 w-4", color)} />;
     };
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>单均保费分析</CardTitle>
-                <CardDescription>对比各业务线单均保费的环比变化</CardDescription>
+                <CardTitle>{title}</CardTitle>
+                <CardDescription>{description}</CardDescription>
             </CardHeader>
             <CardContent>
                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -240,7 +252,7 @@ const PremiumAnalysisTab = () => {
                 gapKpi="premium_gap"
             />
             <TimeProgressAnalysisCard
-                title="保单件数分析"
+                title="保单件数进度分析"
                 description="衡量保单件数增长速度与时间流逝速度的对比"
                 objectiveKpi="policy_count_time_progress_achievement_rate"
                 achievedKpi="policy_count"
@@ -248,84 +260,14 @@ const PremiumAnalysisTab = () => {
                 achievementRateKpi="policy_count_achievement_rate_ytd"
                 extraFactorKpi='latest_week_avg_premium'
             />
-            <AvgPremiumAnalysisCard />
+            <TrendAnalysisCard 
+              title="单均保费分析"
+              description="对比各业务线单均保费的环比变化"
+              kpiId="avg_premium_per_policy"
+            />
         </div>
     )
 }
-
-const DrillDownTable = ({ title, kpiId }: { title: string, kpiId: KpiKey }) => {
-    const { processedData, analysisMode } = useDashboard();
-    
-    const data = useMemo(() => {
-        const currentData = (analysisMode === 'pop' ? processedData?.popSummary : processedData?.summary)?.byBusinessType;
-        const previousData = processedData?.compareSummary?.byBusinessType;
-        if (!currentData || !previousData) return [];
-
-        const previousMap = new Map(previousData.map(d => [d.businessType, d.kpis[kpiId]]));
-        
-        return currentData.map(d => {
-            const currentValue = d.kpis[kpiId];
-            const previousValue = previousMap.get(d.businessType);
-            const comparison = getComparisonMetrics(currentValue, previousValue!, kpiId);
-            return {
-                businessType: d.businessType,
-                currentValue,
-                previousValue,
-                comparison
-            };
-        }).filter(d => d.comparison.isBetter === false) // only show worsened
-          .sort((a,b) => a.comparison.diff - b.comparison.diff);
-
-    }, [processedData, analysisMode, kpiId]);
-
-    if (data.length === 0) {
-        return (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-base">{title}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-sm text-muted-foreground">所有业务线在此指标上表现平稳或改善。</p>
-                </CardContent>
-            </Card>
-        )
-    }
-
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="text-base">{title}</CardTitle>
-                 <CardDescription>识别在此项指标上环比恶化的业务</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>业务类型</TableHead>
-                            <TableHead className="text-right">当期值</TableHead>
-                            <TableHead className="text-right">环比变化</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {data.map(item => (
-                            <TableRow key={item.businessType}>
-                                <TableCell className="font-medium">{item.businessType}</TableCell>
-                                <TableCell className="text-right">{formatKpiValue(item.currentValue, kpiId)}</TableCell>
-                                <TableCell className="text-right font-semibold text-red-500">
-                                    <span className="flex items-center justify-end gap-1">
-                                        {item.comparison.diff > 0 ? <ArrowUp/> : <ArrowDown/>}
-                                        {item.comparison.change} {item.comparison.changePerc}
-                                    </span>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </CardContent>
-        </Card>
-    );
-};
-
 
 const LossAnalysisTab = () => {
     const { processedData, analysisMode } = useDashboard();
@@ -352,47 +294,76 @@ const LossAnalysisTab = () => {
     }, [processedData, analysisMode]);
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <Card className="lg:col-span-1">
+        <div className="space-y-6">
+            <Card>
                 <CardHeader>
                     <CardTitle>满期赔付率概览</CardTitle>
-                    <CardDescription>按业务类型展示赔付风险等级</CardDescription>
+                    <CardDescription>按业务类型展示赔付风险等级，并高亮环比恶化的业务</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         {lossRatioData.map(item => {
                             const config = lossRatioStatusConfig[item.status];
                             const indicatorColor = getDynamicColorByLossRatio(item.lossRatio);
                             return (
-                                <div key={item.businessType} className="grid grid-cols-[1fr,80px] items-center gap-4 text-sm">
-                                    <div className="flex flex-col gap-1">
-                                        <div className="truncate font-medium">{item.businessType}</div>
+                                <Card key={item.businessType}>
+                                <CardContent className="pt-6">
+                                    <div className="flex justify-between items-start">
+                                        <p className="text-base font-semibold truncate pr-2" title={item.businessType}>{item.businessType}</p>
+                                        {item.isWorsened && (
+                                            <TooltipProvider>
+                                                <Tooltip>
+                                                <TooltipTrigger>
+                                                    <TrendingDown className="h-5 w-5 text-red-500" />
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>赔付率环比恶化</p>
+                                                </TooltipContent>
+                                                </Tooltip>
+                                            </TooltipProvider>
+                                        )}
+                                    </div>
+                                    <div
+                                        className="text-3xl font-bold my-2"
+                                        style={{ color: indicatorColor }}
+                                    >
+                                        {item.lossRatio.toFixed(1)}%
+                                    </div>
+                                    <div
+                                        className="relative h-2 w-full overflow-hidden rounded-full bg-secondary"
+                                        title={`赔付率: ${item.lossRatio.toFixed(1)}%`}
+                                    >
                                         <div
-                                            className="relative h-2 w-full overflow-hidden rounded-full bg-secondary"
-                                            title={`赔付率: ${item.lossRatio.toFixed(1)}%`}
-                                        >
-                                            <div
-                                                className="h-full"
-                                                style={{ width: `${Math.min(item.lossRatio, 100)}%`, backgroundColor: indicatorColor }}
-                                            />
-                                        </div>
+                                            className="h-full"
+                                            style={{ width: `${Math.min(item.lossRatio, 100)}%`, backgroundColor: indicatorColor }}
+                                        />
                                     </div>
-                                    <div className="flex items-center justify-end gap-2 font-semibold">
-                                        {item.isWorsened && <TrendingDown className="h-4 w-4 text-red-500" />}
-                                        <span style={{ color: indicatorColor }}>
-                                            {item.lossRatio.toFixed(1)}%
-                                        </span>
+                                    <div className="flex items-center justify-center gap-2 text-sm mt-2 font-medium" style={{ color: indicatorColor }}>
+                                        {config.icon}
+                                        <span>{config.label}</span>
                                     </div>
-                                </div>
+                                </CardContent>
+                                </Card>
                             );
                         })}
                     </div>
                 </CardContent>
             </Card>
-            <div className="lg:col-span-2 space-y-6">
-                <DrillDownTable title="案均赔款分析" kpiId="avg_loss_per_case" />
-                <DrillDownTable title="满期出险率分析" kpiId="claim_frequency" />
-            </div>
+            <TrendAnalysisCard 
+              title="已报告赔款分析"
+              description="对比各业务线已报告赔款的环比变化"
+              kpiId="total_loss_amount"
+            />
+            <TrendAnalysisCard 
+              title="案均赔款分析"
+              description="对比各业务线案均赔款的环比变化"
+              kpiId="avg_loss_per_case"
+            />
+             <TrendAnalysisCard 
+              title="赔案件数分析"
+              description="对比各业务线已报案件数的环比变化"
+              kpiId="claim_count"
+            />
         </div>
     )
 }
