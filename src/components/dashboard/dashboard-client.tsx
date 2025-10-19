@@ -1,4 +1,3 @@
-
 // src/components/dashboard/dashboard-client.tsx
 "use client";
 
@@ -13,7 +12,6 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UploadCloud, AlertCircle } from 'lucide-react';
 import ThematicAnalysis from './thematic-analysis';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 const ChartsSection = dynamic(() => import('./charts/charts-section'), {
     ssr: false,
@@ -69,29 +67,13 @@ function LoadingScreen() {
     return (
         <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
             <Skeleton className="h-14 w-full" />
-            <div className="space-y-4">
-                <Skeleton className="h-8 w-48" />
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    <Skeleton className="h-28" />
-                    <Skeleton className="h-28" />
-                    <Skeleton className="h-28" />
-                    <Skeleton className="h-28" />
-                </div>
-            </div>
-            <Card>
-                <CardHeader>
-                    <Skeleton className="h-10 w-1/2" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-96" />
-                </CardContent>
-            </Card>
+            <Skeleton className="h-[550px] w-full" />
         </div>
     )
 }
 
 export default function DashboardClient() {
-  const { status, processedData, trendData, error } = useDashboard();
+  const { status, error, activeView } = useDashboard();
 
   const renderContent = () => {
     switch (status) {
@@ -101,21 +83,9 @@ export default function DashboardClient() {
             return (
                 <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
                     <GlobalFilters />
-                    <KpiCardGrid />
-                    <Tabs defaultValue="thematic-analysis" className="w-full">
-                        <div className="flex justify-center my-4">
-                          <TabsList>
-                            <TabsTrigger value="thematic-analysis">专题分析</TabsTrigger>
-                            <TabsTrigger value="multi-dimensional-analysis">多维分析</TabsTrigger>
-                          </TabsList>
-                        </div>
-                        <TabsContent value="thematic-analysis">
-                            <ThematicAnalysis />
-                        </TabsContent>
-                        <TabsContent value="multi-dimensional-analysis">
-                            <ChartsSection />
-                        </TabsContent>
-                    </Tabs>
+                    {activeView === 'kpi' && <KpiCardGrid />}
+                    {activeView === 'thematic' && <ThematicAnalysis />}
+                    {activeView === 'multi-dimensional' && <ChartsSection />}
                 </div>
             );
         case 'initial':

@@ -4,7 +4,7 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
-import type { AnalysisMode, DashboardState, RawBusinessData } from '@/lib/types';
+import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView } from '@/lib/types';
 import { extractFilterOptions, processDashboardData, processTrendData } from '@/lib/data';
 import DashboardClient from './dashboard-client';
 import { useToast } from '@/hooks/use-toast';
@@ -29,6 +29,7 @@ export default function DashboardPage() {
     selectedBusinessTypes: [],
     processedData: null,
     trendData: null,
+    activeView: 'kpi',
   });
 
   // Effect to load data from localStorage on initial render
@@ -59,6 +60,7 @@ export default function DashboardPage() {
             comparePeriodId: searchParams.get('cp') || previousPeriod,
             analysisMode: (searchParams.get('m') as AnalysisMode) || 'pop', // Default to pop
             selectedBusinessTypes: searchParams.getAll('bt') || [],
+            activeView: (searchParams.get('view') as ActiveView) || 'kpi',
             error: null,
           }));
         } else {
@@ -83,7 +85,7 @@ export default function DashboardPage() {
     setState({
       status: 'initial', rawData: null, error: null, periods: [], businessTypes: [],
       currentPeriodId: null, comparePeriodId: null, analysisMode: 'ytd',
-      selectedBusinessTypes: [], processedData: null, trendData: null,
+      selectedBusinessTypes: [], processedData: null, trendData: null, activeView: 'kpi',
     });
     toast({
         title: "数据已清除",
@@ -95,6 +97,8 @@ export default function DashboardPage() {
   const setComparePeriod = (periodId: string) => setState(s => ({ ...s, status: 'loading', comparePeriodId: periodId }));
   const setAnalysisMode = (mode: AnalysisMode) => setState(s => ({ ...s, status: 'loading', analysisMode: mode }));
   const setSelectedBusinessTypes = (types: string[]) => setState(s => ({ ...s, status: 'loading', selectedBusinessTypes: types }));
+  const setActiveView = (view: ActiveView) => setState(s => ({ ...s, activeView: view }));
+
 
   useEffect(() => {
     const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, status } = state;
@@ -139,7 +143,7 @@ export default function DashboardPage() {
 
 
   useEffect(() => {
-    const { status, currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes } = state;
+    const { status, currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
     if (status !== 'ready' || state.rawData === null) return;
 
     const params = new URLSearchParams(searchParams);
@@ -150,6 +154,8 @@ export default function DashboardPage() {
       params.delete('cp');
     }
     if (analysisMode) params.set('m', analysisMode);
+    if (activeView) params.set('view', activeView);
+    
     params.delete('bt');
     selectedBusinessTypes.forEach(bt => params.append('bt', bt));
     
@@ -157,7 +163,7 @@ export default function DashboardPage() {
     if (params.toString() !== searchParams.toString()) {
         router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     }
-  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, pathname, router, searchParams]);
+  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname, router, searchParams]);
 
   const contextValue = useMemo(() => ({
     ...state,
@@ -165,6 +171,7 @@ export default function DashboardPage() {
     setComparePeriod,
     setAnalysisMode,
     setSelectedBusinessTypes,
+    setActiveView,
     reset,
   }), [state, reset]);
 

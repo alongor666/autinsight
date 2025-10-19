@@ -77,6 +77,8 @@ export interface TrendData {
 }
 
 export type AnalysisMode = 'ytd' | 'pop' | 'comparison';
+export type ActiveView = 'kpi' | 'thematic' | 'multi-dimensional';
+
 
 export interface DashboardState {
   periods: { id: string, label: string }[];
@@ -90,6 +92,7 @@ export interface DashboardState {
   trendData: TrendData[] | null;
   status: 'initial' | 'ready' | 'loading' | 'error';
   error: string | null;
+  activeView: ActiveView;
 }
 
 export interface DashboardActions {
@@ -97,6 +100,7 @@ export interface DashboardActions {
   setComparePeriod: (periodId: string) => void;
   setAnalysisMode: (mode: AnalysisMode) => void;
   setSelectedBusinessTypes: (types: string[]) => void;
+  setActiveView: (view: ActiveView) => void;
   reset: () => void;
 }
 

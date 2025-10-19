@@ -16,17 +16,31 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
 export default function DashboardHeader() {
-  const { reset, status } = useDashboard();
+  const { reset, status, activeView, setActiveView } = useDashboard();
 
   return (
     <header className="sticky top-0 z-40 flex items-center justify-between h-16 px-4 md:px-6 bg-background/80 backdrop-blur-sm border-b">
-      <Link href="/" className="flex items-center gap-2">
+      <div className="flex items-center gap-2">
         <Car className="h-6 w-6 text-primary" />
-        <h1 className="text-xl font-semibold text-primary">车险25保单成本概况</h1>
-      </Link>
+        <h1 className="text-lg font-semibold text-primary hidden sm:block">车险25保单成本概况</h1>
+      </div>
+      
+      {status === 'ready' && (
+        <div className="absolute left-1/2 -translate-x-1/2">
+            <Tabs value={activeView} onValueChange={(v) => setActiveView(v as any)} className="w-full">
+                <TabsList>
+                    <TabsTrigger value="kpi">KPI看板</TabsTrigger>
+                    <TabsTrigger value="thematic">专题分析</TabsTrigger>
+                    <TabsTrigger value="multi-dimensional">多维分析</TabsTrigger>
+                </TabsList>
+            </Tabs>
+        </div>
+      )}
+
       <div className="flex items-center gap-2">
         {status !== 'initial' && (
           <AlertDialog>
