@@ -2,7 +2,7 @@
 // src/app/targets/page.tsx
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Papa from 'papaparse';
 import { useDropzone } from 'react-dropzone';
@@ -162,7 +162,7 @@ export default function TargetsPage() {
                                         <TableBody>
                                             {Object.entries(targets)
                                                 .sort(([a], [b]) => a === '车险整体' ? -1 : b === '车险整体' ? 1 : a.localeCompare(b))
-                                                .map(([bt, target], index) => {
+                                                .map(([bt, target]) => {
                                                     const isOverall = bt === '车险整体';
                                                     return (
                                                         <React.Fragment key={bt}>
