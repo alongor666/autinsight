@@ -7,13 +7,23 @@ export type KpiKey =
   | 'premium_earned_ratio' | 'expense_ratio' | 'loss_ratio' | 'avg_loss_per_case' 
   | 'claim_frequency' | 'variable_cost_ratio' | 'marginal_contribution_ratio' 
   | 'marginal_contribution_amount' | 'premium_share' | 'avg_commercial_index'
-  // 核心战略KPI
-  | 'premium_time_progress_achievement_rate'
-  // 新增
   | 'avg_expense_per_policy'
-  // Thematic Analysis dynamic KPIs
+  
+  // 主进度指标
+  | 'premium_time_progress_achievement_rate'
   | 'policy_count_time_progress_achievement_rate'
-  | 'avg_premium_per_policy_time_progress_achievement_rate';
+  | 'avg_premium_per_policy_time_progress_achievement_rate'
+  
+  // 过程因子指标 (用于表格展示)
+  | 'time_progress'
+  | 'annual_premium_target'
+  | 'premium_achievement_rate_ytd'
+  | 'annual_policy_count_target'
+  | 'policy_count_achievement_rate_ytd'
+  | 'annual_avg_premium_target'
+  | 'avg_premium_achievement_rate_ytd'
+  | 'premium_gap';
+
 
 export type KpiType = 'amount' | 'ratio' | 'count' | 'average' | 'index';
 export type KpiChangeDirection = 'positive' | 'negative';
@@ -196,3 +206,4 @@ export interface PremiumProgressByBiz {
 export interface PremiumTarget {
   [businessType: string]: number;
 }
+

@@ -43,23 +43,30 @@ export const calculateKpis = (
 
   const time_progress = calculateTimeProgress(p.period_id);
 
-  // Premium Time Progress
+  // --- Start of Time Progress KPI Calculation ---
+  
+  // Premium KPIs
   const premium_achievement_rate_ytd = safeDivide(p.premium_written, annualPremiumTarget) * 100;
   const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
+  const premium_gap = annualPremiumTarget - p.premium_written;
 
-  // Policy Count Time Progress
-  // Correct: Use the specific business line's latest avg premium to derive its policy target
-  const latestAvgPremiumForThisBusiness = latestPopDataForThisBusiness?.avg_premium_per_policy || latestPopDataForScope?.avg_premium_per_policy || 0;
-  const annualPolicyTarget = safeDivide(annualPremiumTarget * 10000, latestAvgPremiumForThisBusiness);
-  const policy_count_achievement_rate_ytd = safeDivide(policy_count, annualPolicyTarget) * 100;
+  // Policy Count KPIs
+  const latestAvgPremiumForThisBusiness = (latestPopDataForThisBusiness?.premium_written ?? 0) * 10000 / (latestPopDataForThisBusiness?.policy_count ?? 0);
+  const latestAvgPremiumForScope = (latestPopDataForScope?.premium_written ?? 0) * 10000 / (latestPopDataForScope?.policy_count ?? 0);
+  const derivedAvgPremium = latestAvgPremiumForThisBusiness || latestAvgPremiumForScope;
+  const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, derivedAvgPremium);
+  const policy_count_achievement_rate_ytd = safeDivide(policy_count, annual_policy_count_target) * 100;
   const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
   
-  // Avg Premium Time Progress
-  // Correct: Use the specific business line's latest policy count to derive its avg premium target
-  const latestPolicyCountForThisBusiness = latestPopDataForThisBusiness?.policy_count || latestPopDataForScope?.policy_count || 0;
-  const annualAvgPremiumTarget = safeDivide(annualPremiumTarget * 10000, latestPolicyCountForThisBusiness);
-  const avg_premium_achievement_rate_ytd = safeDivide(p.avg_premium_per_policy, annualAvgPremiumTarget) * 100;
+  // Avg Premium KPIs
+  const latestPolicyCountForThisBusiness = latestPopDataForThisBusiness?.policy_count || 0;
+  const latestPolicyCountForScope = latestPopDataForScope?.policy_count || 0;
+  const derivedPolicyCount = latestPolicyCountForThisBusiness || latestPolicyCountForScope;
+  const annual_avg_premium_target = safeDivide(annualPremiumTarget * 10000, derivedPolicyCount);
+  const avg_premium_achievement_rate_ytd = safeDivide(p.avg_premium_per_policy, annual_avg_premium_target) * 100;
   const avg_premium_per_policy_time_progress_achievement_rate = safeDivide(avg_premium_achievement_rate_ytd, time_progress) * 100;
+
+  // --- End of Time Progress KPI Calculation ---
 
   return {
     premium_written: p.premium_written,
@@ -78,11 +85,23 @@ export const calculateKpis = (
     marginal_contribution_ratio,
     marginal_contribution_amount,
     premium_share,
+    avg_commercial_index: p.avg_commercial_index,
+    avg_expense_per_policy,
+
+    // Time Progress Main KPIs
     premium_time_progress_achievement_rate,
     policy_count_time_progress_achievement_rate,
     avg_premium_per_policy_time_progress_achievement_rate,
-    avg_commercial_index: p.avg_commercial_index,
-    avg_expense_per_policy,
+    
+    // Time Progress Factor KPIs
+    time_progress,
+    annual_premium_target: annualPremiumTarget,
+    premium_achievement_rate_ytd,
+    annual_policy_count_target,
+    policy_count_achievement_rate_ytd,
+    annual_avg_premium_target,
+    avg_premium_achievement_rate_ytd,
+    premium_gap
   };
 };
 
@@ -125,22 +144,30 @@ const recalculateAllKpisFromPopTotals = (
     
     const time_progress = calculateTimeProgress(periodId);
 
-    // CORRECTED LOGIC: All time-progress KPIs must use the YTD value against the time progress.
-    // Premium Time Progress
+    // --- Start of Time Progress KPI Calculation for POP ---
+    // CORRECTED: Use YTD values for achievement rates to compare against time progress.
+
+    // Premium KPIs
     const premium_achievement_rate_ytd = safeDivide(ytdTotals.premium_written, annualPremiumTarget) * 100;
     const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
+    const premium_gap = (annualPremiumTarget * (time_progress / 100)) - p.premium_written;
 
-    // Policy Count Time Progress
-    const latestAvgPremiumForThisBusiness = latestPopDataForThisBusiness?.avg_premium_per_policy || latestPopDataForScope?.avg_premium_per_policy || 0;
-    const annualPolicyTarget = safeDivide(annualPremiumTarget * 10000, latestAvgPremiumForThisBusiness);
-    const policy_count_achievement_rate_ytd = safeDivide(ytdTotals.policy_count, annualPolicyTarget) * 100;
+    // Policy Count KPIs
+    const latestAvgPremiumForThisBusiness = (latestPopDataForThisBusiness?.premium_written ?? 0) * 10000 / (latestPopDataForThisBusiness?.policy_count ?? 0);
+    const latestAvgPremiumForScope = (latestPopDataForScope?.premium_written ?? 0) * 10000 / (latestPopDataForScope?.policy_count ?? 0);
+    const derivedAvgPremium = latestAvgPremiumForThisBusiness || latestAvgPremiumForScope;
+    const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, derivedAvgPremium);
+    const policy_count_achievement_rate_ytd = safeDivide(ytdTotals.policy_count, annual_policy_count_target) * 100;
     const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
     
-    // Avg Premium Time Progress
-    const latestPolicyCountForThisBusiness = latestPopDataForThisBusiness?.policy_count || latestPopDataForScope?.policy_count || 0;
-    const annualAvgPremiumTarget = safeDivide(annualPremiumTarget * 10000, latestPolicyCountForThisBusiness);
-    const avg_premium_achievement_rate_ytd = safeDivide(ytdTotals.avg_premium_per_policy, annualAvgPremiumTarget) * 100;
+    // Avg Premium KPIs
+    const latestPolicyCountForThisBusiness = latestPopDataForThisBusiness?.policy_count || 0;
+    const latestPolicyCountForScope = latestPopDataForScope?.policy_count || 0;
+    const derivedPolicyCount = latestPolicyCountForThisBusiness || latestPolicyCountForScope;
+    const annual_avg_premium_target = safeDivide(annualPremiumTarget * 10000, derivedPolicyCount);
+    const avg_premium_achievement_rate_ytd = safeDivide(ytdTotals.avg_premium_per_policy, annual_avg_premium_target) * 100;
     const avg_premium_per_policy_time_progress_achievement_rate = safeDivide(avg_premium_achievement_rate_ytd, time_progress) * 100;
+    // --- End of Time Progress KPI Calculation ---
 
 
     return {
@@ -156,9 +183,21 @@ const recalculateAllKpisFromPopTotals = (
         marginal_contribution_ratio,
         marginal_contribution_amount,
         premium_share,
+        
+        // Time Progress Main KPIs
         premium_time_progress_achievement_rate,
         policy_count_time_progress_achievement_rate,
         avg_premium_per_policy_time_progress_achievement_rate,
+
+        // Time Progress Factor KPIs
+        time_progress,
+        annual_premium_target: annualPremiumTarget,
+        premium_achievement_rate_ytd,
+        annual_policy_count_target,
+        policy_count_achievement_rate_ytd,
+        annual_avg_premium_target,
+        avg_premium_achievement_rate_ytd,
+        premium_gap
     };
 };
 
@@ -591,10 +630,17 @@ export const formatKpiValue = (value: number | undefined, kpiId: KpiKey, compact
         case 'amount':
         case 'count':
         case 'average':
-            options.maximumFractionDigits = 0; 
+            if (kpiId === 'annual_policy_count_target') {
+                 options.maximumFractionDigits = 0;
+            } else if (kpiId !== 'premium_gap' && kpi.unit !== '件') {
+                 options.maximumFractionDigits = 2;
+            } else {
+                options.maximumFractionDigits = 0;
+            }
+
             if (compact && Math.abs(value) >= 1000) {
                 options.notation = 'compact';
-                options.minimumFractionDigits = 0;
+                options.minimumFractionDigits = 1;
                 options.maximumFractionDigits = 1;
             }
             return new Intl.NumberFormat('zh-CN', options).format(value);
@@ -650,7 +696,7 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
 
     const changePrefix = diff > 0 ? '+' : '';
     let changeText = `${changePrefix}${formatKpiValue(diff, kpiId)}`;
-    if (kpi.unit === '%' && kpiId !== 'premium_time_progress_achievement_rate') {
+    if (kpi.unit === '%') {
       changeText = `${changePrefix}${diff.toFixed(1)} p.p.`
     }
     

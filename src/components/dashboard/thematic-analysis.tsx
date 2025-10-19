@@ -1,3 +1,4 @@
+
 // src/components/dashboard/thematic-analysis.tsx
 "use client";
 
@@ -13,6 +14,8 @@ import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue, getComparisonMetrics } from '@/lib/data';
 import type { LossRatioStatus, KpiKey } from '@/lib/types';
 import ChartTableView from './charts/chart-table-view';
+import { DualProgress } from '../ui/dual-progress';
+import { cn } from '@/lib/utils';
 
 const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, icon: React.ReactNode }> = {
     high_danger: { label: '高危', icon: <ShieldAlert className="h-4 w-4 text-purple-600" /> },
@@ -23,31 +26,49 @@ const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, icon: Reac
     neutral: { label: '无数据', icon: <Info className="h-4 w-4 text-gray-500" /> },
 };
 
-const TimeProgressAnalysisCard = ({ title, description, objectiveKpi }: { title: string, description: string, objectiveKpi: KpiKey }) => {
+
+const TimeProgressAnalysisCard = ({ 
+    title, 
+    description, 
+    objectiveKpi,
+    achievedKpi,
+    targetKpi,
+    achievementRateKpi,
+    gapKpi
+}: { 
+    title: string, 
+    description: string, 
+    objectiveKpi: KpiKey,
+    achievedKpi: KpiKey,
+    targetKpi: KpiKey,
+    achievementRateKpi: KpiKey,
+    gapKpi: KpiKey
+}) => {
     const { processedData, analysisMode } = useDashboard();
 
     const data = useMemo(() => {
         const currentData = (analysisMode === 'pop' ? processedData?.popSummary : processedData?.summary);
         if (!currentData) return [];
-
+        
         return currentData.byBusinessType.map(d => {
-            const timeProgressRate = d.kpis[objectiveKpi];
             return {
                 businessType: d.businessType,
-                timeProgressRate,
-                status: getPremiumProgressStatus(timeProgressRate),
                 kpis: d.kpis,
                 vcr: d.vcr,
             };
-        }).sort((a,b) => b.timeProgressRate - a.timeProgressRate);
+        }).sort((a,b) => b.kpis[objectiveKpi] - a.kpis[objectiveKpi]);
 
     }, [processedData, analysisMode, objectiveKpi]);
 
-    const tableData = useMemo(() => data.map(d => ({
-        businessType: d.businessType,
-        kpis: { [objectiveKpi]: d.timeProgressRate },
-        vcr: d.vcr,
-    })), [data, objectiveKpi]);
+    const tableColumns: KpiKey[] = [
+        'businessType' as KpiKey,
+        targetKpi,
+        achievedKpi,
+        gapKpi,
+        achievementRateKpi,
+        'time_progress',
+        objectiveKpi
+    ];
 
     return (
         <Card>
@@ -66,40 +87,42 @@ const TimeProgressAnalysisCard = ({ title, description, objectiveKpi }: { title:
                     <TabsContent value="chart">
                         <div className="space-y-4 max-h-[500px] overflow-y-auto pr-4">
                             {data.map(item => {
-                                const config = getPremiumProgressStatus(item.timeProgressRate);
-                                const indicatorColor = getDynamicColorByPremiumProgress(item.timeProgressRate);
+                                const timeProgressRate = item.kpis[objectiveKpi];
+                                const status = getPremiumProgressStatus(timeProgressRate);
+                                const indicatorColor = getDynamicColorByPremiumProgress(timeProgressRate);
+                                const achievedValue = item.kpis[achievedKpi];
+                                
+                                const targetValue = analysisMode === 'pop' 
+                                    ? item.kpis[targetKpi] / 52.14 
+                                    : item.kpis[targetKpi];
+                                
                                 return (
                                      <TooltipProvider key={item.businessType}>
                                         <Tooltip>
                                             <TooltipTrigger asChild>
-                                                <div className="grid grid-cols-[1fr,100px] items-center gap-4 text-sm">
+                                                <div className="grid grid-cols-[1fr,150px] items-center gap-4 text-sm">
                                                     <div className="flex flex-col gap-1">
                                                         <div className="truncate font-medium">{item.businessType}</div>
-                                                        <div className="relative h-2 w-full overflow-hidden rounded-full bg-secondary">
-                                                            <div 
-                                                                className="h-full"
-                                                                style={{ 
-                                                                    width: `${Math.min(item.timeProgressRate, 130)}%`, // Cap width at 130% for visual sanity
-                                                                    backgroundColor: indicatorColor 
-                                                                }}
-                                                            />
-                                                            <div 
-                                                                className="absolute top-0 h-full w-0.5 bg-foreground/50 z-10"
-                                                                style={{ left: `${100 / 130 * 100}%` }} // Position target line relative to capped width
-                                                            />
-                                                        </div>
+                                                        <DualProgress
+                                                          value={achievedValue}
+                                                          target={targetValue}
+                                                          barColor={indicatorColor}
+                                                        />
                                                     </div>
-                                                    <div className="flex items-center justify-end gap-2 font-semibold">
-                                                        <span style={{ color: indicatorColor }}>
-                                                            {item.timeProgressRate.toFixed(1)}%
+                                                    <div className="flex flex-col items-end">
+                                                        <span className="font-semibold text-xs text-muted-foreground">
+                                                            {formatKpiValue(achievedValue, achievedKpi)} / {formatKpiValue(targetValue, targetKpi)}
+                                                        </span>
+                                                        <span className="font-bold text-lg" style={{ color: indicatorColor }}>
+                                                            {formatKpiValue(timeProgressRate, objectiveKpi)}
                                                         </span>
                                                     </div>
                                                 </div>
                                             </TooltipTrigger>
                                             <TooltipContent>
                                                 <p className="font-bold">{item.businessType}</p>
-                                                <p>{KPIS[objectiveKpi].name}: {item.timeProgressRate.toFixed(1)}%</p>
-                                                <p>状态: {config}</p>
+                                                <p>{KPIS[objectiveKpi].name}: {formatKpiValue(timeProgressRate, objectiveKpi)}</p>
+                                                <p>状态: {status}</p>
                                             </TooltipContent>
                                         </Tooltip>
                                     </TooltipProvider>
@@ -109,13 +132,18 @@ const TimeProgressAnalysisCard = ({ title, description, objectiveKpi }: { title:
                     </TabsContent>
                     <TabsContent value="table">
                         <ChartTableView
-                            data={tableData}
-                            columns={['businessType' as KpiKey, objectiveKpi]}
+                            data={data}
+                            columns={tableColumns}
                             defaultSortKey={objectiveKpi}
                             customCellRender={{
                                 [objectiveKpi]: (value: number) => (
                                     <span style={{ color: getDynamicColorByPremiumProgress(value) }}>
                                         {formatKpiValue(value, objectiveKpi)}
+                                    </span>
+                                ),
+                                [gapKpi]: (value: number) => (
+                                    <span className={cn(value > 0 ? "text-red-500" : "text-green-500")}>
+                                        {formatKpiValue(value, gapKpi)}
                                     </span>
                                 )
                             }}
@@ -134,16 +162,28 @@ const PremiumAnalysisTab = () => {
                 title="保费进度分析"
                 description="衡量各业务线保费收入相对于时间流逝的快慢"
                 objectiveKpi="premium_time_progress_achievement_rate"
+                achievedKpi="premium_written"
+                targetKpi="annual_premium_target"
+                achievementRateKpi="premium_achievement_rate_ytd"
+                gapKpi="premium_gap"
             />
             <TimeProgressAnalysisCard 
                 title="保单件数进度分析"
                 description="衡量保单件数增长速度与时间流逝速度的对比"
                 objectiveKpi="policy_count_time_progress_achievement_rate"
+                achievedKpi="policy_count"
+                targetKpi="annual_policy_count_target"
+                achievementRateKpi="policy_count_achievement_rate_ytd"
+                gapKpi={'premium_gap'} // Placeholder, will not be shown as column is specific
             />
-            <TimeProgressAnalysisCard 
+             <TimeProgressAnalysisCard 
                 title="单均保费进度分析"
                 description="衡量单均保费提升速度与时间流逝速度的对比"
                 objectiveKpi="avg_premium_per_policy_time_progress_achievement_rate"
+                achievedKpi="avg_premium_per_policy"
+                targetKpi="annual_avg_premium_target"
+                achievementRateKpi="avg_premium_achievement_rate_ytd"
+                gapKpi={'premium_gap'} // Placeholder
             />
         </div>
     )

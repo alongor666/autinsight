@@ -1,3 +1,4 @@
+
 // src/lib/kpi-config.ts
 import type { Kpi, KpiKey } from './types';
 
@@ -21,9 +22,12 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
   variable_cost_ratio: { id: 'variable_cost_ratio', name: '变动成本率', shortName: '变动成本率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '满期赔付率与费用率之和，衡量业务直接成本。' },
   marginal_contribution_ratio: { id: 'marginal_contribution_ratio', name: '满期边贡率', shortName: '边贡率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '1 - 变动成本率，衡量业务盈利空间。' },
   marginal_contribution_amount: { id: 'marginal_contribution_amount', name: '满期边贡额', shortName: '边贡额', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '满期保费乘以满期边贡率，核心利润指标。' },
+  avg_expense_per_policy: { id: 'avg_expense_per_policy', name: '单均费用', shortName: '单均费用', unit: '元', type: 'average', positiveChangeIs: 'decrease', description: '平均每张保单的费用额。' },
   
   // 动态/内部 KPIs
   premium_share: { id: 'premium_share', name: '保费占比', shortName: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围签单保费占总保费的比例。' },
+  
+  // 核心战略KPI
   premium_time_progress_achievement_rate: { 
     id: 'premium_time_progress_achievement_rate', 
     name: '保费时间进度达成率', 
@@ -51,15 +55,16 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
     positiveChangeIs: 'increase',
     description: '衡量单均保费提升速度与时间流逝速度的对比。'
   },
-  avg_expense_per_policy: {
-    id: 'avg_expense_per_policy',
-    name: '单均费用',
-    shortName: '单均费用',
-    unit: '元',
-    type: 'average',
-    positiveChangeIs: 'decrease',
-    description: '平均每张保单的费用额。'
-  },
+
+  // 过程因子指标 (用于表格展示)
+  time_progress: { id: 'time_progress', name: '时间进度', shortName: '时间进度', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '年度时间流逝百分比。' },
+  annual_premium_target: { id: 'annual_premium_target', name: '年度保费目标', shortName: '年度目标', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '设定的年度签单保费目标。' },
+  premium_achievement_rate_ytd: { id: 'premium_achievement_rate_ytd', name: '年度保费达成率', shortName: '年度达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计签单保费占年度目标的百分比。' },
+  annual_policy_count_target: { id: 'annual_policy_count_target', name: '年度件数目标', shortName: '年度目标', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '根据保费目标和最新单均保费动态计算出的年度保单件数目标。' },
+  policy_count_achievement_rate_ytd: { id: 'policy_count_achievement_rate_ytd', name: '年度件数达成率', shortName: '年度达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计保单件数占年度件数目标的百分比。' },
+  annual_avg_premium_target: { id: 'annual_avg_premium_target', name: '年度均价目标', shortName: '年度目标', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '根据保费目标和最新保单件数动态计算出的年度单均保费目标。' },
+  avg_premium_achievement_rate_ytd: { id: 'avg_premium_achievement_rate_ytd', name: '年度均价达成率', shortName: '年度达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计单均保费占年度均价目标的百分比。' },
+  premium_gap: { id: 'premium_gap', name: '保费缺口', shortName: '缺口', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '目标值与达成值之间的差距。' },
   
   // 不再展示的 KPI
   avg_commercial_index: { id: 'avg_commercial_index', name: '商业险平均自主系数', shortName: '自主系数', unit: '-', type: 'index', positiveChangeIs: 'decrease', description: '反映定价折扣力度，越低说明折扣越大。' },
