@@ -36,6 +36,7 @@ export const calculateKpis = (
   const variable_cost_ratio = loss_ratio + p.expense_ratio;
   const marginal_contribution_ratio = 100 - variable_cost_ratio;
   const marginal_contribution_amount = p.premium_earned * (marginal_contribution_ratio / 100);
+  const avg_marginal_contribution_per_policy = safeDivide(marginal_contribution_amount * 10000, policy_count);
 
   const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
   const avg_expense_per_policy = safeDivide(expense_amount * 10000, policy_count);
@@ -50,10 +51,10 @@ export const calculateKpis = (
   const premium_gap = annualPremiumTarget - p.premium_written;
 
   // Policy Count KPIs
-  const pop_premium_b = (latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0);
-  const pop_policies_b = (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0);
-  const latest_week_avg_premium = safeDivide(pop_premium_b * 10000, pop_policies_b);
-  const annual_policy_count_target = safeDivide(annualPremiumTarget * pop_policies_b, pop_premium_b);
+  const latest_week_pop_premium_b = (latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0);
+  const latest_week_pop_policies_b = (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0);
+  const latest_week_avg_premium = safeDivide(latest_week_pop_premium_b * 10000, latest_week_pop_policies_b);
+  const annual_policy_count_target = safeDivide(annualPremiumTarget * latest_week_pop_policies_b, latest_week_pop_premium_b);
   const policy_count_achievement_rate_ytd = safeDivide(policy_count, annual_policy_count_target) * 100;
   const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
 
@@ -75,6 +76,7 @@ export const calculateKpis = (
     variable_cost_ratio,
     marginal_contribution_ratio,
     marginal_contribution_amount,
+    avg_marginal_contribution_per_policy,
     premium_share,
     avg_commercial_index: p.avg_commercial_index,
     avg_expense_per_policy,
@@ -90,6 +92,7 @@ export const calculateKpis = (
     annual_policy_count_target,
     policy_count_achievement_rate_ytd,
     premium_gap,
+    latest_week_policy_count: latest_week_pop_policies_b,
     latest_week_avg_premium,
   };
 };
@@ -129,6 +132,7 @@ const recalculateAllKpisFromPopTotals = (
     const variable_cost_ratio = loss_ratio + expense_ratio;
     const marginal_contribution_ratio = 100 - variable_cost_ratio;
     const marginal_contribution_amount = p.premium_earned * (marginal_contribution_ratio / 100);
+    const avg_marginal_contribution_per_policy = safeDivide(marginal_contribution_amount * 10000, p.policy_count);
     const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
     
     const time_progress = calculateTimeProgress(periodId);
@@ -142,10 +146,10 @@ const recalculateAllKpisFromPopTotals = (
     const premium_gap = (annualPremiumTarget * (time_progress / 100)) - ytdTotals.premium_written;
 
     // Policy Count KPIs
-    const pop_premium_b = (latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0);
-    const pop_policies_b = (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0);
-    const latest_week_avg_premium = safeDivide(pop_premium_b * 10000, pop_policies_b);
-    const annual_policy_count_target = safeDivide(annualPremiumTarget * pop_policies_b, pop_premium_b);
+    const latest_week_pop_premium_b = (latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0);
+    const latest_week_pop_policies_b = (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0);
+    const latest_week_avg_premium = safeDivide(latest_week_pop_premium_b * 10000, latest_week_pop_policies_b);
+    const annual_policy_count_target = safeDivide(annualPremiumTarget * latest_week_pop_policies_b, latest_week_pop_premium_b);
     const policy_count_achievement_rate_ytd = safeDivide(ytdTotals.policy_count, annual_policy_count_target) * 100;
     const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
     // --- End of Time Progress KPI Calculation ---
@@ -163,6 +167,7 @@ const recalculateAllKpisFromPopTotals = (
         variable_cost_ratio,
         marginal_contribution_ratio,
         marginal_contribution_amount,
+        avg_marginal_contribution_per_policy,
         premium_share,
         
         // Time Progress Main KPIs
@@ -176,6 +181,7 @@ const recalculateAllKpisFromPopTotals = (
         annual_policy_count_target,
         policy_count_achievement_rate_ytd,
         premium_gap,
+        latest_week_policy_count: latest_week_pop_policies_b,
         latest_week_avg_premium,
     };
 };

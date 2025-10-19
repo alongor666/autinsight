@@ -8,6 +8,9 @@ export type KpiKey =
   | 'marginal_contribution_amount' | 'premium_share' | 'avg_commercial_index'
   | 'avg_expense_per_policy'
   
+  // 新增单均边贡额
+  | 'avg_marginal_contribution_per_policy'
+
   // 主进度指标
   | 'premium_time_progress_achievement_rate'
   | 'policy_count_time_progress_achievement_rate'
@@ -19,6 +22,7 @@ export type KpiKey =
   | 'annual_policy_count_target'
   | 'policy_count_achievement_rate_ytd'
   | 'premium_gap'
+  | 'latest_week_policy_count'
   | 'latest_week_avg_premium'; // For calculating policy count target
 
 
@@ -184,17 +188,6 @@ export interface LossRatioByBiz {
 }
 
 export type PremiumProgressStatus = 'excellent' | 'healthy' | 'warning' | 'danger' | 'high_danger' | 'neutral';
-
-export interface PremiumProgressByBiz {
-  businessType: string;
-  target: number;
-  achieved: number;
-  achievementRate: number; // achieved / target
-  timeProgressRate: number; // The original time-adjusted rate
-  status: PremiumProgressStatus;
-  isWorsened: boolean | null;
-  gap: number;
-}
 
 
 // =================================================================

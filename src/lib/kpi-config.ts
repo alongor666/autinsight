@@ -22,6 +22,7 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
   marginal_contribution_ratio: { id: 'marginal_contribution_ratio', name: '满期边贡率', shortName: '边贡率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '1 - 变动成本率，衡量业务盈利空间。' },
   marginal_contribution_amount: { id: 'marginal_contribution_amount', name: '满期边贡额', shortName: '边贡额', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '满期保费乘以满期边贡率，核心利润指标。' },
   avg_expense_per_policy: { id: 'avg_expense_per_policy', name: '单均费用', shortName: '单均费用', unit: '元', type: 'average', positiveChangeIs: 'decrease', description: '平均每张保单的费用额。' },
+  avg_marginal_contribution_per_policy: { id: 'avg_marginal_contribution_per_policy', name: '单均边贡额', shortName: '单均边贡', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '平均每张保单的边际贡献额。' },
   
   // 动态/内部 KPIs
   premium_share: { id: 'premium_share', name: '保费占比', shortName: '保费占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '当前业务范围签单保费占总保费的比例。' },
@@ -53,6 +54,7 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
   annual_policy_count_target: { id: 'annual_policy_count_target', name: '年度件数目标', shortName: '年度件数目标', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '根据保费目标和最新单均保费动态计算出的年度保单件数目标。' },
   policy_count_achievement_rate_ytd: { id: 'policy_count_achievement_rate_ytd', name: '年度件数达成率', shortName: '年度件数达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计保单件数占年度件数目标的百分比。' },
   premium_gap: { id: 'premium_gap', name: '保费缺口', shortName: '缺口', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '目标值与达成值之间的差距。' },
+  latest_week_policy_count: { id: 'latest_week_policy_count', name: '最新周件数', shortName: '最新周件数', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '用于计算年度单均保费目标的基准值。' },
   latest_week_avg_premium: { id: 'latest_week_avg_premium', name: '最新周单均', shortName: '最新周单均', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '用于计算年度件数目标的基准值。' },
 
   // 不再展示的 KPI
