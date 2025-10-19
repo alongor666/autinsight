@@ -1,4 +1,3 @@
-
 // src/components/dashboard/thematic-analysis.tsx
 "use client";
 
@@ -185,16 +184,7 @@ const PremiumAnalysisTab = () => {
                 gapKpi={'premium_gap'} // Placeholder
                 extraFactorKpi='latest_week_avg_premium'
             />
-             <TimeProgressAnalysisCard 
-                title="单均保费分析"
-                description="衡量单均保费提升速度与时间流逝速度的对比"
-                objectiveKpi="avg_premium_per_policy_time_progress_achievement_rate"
-                achievedKpi="avg_premium_per_policy"
-                targetKpi="annual_avg_premium_target"
-                achievementRateKpi="avg_premium_achievement_rate_ytd"
-                gapKpi={'premium_gap'} // Placeholder
-                extraFactorKpi='latest_week_policy_count'
-            />
+            <DrillDownTable title="单均保费分析" kpiId="avg_premium_per_policy" />
         </div>
     )
 }

@@ -1,4 +1,3 @@
-
 // src/lib/kpi-config.ts
 import type { Kpi, KpiKey } from './types';
 
@@ -46,15 +45,6 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
     positiveChangeIs: 'increase',
     description: '衡量保单件数增长速度与时间流逝速度的对比。'
   },
-  avg_premium_per_policy_time_progress_achievement_rate: {
-    id: 'avg_premium_per_policy_time_progress_achievement_rate',
-    name: '均价时间进度达成率',
-    shortName: '均价进度达成率',
-    unit: '%',
-    type: 'ratio',
-    positiveChangeIs: 'increase',
-    description: '衡量单均保费提升速度与时间流逝速度的对比。'
-  },
 
   // 过程因子指标 (用于表格展示)
   time_progress: { id: 'time_progress', name: '时间进度', shortName: '时间进度', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '年度时间流逝百分比。' },
@@ -62,11 +52,8 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
   premium_achievement_rate_ytd: { id: 'premium_achievement_rate_ytd', name: '年度保费达成率', shortName: '年度达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计签单保费占年度目标的百分比。' },
   annual_policy_count_target: { id: 'annual_policy_count_target', name: '年度件数目标', shortName: '年度件数目标', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '根据保费目标和最新单均保费动态计算出的年度保单件数目标。' },
   policy_count_achievement_rate_ytd: { id: 'policy_count_achievement_rate_ytd', name: '年度件数达成率', shortName: '年度件数达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计保单件数占年度件数目标的百分比。' },
-  annual_avg_premium_target: { id: 'annual_avg_premium_target', name: '年度均价目标', shortName: '年度均价目标', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '根据保费目标和最新保单件数动态计算出的年度单均保费目标。' },
-  avg_premium_achievement_rate_ytd: { id: 'avg_premium_achievement_rate_ytd', name: '年度均价达成率', shortName: '年度均价达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计单均保费占年度均价目标的百分比。' },
   premium_gap: { id: 'premium_gap', name: '保费缺口', shortName: '缺口', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '目标值与达成值之间的差距。' },
   latest_week_avg_premium: { id: 'latest_week_avg_premium', name: '最新周单均', shortName: '最新周单均', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '用于计算年度件数目标的基准值。' },
-  latest_week_policy_count: { id: 'latest_week_policy_count', name: '最新周件数', shortName: '最新周件数', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '用于计算年度均价目标的基准值。' },
 
   // 不再展示的 KPI
   avg_commercial_index: { id: 'avg_commercial_index', name: '商业险平均自主系数', shortName: '自主系数', unit: '-', type: 'index', positiveChangeIs: 'decrease', description: '反映定价折扣力度，越低说明折扣越大。' },

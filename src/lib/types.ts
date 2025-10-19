@@ -1,4 +1,3 @@
-
 // src/lib/types.ts
 
 export type KpiKey = 
@@ -12,7 +11,6 @@ export type KpiKey =
   // 主进度指标
   | 'premium_time_progress_achievement_rate'
   | 'policy_count_time_progress_achievement_rate'
-  | 'avg_premium_per_policy_time_progress_achievement_rate'
   
   // 过程因子指标 (用于表格展示)
   | 'time_progress'
@@ -20,11 +18,8 @@ export type KpiKey =
   | 'premium_achievement_rate_ytd'
   | 'annual_policy_count_target'
   | 'policy_count_achievement_rate_ytd'
-  | 'annual_avg_premium_target'
-  | 'avg_premium_achievement_rate_ytd'
   | 'premium_gap'
-  | 'latest_week_avg_premium' // For calculating policy count target
-  | 'latest_week_policy_count'; // For calculating avg premium target
+  | 'latest_week_avg_premium'; // For calculating policy count target
 
 
 export type KpiType = 'amount' | 'ratio' | 'count' | 'average' | 'index';
