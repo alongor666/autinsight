@@ -1,10 +1,10 @@
-
 // src/app/page.tsx
 import { Suspense } from 'react';
 import DashboardClient from '@/components/dashboard/dashboard-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Car } from 'lucide-react';
+import DashboardProvider from '@/components/dashboard/dashboard-page';
 
 /**
  * A server-side rendered fallback component to display while the main dashboard is loading.
@@ -24,10 +24,9 @@ function PageLoading() {
                 </div>
             </header>
             <main className="flex-1 flex flex-col">
-                <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
-                    <Skeleton className="h-24 md:h-14 w-full" />
+                <div className="w-full max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-6">
+                    <Skeleton className="h-14 w-full" />
                     <div className="space-y-4">
-                        <Skeleton className="h-8 w-48" />
                         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4">
                            {Array.from({ length: 16 }).map((_, i) => (
                              <Skeleton key={i} className="h-28" />
@@ -51,7 +50,9 @@ function PageLoading() {
 export default function Home() {
   return (
     <Suspense fallback={<PageLoading />}>
-      <DashboardClient />
+      <DashboardProvider>
+        <DashboardClient />
+      </DashboardProvider>
     </Suspense>
   );
 }
