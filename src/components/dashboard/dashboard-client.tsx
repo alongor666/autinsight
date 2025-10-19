@@ -81,7 +81,7 @@ export default function DashboardClient() {
             return <LoadingScreen />;
         case 'ready':
             return (
-                <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
+                <div className="p-4 md:p-6 lg:p-8 space-y-6">
                     <GlobalFilters />
                     {activeView === 'kpi' && <KpiCardGrid />}
                     {activeView === 'thematic' && <ThematicAnalysis />}
@@ -105,7 +105,9 @@ export default function DashboardClient() {
     <div className="flex flex-col min-h-screen bg-secondary/50">
       <DashboardHeader />
       <main className="flex-1 flex flex-col">
-        {renderContent()}
+        <div className="w-full max-w-7xl mx-auto">
+          {renderContent()}
+        </div>
       </main>
     </div>
   );
