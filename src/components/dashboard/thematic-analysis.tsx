@@ -93,7 +93,7 @@ const TimeProgressAnalysisCard = ({
                         </TabsList>
                     </div>
                     <TabsContent value="chart">
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                             {data.map(item => {
                                 const timeProgressRate = item.kpis[objectiveKpi];
                                 const status = getPremiumProgressStatus(timeProgressRate);
@@ -206,7 +206,7 @@ const TrendAnalysisCard = ({ title, description, kpiId }: { title: string, descr
                 <CardDescription>{description}</CardDescription>
             </CardHeader>
             <CardContent>
-                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {data.map(item => (
                         <Card key={item.businessType} className="flex flex-col justify-between">
                             <CardHeader className="pb-2">
@@ -265,7 +265,7 @@ const RatioOverviewCard = ({ title, description, kpiId, colorFn }: { title: stri
                 <CardDescription>{description}</CardDescription>
             </CardHeader>
             <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {data.map(item => {
                         const indicatorColor = colorFn(item.value);
                         return (
@@ -333,7 +333,7 @@ const PremiumAnalysisTab = () => {
                 achievementRateKpi="policy_count_achievement_rate_ytd"
                 extraFactorKpi='latest_week_avg_premium'
             />
-            <TrendAnalysisCard 
+             <TrendAnalysisCard 
               title="单均保费分析"
               description="对比各业务线单均保费的环比变化"
               kpiId="avg_premium_per_policy"
@@ -390,10 +390,10 @@ const ContributionAnalysisTab = () => {
                 description="对比各业务线满期边贡额的环比变化"
                 kpiId="marginal_contribution_amount"
             />
-            <TrendAnalysisCard
-                title="单均边贡额"
-                description="对比各业务线单均边贡额的环比变化"
-                kpiId="avg_marginal_contribution_per_policy"
+             <TrendAnalysisCard
+              title="单均边贡额"
+              description="对比各业务线单均边贡额的环比变化"
+              kpiId="avg_marginal_contribution_per_policy"
             />
         </div>
     );
