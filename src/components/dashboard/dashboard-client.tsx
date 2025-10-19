@@ -8,12 +8,12 @@ import { useDashboard } from '@/hooks/use-dashboard';
 import DashboardHeader from './dashboard-header';
 import GlobalFilters from './global-filters';
 import KpiCardGrid from './kpi-grid';
-// import DataTable from './data-table'; // 隐藏全局数据表
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UploadCloud, AlertCircle } from 'lucide-react';
 import ThematicAnalysis from './thematic-analysis';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 const ChartsSection = dynamic(() => import('./charts/charts-section'), {
     ssr: false,
@@ -93,8 +93,6 @@ function LoadingScreen() {
 export default function DashboardClient() {
   const { status, processedData, trendData, error } = useDashboard();
 
-  const hasData = status === 'ready' && processedData && trendData;
-
   const renderContent = () => {
     switch (status) {
         case 'loading':
@@ -104,9 +102,20 @@ export default function DashboardClient() {
                 <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
                     <GlobalFilters />
                     <KpiCardGrid />
-                    <ThematicAnalysis />
-                    <ChartsSection />
-                    {/* <DataTable /> -- Per user request, this is now hidden */}
+                    <Tabs defaultValue="thematic-analysis" className="w-full">
+                        <div className="flex justify-center my-4">
+                          <TabsList>
+                            <TabsTrigger value="thematic-analysis">专题分析</TabsTrigger>
+                            <TabsTrigger value="multi-dimensional-analysis">多维分析</TabsTrigger>
+                          </TabsList>
+                        </div>
+                        <TabsContent value="thematic-analysis">
+                            <ThematicAnalysis />
+                        </TabsContent>
+                        <TabsContent value="multi-dimensional-analysis">
+                            <ChartsSection />
+                        </TabsContent>
+                    </Tabs>
                 </div>
             );
         case 'initial':
