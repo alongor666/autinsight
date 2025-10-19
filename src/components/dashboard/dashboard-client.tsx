@@ -12,6 +12,8 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UploadCloud, AlertCircle } from 'lucide-react';
 import ThematicAnalysis from './thematic-analysis';
+import DashboardProvider from './dashboard-provider';
+import DashboardInitializer from './dashboard-initializer';
 
 const ChartsSection = dynamic(() => import('./charts/charts-section'), {
     ssr: false,
@@ -72,7 +74,7 @@ function LoadingScreen() {
     )
 }
 
-export default function DashboardClient() {
+function DashboardContent() {
   const { status, error, activeView } = useDashboard();
 
   const renderContent = () => {
@@ -111,4 +113,14 @@ export default function DashboardClient() {
       </main>
     </div>
   );
+}
+
+
+export default function DashboardClient() {
+    return (
+        <DashboardProvider>
+            <DashboardInitializer />
+            <DashboardContent />
+        </DashboardProvider>
+    )
 }

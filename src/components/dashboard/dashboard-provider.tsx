@@ -1,8 +1,9 @@
+
 // src/components/dashboard/dashboard-provider.tsx
 "use client";
 
 import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
 import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTarget } from '@/lib/types';
 import { extractFilterOptions, processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
@@ -15,7 +16,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   const { toast } = useToast();
 
   const [state, setState] = useState<DashboardState>({
-    status: 'initial', // Start with 'initial' to show welcome screen if no data
+    status: 'initial',
     rawData: null,
     error: null,
     periods: [],
@@ -52,7 +53,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
           setState(s => ({
             ...s,
-            status: 'loading', // Important: trigger the initializer
+            status: 'loading', // Important: trigger the initializer and data processing
             rawData: data,
             periods,
             businessTypes,
@@ -76,11 +77,8 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   const reset = useCallback(() => {
     localStorage.removeItem('insurDashData');
-    localStorage.removeItem('insurDashPremiumTargets'); // Also clear targets
-    
-    // Use router to force a state reset across the app
+    localStorage.removeItem('insurDashPremiumTargets');
     window.location.href = '/';
-
     toast({
         title: "数据已清除",
         description: "所有本地存储的仪表盘数据已被移除。",
@@ -110,11 +108,10 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     }
   }, [toast]);
 
-  // This is the action for the initializer component
   const initializeFromUrl = useCallback((params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView }) => {
     setState(s => {
-      // This action should only run once when data is first loaded
-      if (s.status !== 'loading' || !s.rawData || s.processedData) return s;
+      // Prevent re-initialization if data is already processed or not loading
+      if (s.status !== 'loading' || s.processedData) return s;
       
       const latestPeriod = s.periods[0]?.id;
       const previousPeriod = s.periods[1]?.id || latestPeriod;
@@ -146,7 +143,6 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         compareId = periods[currentIdx + 1]?.id || periods[0].id;
     }
     if (!compareId) {
-      // This can happen if there's only one period. Gracefully handle it.
       compareId = currentPeriodId;
     }
 
@@ -159,7 +155,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             description: "当前周期历史数据不足，已自动切换至“年累计”模式。",
             variant: "default"
          });
-         setState(s => ({ ...s, analysisMode: 'ytd' })); // This will trigger a re-run of this effect
+         setState(s => ({ ...s, analysisMode: 'ytd' }));
          return;
       }
       
@@ -179,29 +175,23 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   // Effect to sync state to URL
   useEffect(() => {
-    // Only run on the main page, when ready, and not during the initial load
     if (pathname !== '/' || state.status !== 'ready' || !state.currentPeriodId || !state.processedData) return;
 
-    const params = new URLSearchParams(window.location.search); // Read current params
+    const params = new URLSearchParams();
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
     
     if (currentPeriodId) params.set('p', currentPeriodId);
     
     if (analysisMode === 'comparison' && comparePeriodId) {
       params.set('cp', comparePeriodId);
-    } else {
-      params.delete('cp');
     }
     
     if (analysisMode) params.set('m', analysisMode);
     if (activeView) params.set('view', activeView);
     
-    params.delete('bt'); // Clear existing 'bt' params before setting new ones
     selectedBusinessTypes.forEach(bt => params.append('bt', bt));
     
     const newSearch = params.toString();
-
-    // Use replaceState to avoid adding to browser history
     window.history.replaceState(
       { ...window.history.state, as: `${pathname}?${newSearch}`, url: `${pathname}?${newSearch}` },
       '',

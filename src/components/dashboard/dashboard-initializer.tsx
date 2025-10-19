@@ -28,7 +28,8 @@ export default function DashboardInitializer() {
       };
       initializeFromUrl(params);
     }
-  }, [status, searchParams, initializeFromUrl]);
+    // We ONLY want this to run when the status changes to loading.
+  }, [status, initializeFromUrl, searchParams]);
 
   // This component does not render anything to the DOM.
   return null;
