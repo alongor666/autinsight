@@ -44,7 +44,7 @@ export default function BubbleChart() {
         businessType: d.businessType,
         x: d.kpis[xMetric],
         y: d.kpis[yMetric],
-        z: Math.max(d.kpis[zMetric], 0), // Size cannot be negative
+        z: Math.max(d.kpis[zMetric] as number, 0), // Size cannot be negative
         vcr: d.vcr,
         kpis: d.kpis, // Pass all kpis for table view
         kpiKeys: { xKpi: xMetric, yKpi: yMetric, zKpi: zMetric }
@@ -121,7 +121,7 @@ export default function BubbleChart() {
             </TabsContent>
             <TabsContent value="table">
                 <ChartTableView 
-                    data={chartData.map(d => ({ businessType: d.businessType, kpis: d.kpis, vcr: d.vcr }))} 
+                    data={chartData} 
                     columns={tableColumns} 
                     defaultSortKey={xMetric}
                 />

@@ -35,7 +35,7 @@ export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartPr
     })) || [];
   }, [trendData, selectedKpi, dataKey]);
 
-  const tableData: ProcessedBusinessData[] = useMemo(() => {
+  const tableData: Partial<ProcessedBusinessData>[] = useMemo(() => {
     return trendData?.map(d => ({
         businessType: d.periodLabel,
         kpis: d[dataKey],

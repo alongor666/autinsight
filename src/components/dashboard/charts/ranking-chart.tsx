@@ -22,7 +22,7 @@ export default function RankingChart({ selectedKpi, setSelectedKpi }: RankingCha
 
   const sortedData = useMemo(() => {
     if (!processedData) return [];
-    return [...processedData.byBusinessType].sort((a, b) => b.kpis[selectedKpi] - a.kpis[selectedKpi]);
+    return [...processedData.byBusinessType].sort((a, b) => (b.kpis[selectedKpi] as number) - (a.kpis[selectedKpi] as number));
   }, [processedData, selectedKpi]);
   
   const chartHeight = sortedData.length * 35 + 50;

@@ -24,10 +24,10 @@ export default function ContributionChart({ kpi1, setKpi1, kpi2, setKpi2 }: Cont
   
   const chartData = useMemo(() => {
     return trendData?.map(d => {
-      const pop1 = d.pop_kpis[kpi1];
-      const ytd1 = d.ytd_kpis[kpi1];
-      const pop2 = d.pop_kpis[kpi2];
-      const ytd2 = d.ytd_kpis[kpi2];
+      const pop1 = d.pop_kpis[kpi1] as number;
+      const ytd1 = d.ytd_kpis[kpi1] as number;
+      const pop2 = d.pop_kpis[kpi2] as number;
+      const ytd2 = d.ytd_kpis[kpi2] as number;
       
       return {
         periodLabel: d.periodLabel.replace('年第', '-W'),
@@ -53,7 +53,7 @@ export default function ContributionChart({ kpi1, setKpi1, kpi2, setKpi2 }: Cont
   KPIS[kpi1ShareId] = { id: kpi1ShareId, name: `${kpi1Def.name}贡献度`, unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '' };
   KPIS[kpi2ShareId] = { id: kpi2ShareId, name: `${kpi2Def.name}贡献度`, unit: '%', type: 'ratio', positiveChangeIs: kpi2Def.positiveChangeIs, description: '' };
   
-  const tableData: ProcessedBusinessData[] = chartData.map(d => ({
+  const tableData: Partial<ProcessedBusinessData>[] = chartData.map(d => ({
       businessType: d.businessType,
       kpis: d.kpis,
       vcr: d.vcr,

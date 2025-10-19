@@ -12,7 +12,7 @@ import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
 
 interface ChartTableViewProps {
-  data: ProcessedBusinessData[];
+  data: Partial<ProcessedBusinessData>[];
   columns: KpiKey[] | 'all';
   defaultSortKey: KpiKey;
 }
@@ -26,14 +26,18 @@ export default function ChartTableView({ data, columns, defaultSortKey }: ChartT
     const dataToSort = [...data];
     
     dataToSort.sort((a, b) => {
-        let aValue, bValue;
+        let aValue: string | number | undefined, bValue: string | number | undefined;
+
         if (sortConfig.key === 'businessType') {
             aValue = a.businessType;
             bValue = b.businessType;
         } else {
-            aValue = a.kpis[sortConfig.key as KpiKey];
-            bValue = b.kpis[sortConfig.key as KpiKey];
+            aValue = a.kpis?.[sortConfig.key as KpiKey];
+            bValue = b.kpis?.[sortConfig.key as KpiKey];
         }
+
+        if (aValue === undefined || aValue === null) aValue = sortConfig.direction === 'asc' ? Infinity : -Infinity;
+        if (bValue === undefined || bValue === null) bValue = sortConfig.direction === 'asc' ? Infinity : -Infinity;
 
         if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
         if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
@@ -67,10 +71,11 @@ export default function ChartTableView({ data, columns, defaultSortKey }: ChartT
               <TableRow>
                   {headers.map(key => {
                     if (!key || (key !== 'businessType' && !KPIS[key])) return null;
+                    const kpiDef = KPIS[key as KpiKey];
                     return (
                       <TableHead key={key} className={key !== 'businessType' ? 'text-right' : 'sticky left-0 bg-background'}>
                           <Button variant="ghost" onClick={() => requestSort(key)} className="px-2">
-                              {key === 'businessType' ? '业务类型' : KPIS[key as KpiKey].shortName || KPIS[key as KpiKey].name}
+                              {key === 'businessType' ? '业务类型' : kpiDef?.shortName || kpiDef?.name}
                               <ArrowUpDown className="ml-2 h-3 w-3" />
                           </Button>
                       </TableHead>
@@ -86,7 +91,7 @@ export default function ChartTableView({ data, columns, defaultSortKey }: ChartT
                           if (!key || (key !== 'businessType' && !KPIS[key])) return null;
                           const kpiDef = (key !== 'businessType') && KPIS[key as KpiKey];
                           const isRatio = kpiDef && kpiDef.type === 'ratio';
-                          const colorStyle = isRatio ? { color: getDynamicColorByVCR(row.vcr) } : {};
+                          const colorStyle = (isRatio && row.vcr) ? { color: getDynamicColorByVCR(row.vcr) } : {};
 
                           return (
                               <TableCell 
@@ -95,7 +100,7 @@ export default function ChartTableView({ data, columns, defaultSortKey }: ChartT
                                   className={key !== 'businessType' ? 'text-right' : 'sticky left-0 bg-background font-medium'}>
                                   {key === 'businessType' 
                                       ? row.businessType 
-                                      : formatKpiValue(row.kpis[key as KpiKey], key as KpiKey)
+                                      : formatKpiValue(row.kpis?.[key as KpiKey], key as KpiKey)
                                   }
                               </TableCell>
                           )

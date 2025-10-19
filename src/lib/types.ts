@@ -45,8 +45,8 @@ export interface RawBusinessData {
 }
 
 export type KpiValues = {
-  [key in KpiKey]: number;
-} & { period_id?: string };
+  [key in KpiKey | string]: number;
+};
 
 export interface ProcessedBusinessData {
   businessType: string;
@@ -177,7 +177,10 @@ export type PremiumProgressStatus = 'excellent' | 'healthy' | 'warning' | 'dange
 
 export interface PremiumProgressByBiz {
   businessType: string;
-  progressRate: number;
+  target: number;
+  achieved: number;
+  achievementRate: number; // achieved / target
+  timeProgressRate: number; // The original time-adjusted rate
   status: PremiumProgressStatus;
   isWorsened: boolean | null;
 }

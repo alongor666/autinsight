@@ -42,7 +42,7 @@ export default function ParetoChart({ selectedKpi, setSelectedKpi }: ParetoChart
     const sorted = [...processedData.byBusinessType]
         .map(d => ({ 
             businessType: d.businessType, 
-            value: d.kpis[selectedKpi], 
+            value: d.kpis[selectedKpi] as number, 
             vcr: d.vcr,
             kpis: d.kpis
         }))
@@ -69,7 +69,7 @@ export default function ParetoChart({ selectedKpi, setSelectedKpi }: ParetoChart
   const cumulativePercentageId = 'cumulativePercentage' as KpiKey;
   KPIS[cumulativePercentageId] = { id: cumulativePercentageId, name: '累计占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '' };
   
-  const tableData: ProcessedBusinessData[] = paretoData.map(d => ({
+  const tableData: Partial<ProcessedBusinessData>[] = paretoData.map(d => ({
       businessType: d.businessType,
       kpis: d.kpis,
       vcr: d.vcr,

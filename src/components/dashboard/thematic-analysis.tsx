@@ -5,16 +5,16 @@ import React, { useMemo } from 'react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Progress } from '@/components/ui/progress';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle, Info, TrendingDown, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle, Info, TrendingDown, ShieldAlert, Goal } from 'lucide-react';
 import { getLossRatioStatus, getDynamicColorByLossRatio, getPremiumProgressStatus, getDynamicColorByPremiumProgress } from '@/lib/colors';
 import { KPIS } from '@/lib/kpi-config';
-import { getComparisonMetrics, formatKpiValue } from '@/lib/data';
-import type { LossRatioByBiz, LossRatioStatus, PremiumProgressStatus, PremiumProgressByBiz, KpiKey } from '@/lib/types';
+import { getComparisonMetrics, formatKpiValue, safeDivide } from '@/lib/data';
+import type { LossRatioByBiz, LossRatioStatus, PremiumProgressStatus, PremiumProgressByBiz, KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { cn } from '@/lib/utils';
-
+import { DualProgress } from '../ui/dual-progress';
+import ChartTableView from './charts/chart-table-view';
 
 const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, icon: React.ReactNode }> = {
     high_danger: { label: '高危', icon: <ShieldAlert className="h-4 w-4 text-purple-600" /> },
@@ -36,70 +36,138 @@ const premiumProgressStatusConfig: Record<PremiumProgressStatus, { label: string
 
 
 const LossRatioOverview = ({ data }: { data: LossRatioByBiz[] }) => {
+    const tableData = data.map(item => ({
+        businessType: item.businessType,
+        kpis: { loss_ratio: item.lossRatio },
+        vcr: 0, // Not needed for this table
+    }));
+
     return (
-        <div className="space-y-4">
-            {data.map(item => {
-                const config = lossRatioStatusConfig[item.status];
-                const indicatorColor = getDynamicColorByLossRatio(item.lossRatio);
-                return (
-                    <TooltipProvider key={item.businessType}>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <div className="grid grid-cols-[150px,1fr,80px] items-center gap-4 text-sm">
-                                    <div className="truncate font-medium">{item.businessType}</div>
-                                    <Progress value={item.lossRatio > 100 ? 100 : item.lossRatio} indicatorClassName="transition-all duration-500" indicatorStyle={{ backgroundColor: indicatorColor }} />
-                                    <div className="flex items-center justify-end gap-2 font-semibold">
-                                        {item.isWorsened && <TrendingDown className="h-4 w-4 text-red-500" />}
-                                        <span style={{ color: indicatorColor }}>
-                                            {item.lossRatio.toFixed(1)}%
-                                        </span>
-                                    </div>
-                                </div>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>{item.businessType}</p>
-                                <p>满期赔付率: {item.lossRatio.toFixed(1)}%</p>
-                                <p>状态: {config.label}</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                );
-            })}
-        </div>
+         <Tabs defaultValue="chart" className="w-full">
+            <div className="flex justify-end mb-2">
+                <TabsList>
+                    <TabsTrigger value="chart">图形视图</TabsTrigger>
+                    <TabsTrigger value="table">表格视图</TabsTrigger>
+                </TabsList>
+            </div>
+            <TabsContent value="chart">
+                <div className="space-y-4">
+                    {data.map(item => {
+                        const config = lossRatioStatusConfig[item.status];
+                        const indicatorColor = getDynamicColorByLossRatio(item.lossRatio);
+                        return (
+                            <TooltipProvider key={item.businessType}>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <div className="grid grid-cols-[1fr,80px] items-center gap-4 text-sm">
+                                            <div className="flex flex-col gap-1">
+                                                <div className="truncate font-medium">{item.businessType}</div>
+                                                <DualProgress value={item.lossRatio} target={72} barColor={indicatorColor} />
+                                            </div>
+                                            <div className="flex items-center justify-end gap-2 font-semibold">
+                                                {item.isWorsened && <TrendingDown className="h-4 w-4 text-red-500" />}
+                                                <span style={{ color: indicatorColor }}>
+                                                    {item.lossRatio.toFixed(1)}%
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>{item.businessType}</p>
+                                        <p>满期赔付率: {item.lossRatio.toFixed(1)}%</p>
+                                        <p>状态: {config.label}</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        );
+                    })}
+                </div>
+            </TabsContent>
+            <TabsContent value="table">
+                <ChartTableView 
+                    data={tableData}
+                    columns={['businessType' as KpiKey, 'loss_ratio' as KpiKey]}
+                    defaultSortKey='loss_ratio'
+                />
+            </TabsContent>
+        </Tabs>
     );
 };
 
 const PremiumProgressOverview = ({ data }: { data: PremiumProgressByBiz[] }) => {
+    const tableData = data.map(item => ({
+        businessType: item.businessType,
+        kpis: { 
+            premium_target: item.target,
+            premium_written: item.achieved,
+            premium_achievement_rate: item.achievementRate,
+        },
+        vcr: 0,
+    }));
+
+    KPIS['premium_target'] = { id: 'premium_target' as KpiKey, name: '年度目标', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '' };
+    KPIS['premium_achievement_rate'] = { id: 'premium_achievement_rate' as KpiKey, name: '保费达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '' };
+
+
     return (
-        <div className="space-y-4">
-            {data.map(item => {
-                const config = premiumProgressStatusConfig[item.status];
-                const indicatorColor = getDynamicColorByPremiumProgress(item.progressRate);
-                return (
-                    <TooltipProvider key={item.businessType}>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <div className="grid grid-cols-[150px,1fr,80px] items-center gap-4 text-sm">
-                                    <div className="truncate font-medium">{item.businessType}</div>
-                                    <Progress value={item.progressRate > 120 ? 120 : item.progressRate} indicatorClassName="transition-all duration-500" indicatorStyle={{ backgroundColor: indicatorColor }} />
-                                    <div className="flex items-center justify-end gap-2 font-semibold">
-                                        {item.isWorsened && <TrendingDown className="h-4 w-4 text-red-500" />}
-                                        <span style={{ color: indicatorColor }}>
-                                            {item.progressRate.toFixed(1)}%
-                                        </span>
-                                    </div>
-                                </div>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>{item.businessType}</p>
-                                <p>保费时间进度达成率: {item.progressRate.toFixed(1)}%</p>
-                                <p>状态: {config.label}</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                );
-            })}
-        </div>
+        <Tabs defaultValue="chart" className="w-full">
+            <div className="flex justify-end mb-2">
+                <TabsList>
+                    <TabsTrigger value="chart">图形视图</TabsTrigger>
+                    <TabsTrigger value="table">表格视图</TabsTrigger>
+                </TabsList>
+            </div>
+            <TabsContent value="chart">
+                <div className="space-y-4">
+                    {data.map(item => {
+                        if (item.target <= 0) return null;
+                        const config = premiumProgressStatusConfig[item.status];
+                        const indicatorColor = getDynamicColorByPremiumProgress(item.timeProgressRate);
+                        return (
+                            <TooltipProvider key={item.businessType}>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <div className="grid grid-cols-[1fr,100px] items-center gap-4 text-sm">
+                                            <div className="flex flex-col gap-1">
+                                                <div className="truncate font-medium flex items-center justify-between">
+                                                    <span>{item.businessType}</span>
+                                                    <span className="text-xs text-muted-foreground font-mono">
+                                                        {formatKpiValue(item.achieved, 'premium_written', true)} / {formatKpiValue(item.target, 'premium_written', true)}
+                                                    </span>
+                                                </div>
+                                                <DualProgress value={item.achievementRate} target={100} barColor={indicatorColor} />
+                                            </div>
+                                            <div className="flex items-center justify-end gap-2 font-semibold">
+                                                {item.isWorsened && <TrendingDown className="h-4 w-4 text-red-500" />}
+                                                <span style={{ color: indicatorColor }}>
+                                                    {item.achievementRate.toFixed(1)}%
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p className="font-bold">{item.businessType}</p>
+                                        <p>保费达成率: {item.achievementRate.toFixed(1)}%</p>
+                                        <p>时间进度达成率: {item.timeProgressRate.toFixed(1)}%</p>
+                                        <p>状态: {config.label}</p>
+                                        <hr className="my-1" />
+                                        <p>累计签单: {formatKpiValue(item.achieved, 'premium_written')} 万</p>
+                                        <p>年度目标: {formatKpiValue(item.target, 'premium_written')} 万</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        );
+                    })}
+                </div>
+            </TabsContent>
+            <TabsContent value="table">
+                <ChartTableView
+                    data={tableData}
+                    columns={['businessType' as KpiKey, 'premium_target' as KpiKey, 'premium_written' as KpiKey, 'premium_achievement_rate' as KpiKey]}
+                    defaultSortKey='premium_achievement_rate'
+                />
+            </TabsContent>
+        </Tabs>
     );
 };
 
@@ -222,36 +290,43 @@ const LossAnalysisTab = () => {
 }
 
 const PremiumAnalysisTab = () => {
-    const { processedData, analysisMode } = useDashboard();
+    const { processedData, analysisMode, premiumTargets } = useDashboard();
 
     const premiumProgressData: PremiumProgressByBiz[] = useMemo(() => {
-        const kpiId: KpiKey = 'premium_time_progress_achievement_rate';
-        const currentData = (analysisMode === 'pop' ? processedData?.popSummary : processedData?.summary)?.byBusinessType;
-        const previousData = processedData?.compareSummary?.byBusinessType;
+        const timeProgressKpiId: KpiKey = 'premium_time_progress_achievement_rate';
+        const currentData = (analysisMode === 'pop' ? processedData?.popSummary : processedData?.summary);
+        const previousData = processedData?.compareSummary;
 
         if (!currentData) return [];
-        const previousMap = new Map(previousData?.map(d => [d.businessType, d.kpis[kpiId]]));
+        const previousMap = new Map(previousData?.byBusinessType?.map(d => [d.businessType, d.kpis[timeProgressKpiId]]));
         
-        return currentData.map(d => {
-            const progressRate = d.kpis[kpiId];
-            const prevProgressRate = previousMap.get(d.businessType);
-            const isWorsened = prevProgressRate !== undefined ? progressRate < prevProgressRate : null;
+        return currentData.byBusinessType.map(d => {
+            const target = premiumTargets[d.businessType] || 0;
+            const achieved = d.kpis.premium_written;
+            const achievementRate = safeDivide(achieved, target) * 100;
+            const timeProgressRate = d.kpis[timeProgressKpiId];
+            const prevTimeProgressRate = previousMap.get(d.businessType);
+            const isWorsened = prevTimeProgressRate !== undefined ? timeProgressRate < prevTimeProgressRate : null;
+
             return {
                 businessType: d.businessType,
-                progressRate,
-                status: getPremiumProgressStatus(progressRate),
+                target,
+                achieved,
+                achievementRate,
+                timeProgressRate,
+                status: getPremiumProgressStatus(timeProgressRate),
                 isWorsened,
             }
-        }).sort((a, b) => b.progressRate - a.progressRate);
+        }).sort((a, b) => b.timeProgressRate - a.timeProgressRate);
 
-    }, [processedData, analysisMode]);
+    }, [processedData, analysisMode, premiumTargets]);
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <Card className="lg:col-span-1">
                 <CardHeader>
-                    <CardTitle>保费时间进度达成率概览</CardTitle>
-                    <CardDescription>按业务类型展示保费进度风险等级</CardDescription>
+                    <CardTitle>保费进度概览</CardTitle>
+                    <CardDescription>对比年度目标与当前累计签单保费</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <PremiumProgressOverview data={premiumProgressData} />

@@ -156,8 +156,8 @@ const LegendTable = ({ data, outerMetric, innerMetric, totals, onHover, onLeave 
             <div className="text-right">{innerMetric !== 'none' ? KPIS[innerMetric].name : ''}</div>
         </div>
         {data.map((d, index) => {
-            const outerPerc = outerMetric !== 'none' ? safeDivide(d.kpis[outerMetric], totals.outer) * 100 : 0;
-            const innerPerc = innerMetric !== 'none' ? safeDivide(d.kpis[innerMetric], totals.inner) * 100 : 0;
+            const outerPerc = outerMetric !== 'none' ? safeDivide(d.kpis[outerMetric] as number, totals.outer) * 100 : 0;
+            const innerPerc = innerMetric !== 'none' ? safeDivide(d.kpis[innerMetric] as number, totals.inner) * 100 : 0;
             
             const colorClass = (outerMetric !== 'none' && innerMetric !== 'none') 
                 ? getDynamicColorForDonutLegend(outerPerc, innerPerc, KPIS[outerMetric], KPIS[innerMetric]) 
@@ -193,16 +193,16 @@ export default function RatioChart({ outerMetric, innerMetric }: RatioChartProps
     if (!processedData || !processedData.byBusinessType || !sortMetric) return [];
     
     return [...processedData.byBusinessType]
-        .filter(d => (outerMetric !== 'none' && d.kpis[outerMetric] > 0) || (innerMetric !== 'none' && d.kpis[innerMetric] > 0))
+        .filter(d => (outerMetric !== 'none' && (d.kpis[outerMetric] as number) > 0) || (innerMetric !== 'none' && (d.kpis[innerMetric] as number) > 0))
         .map(d => ({ ...d, color: getDynamicColorByVCR(d.vcr) }))
-        .sort((a, b) => b.kpis[sortMetric as KpiKey] - a.kpis[sortMetric as KpiKey]);
+        .sort((a, b) => (b.kpis[sortMetric as KpiKey] as number) - (a.kpis[sortMetric as KpiKey] as number));
   }, [processedData, outerMetric, innerMetric, sortMetric]);
 
   const totals = useMemo(() => {
     if (!chartData || chartData.length === 0) return { outer: 0, inner: 0 };
     return chartData.reduce((acc, d) => {
-        if (outerMetric !== 'none') acc.outer += d.kpis[outerMetric];
-        if (innerMetric !== 'none') acc.inner += d.kpis[innerMetric];
+        if (outerMetric !== 'none') acc.outer += d.kpis[outerMetric] as number;
+        if (innerMetric !== 'none') acc.inner += d.kpis[innerMetric] as number;
         return acc;
     }, { outer: 0, inner: 0 });
   }, [chartData, outerMetric, innerMetric]);
