@@ -8,8 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useDashboard } from '@/hooks/use-dashboard';
 import { KPIS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
-import type { KpiKey } from '@/lib/types';
+import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import ChartTableView from './chart-table-view';
 
 const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
@@ -44,9 +46,15 @@ export default function BubbleChart() {
         y: d.kpis[yMetric],
         z: Math.max(d.kpis[zMetric], 0), // Size cannot be negative
         vcr: d.vcr,
+        kpis: d.kpis, // Pass all kpis for table view
         kpiKeys: { xKpi: xMetric, yKpi: yMetric, zKpi: zMetric }
     }));
   }, [processedData, xMetric, yMetric, zMetric]);
+
+  const tableColumns = useMemo(() => {
+    const activeMetrics = new Set(['businessType', xMetric, yMetric, zMetric, 'variable_cost_ratio']);
+    return Array.from(activeMetrics) as KpiKey[];
+  }, [xMetric, yMetric, zMetric]);
 
   return (
     <>
@@ -73,35 +81,52 @@ export default function BubbleChart() {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[400px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-              <XAxis 
-                type="number" 
-                dataKey="x" 
-                name={KPIS[xMetric].name} 
-                tickFormatter={(v) => formatKpiValue(v, xMetric, true)} 
-                tick={{ fontSize: 12 }} 
-                domain={['dataMin', 'dataMax']}
-              />
-              <YAxis 
-                type="number" 
-                dataKey="y" 
-                name={KPIS[yMetric].name} 
-                tickFormatter={(v) => formatKpiValue(v, yMetric, true)} 
-                tick={{ fontSize: 12 }}
-                domain={['dataMin', 'dataMax']}
-              />
-              <ZAxis type="number" dataKey="z" name={KPIS[zMetric].name} range={[100, 1000]} />
-              <Tooltip cursor={{ strokeDasharray: '3 3' }} content={<CustomTooltip />} />
-              <Scatter data={chartData}>
-                {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
-                ))}
-              </Scatter>
-            </ScatterChart>
-          </ResponsiveContainer>
-        </div>
+         <Tabs defaultValue="chart" className="w-full">
+            <div className="flex justify-end">
+                <TabsList>
+                    <TabsTrigger value="chart">图形视图</TabsTrigger>
+                    <TabsTrigger value="table">表格视图</TabsTrigger>
+                </TabsList>
+            </div>
+            <TabsContent value="chart">
+                <div className="h-[400px]">
+                <ResponsiveContainer width="100%" height="100%">
+                    <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
+                    <XAxis 
+                        type="number" 
+                        dataKey="x" 
+                        name={KPIS[xMetric].name} 
+                        tickFormatter={(v) => formatKpiValue(v, xMetric, true)} 
+                        tick={{ fontSize: 12 }} 
+                        domain={['dataMin', 'dataMax']}
+                    />
+                    <YAxis 
+                        type="number" 
+                        dataKey="y" 
+                        name={KPIS[yMetric].name} 
+                        tickFormatter={(v) => formatKpiValue(v, yMetric, true)} 
+                        tick={{ fontSize: 12 }}
+                        domain={['dataMin', 'dataMax']}
+                    />
+                    <ZAxis type="number" dataKey="z" name={KPIS[zMetric].name} range={[100, 1000]} />
+                    <Tooltip cursor={{ strokeDasharray: '3 3' }} content={<CustomTooltip />} />
+                    <Scatter data={chartData}>
+                        {chartData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
+                        ))}
+                    </Scatter>
+                    </ScatterChart>
+                </ResponsiveContainer>
+                </div>
+            </TabsContent>
+            <TabsContent value="table">
+                <ChartTableView 
+                    data={chartData.map(d => ({ businessType: d.businessType, kpis: d.kpis, vcr: d.vcr }))} 
+                    columns={tableColumns} 
+                    defaultSortKey={xMetric}
+                />
+            </TabsContent>
+        </Tabs>
       </CardContent>
     </>
   );

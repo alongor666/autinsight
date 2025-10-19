@@ -8,8 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useDashboard } from '@/hooks/use-dashboard';
 import { KPIS, DONUT_PARETO_KPI_IDS } from '@/lib/kpi-config';
 import { formatKpiValue, safeDivide } from '@/lib/data';
-import type { KpiKey } from '@/lib/types';
+import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import ChartTableView from './chart-table-view';
 
 const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
@@ -35,7 +37,12 @@ export default function ParetoChart() {
     if (!processedData) return [];
     
     const sorted = [...processedData.byBusinessType]
-        .map(d => ({ businessType: d.businessType, value: d.kpis[selectedKpi], vcr: d.vcr }))
+        .map(d => ({ 
+            businessType: d.businessType, 
+            value: d.kpis[selectedKpi], 
+            vcr: d.vcr,
+            kpis: d.kpis
+        }))
         .sort((a, b) => b.value - a.value);
 
     const total = sorted.reduce((sum, item) => sum + item.value, 0);
@@ -44,15 +51,26 @@ export default function ParetoChart() {
     let cumulative = 0;
     return sorted.map(item => {
         cumulative += item.value;
+        const cumulativePercentage = safeDivide(cumulative, total) * 100;
         return {
             ...item,
             kpiId: selectedKpi,
-            cumulativePercentage: safeDivide(cumulative, total) * 100,
+            cumulativePercentage,
+            kpis: { ...item.kpis, cumulativePercentage } // Add to kpis for table view
         };
     });
   }, [processedData, selectedKpi]);
 
   const kpi = KPIS[selectedKpi];
+  
+  const cumulativePercentageId = 'cumulativePercentage' as KpiKey;
+  KPIS[cumulativePercentageId] = { id: cumulativePercentageId, name: '累计占比', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '' };
+  
+  const tableData: ProcessedBusinessData[] = paretoData.map(d => ({
+      businessType: d.businessType,
+      kpis: d.kpis,
+      vcr: d.vcr,
+  }));
 
   return (
     <>
@@ -73,23 +91,40 @@ export default function ParetoChart() {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[400px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={paretoData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                <XAxis dataKey="businessType" tick={{ fontSize: 12 }} angle={-20} textAnchor="end" height={60} />
-                <YAxis yAxisId="left" orientation="left" stroke="hsl(var(--primary))" tickFormatter={v => formatKpiValue(v, selectedKpi, true)} />
-                <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--chart-2))" tickFormatter={v => `${v}%`} />
-                <Tooltip content={<CustomTooltip />} />
-                <Legend />
-                <Bar yAxisId="left" dataKey="value" name={kpi.name} barSize={20}>
-                    {paretoData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
-                    ))}
-                </Bar>
-                <Line yAxisId="right" type="monotone" dataKey="cumulativePercentage" name="累计占比" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={false} />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
+        <Tabs defaultValue="chart" className="w-full">
+            <div className="flex justify-end">
+                <TabsList>
+                    <TabsTrigger value="chart">图形视图</TabsTrigger>
+                    <TabsTrigger value="table">表格视图</TabsTrigger>
+                </TabsList>
+            </div>
+            <TabsContent value="chart">
+                <div className="h-[400px]">
+                <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={paretoData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                        <XAxis dataKey="businessType" tick={{ fontSize: 12 }} angle={-20} textAnchor="end" height={60} />
+                        <YAxis yAxisId="left" orientation="left" stroke="hsl(var(--primary))" tickFormatter={v => formatKpiValue(v, selectedKpi, true)} />
+                        <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--chart-2))" tickFormatter={v => `${v.toFixed(0)}%`} domain={[0, 100]} />
+                        <Tooltip content={<CustomTooltip />} />
+                        <Legend />
+                        <Bar yAxisId="left" dataKey="value" name={kpi.name} barSize={20}>
+                            {paretoData.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
+                            ))}
+                        </Bar>
+                        <Line yAxisId="right" type="monotone" dataKey="cumulativePercentage" name="累计占比" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={false} />
+                    </ComposedChart>
+                </ResponsiveContainer>
+                </div>
+            </TabsContent>
+            <TabsContent value="table">
+                <ChartTableView 
+                    data={tableData} 
+                    columns={['businessType' as KpiKey, selectedKpi, cumulativePercentageId]}
+                    defaultSortKey={selectedKpi}
+                />
+            </TabsContent>
+        </Tabs>
       </CardContent>
     </>
   );

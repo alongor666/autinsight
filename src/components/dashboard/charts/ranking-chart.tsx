@@ -8,8 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useDashboard } from '@/hooks/use-dashboard';
 import { KPIS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
-import type { KpiKey } from '@/lib/types';
+import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import ChartTableView from './chart-table-view';
 
 export default function RankingChart() {
   const { processedData } = useDashboard();
@@ -41,38 +43,55 @@ export default function RankingChart() {
         </div>
       </CardHeader>
       <CardContent>
-        <div style={{ height: `${chartHeight}px` }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart layout="vertical" data={sortedData} margin={{ top: 5, right: 50, left: 10, bottom: 5 }}>
-              <XAxis type="number" hide />
-              <YAxis 
-                type="category" 
-                dataKey="businessType" 
-                width={120}
-                tick={{ fontSize: 12 }} 
-                axisLine={false} 
-                tickLine={false}
-              />
-              <Tooltip
-                cursor={{ fill: 'hsl(var(--muted))' }}
-                formatter={(value: number) => [formatKpiValue(value, selectedKpi), KPIS[selectedKpi].name]}
-              />
-              <Bar dataKey={`kpis.${selectedKpi}`} radius={[0, 4, 4, 0]}>
-                {sortedData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
-                ))}
-                <LabelList 
-                    dataKey={`kpis.${selectedKpi}`}
-                    position="right" 
-                    offset={5}
-                    className="fill-foreground"
-                    fontSize={12}
-                    formatter={(value: number) => formatKpiValue(value, selectedKpi, false)}
+         <Tabs defaultValue="chart" className="w-full">
+            <div className="flex justify-end">
+                <TabsList>
+                    <TabsTrigger value="chart">图形视图</TabsTrigger>
+                    <TabsTrigger value="table">表格视图</TabsTrigger>
+                </TabsList>
+            </div>
+            <TabsContent value="chart">
+                <div style={{ height: `${chartHeight}px` }}>
+                <ResponsiveContainer width="100%" height="100%">
+                    <BarChart layout="vertical" data={sortedData} margin={{ top: 5, right: 50, left: 10, bottom: 5 }}>
+                    <XAxis type="number" hide />
+                    <YAxis 
+                        type="category" 
+                        dataKey="businessType" 
+                        width={120}
+                        tick={{ fontSize: 12 }} 
+                        axisLine={false} 
+                        tickLine={false}
+                    />
+                    <Tooltip
+                        cursor={{ fill: 'hsl(var(--muted))' }}
+                        formatter={(value: number) => [formatKpiValue(value, selectedKpi), KPIS[selectedKpi].name]}
+                    />
+                    <Bar dataKey={`kpis.${selectedKpi}`} radius={[0, 4, 4, 0]}>
+                        {sortedData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
+                        ))}
+                        <LabelList 
+                            dataKey={`kpis.${selectedKpi}`}
+                            position="right" 
+                            offset={5}
+                            className="fill-foreground"
+                            fontSize={12}
+                            formatter={(value: number) => formatKpiValue(value, selectedKpi, false)}
+                        />
+                    </Bar>
+                    </BarChart>
+                </ResponsiveContainer>
+                </div>
+            </TabsContent>
+            <TabsContent value="table">
+                <ChartTableView 
+                    data={sortedData} 
+                    columns={['businessType' as KpiKey, selectedKpi]}
+                    defaultSortKey={selectedKpi}
                 />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+            </TabsContent>
+        </Tabs>
       </CardContent>
     </>
   );

@@ -8,9 +8,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useDashboard } from '@/hooks/use-dashboard';
 import { KPIS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
-import type { KpiKey } from '@/lib/types';
+import type { KpiKey, TrendData, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
 import { CustomTooltip } from './custom-tooltip';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import ChartTableView from './chart-table-view';
 
 export default function TrendChart() {
   const { trendData, analysisMode } = useDashboard();
@@ -18,15 +20,24 @@ export default function TrendChart() {
 
   const kpi = KPIS[selectedKpi];
   const isRatioOrAverage = kpi.type === 'ratio' || kpi.type === 'average' || kpi.type === 'index';
-  const isAbsoluteValue = kpi.type === 'amount' || kpi.type === 'count' || kpi.type === 'average';
+  
+  const dataKey = analysisMode === 'pop' ? 'pop_kpis' : 'ytd_kpis';
 
   const chartData = useMemo(() => {
     return trendData?.map(d => ({
       periodLabel: d.periodLabel.replace('年第', '-W'),
-      value: d[analysisMode === 'pop' ? 'pop_kpis' : 'ytd_kpis'][selectedKpi],
+      value: d[dataKey][selectedKpi],
       ...d // Pass all data to tooltip
     })) || [];
-  }, [trendData, selectedKpi, analysisMode]);
+  }, [trendData, selectedKpi, dataKey]);
+
+  const tableData: ProcessedBusinessData[] = useMemo(() => {
+    return trendData?.map(d => ({
+        businessType: d.periodLabel, // Use period label as the "businessType" for the table rows
+        kpis: d[dataKey],
+        vcr: d.vcr,
+    })) || [];
+  }, [trendData, dataKey]);
 
   const ChartComponent = isRatioOrAverage ? LineChart : BarChart;
 
@@ -49,36 +60,53 @@ export default function TrendChart() {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[400px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <ChartComponent data={chartData} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
-              <XAxis dataKey="periodLabel" tick={{ fontSize: 12 }} />
-              <YAxis 
-                tickFormatter={(v) => formatKpiValue(v, selectedKpi, true)}
-                tick={{ fontSize: 12 }}
-                axisLine={false}
-              />
-              <Tooltip content={<CustomTooltip primaryKpi={selectedKpi} showExtraKpis={false} />} />
-              <Legend />
-              {isRatioOrAverage ? (
-                <Line type="monotone" dataKey="value" name={kpi.name} stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} />
-              ) : (
-                <Bar dataKey="value" name={kpi.name} fill="hsl(var(--primary))">
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
-                  ))}
-                   <LabelList
-                      dataKey="value"
-                      position="top"
-                      offset={5}
-                      className="fill-foreground text-xs"
-                      formatter={(value: number) => formatKpiValue(value, selectedKpi, false)}
-                  />
-                </Bar>
-              )}
-            </ChartComponent>
-          </ResponsiveContainer>
-        </div>
+        <Tabs defaultValue="chart" className="w-full">
+            <div className="flex justify-end">
+                <TabsList>
+                    <TabsTrigger value="chart">图形视图</TabsTrigger>
+                    <TabsTrigger value="table">表格视图</TabsTrigger>
+                </TabsList>
+            </div>
+            <TabsContent value="chart">
+                <div className="h-[400px]">
+                <ResponsiveContainer width="100%" height="100%">
+                    <ChartComponent data={chartData} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
+                    <XAxis dataKey="periodLabel" tick={{ fontSize: 12 }} />
+                    <YAxis 
+                        tickFormatter={(v) => formatKpiValue(v, selectedKpi, true)}
+                        tick={{ fontSize: 12 }}
+                        axisLine={false}
+                    />
+                    <Tooltip content={<CustomTooltip primaryKpi={selectedKpi} showExtraKpis={false} />} />
+                    <Legend />
+                    {isRatioOrAverage ? (
+                        <Line type="monotone" dataKey="value" name={kpi.name} stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} />
+                    ) : (
+                        <Bar dataKey="value" name={kpi.name} fill="hsl(var(--primary))">
+                        {chartData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
+                        ))}
+                        <LabelList
+                            dataKey="value"
+                            position="top"
+                            offset={5}
+                            className="fill-foreground text-xs"
+                            formatter={(value: number) => formatKpiValue(value, selectedKpi, false)}
+                        />
+                        </Bar>
+                    )}
+                    </ChartComponent>
+                </ResponsiveContainer>
+                </div>
+            </TabsContent>
+            <TabsContent value="table">
+                <ChartTableView 
+                    data={tableData}
+                    columns={['businessType' as KpiKey, selectedKpi]}
+                    defaultSortKey={selectedKpi}
+                />
+            </TabsContent>
+        </Tabs>
       </CardContent>
     </>
   );

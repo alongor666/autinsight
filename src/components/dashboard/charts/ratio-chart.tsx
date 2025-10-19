@@ -10,6 +10,9 @@ import { formatKpiValue, safeDivide } from '@/lib/data';
 import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR, getDynamicColorForDonutLegend } from '@/lib/colors';
 import { Info } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import ChartTableView from './chart-table-view';
+
 
 interface RatioChartProps {
     outerMetric: KpiKey | 'none';
@@ -144,14 +147,14 @@ const DonutChart = ({
     </ResponsiveContainer>
 );
 
-const LegendTable = ({ data, outerMetric, innerMetric, totals }: { data: (ProcessedBusinessData & { color: string })[], outerMetric: KpiKey | 'none', innerMetric: KpiKey | 'none', totals: { outer: number, inner: number } }) => (
+const LegendTable = ({ data, outerMetric, innerMetric, totals, onHover, onLeave }: { data: (ProcessedBusinessData & { color: string })[], outerMetric: KpiKey | 'none', innerMetric: KpiKey | 'none', totals: { outer: number, inner: number }, onHover: (index: number) => void, onLeave: () => void }) => (
      <div className="text-sm overflow-y-auto max-h-[400px]">
         <div className="grid grid-cols-3 gap-y-1 font-semibold mb-2 sticky top-0 bg-background py-1 border-b">
             <div>业务类型</div>
             <div className="text-right">{outerMetric !== 'none' ? KPIS[outerMetric].name : ''}</div>
             <div className="text-right">{innerMetric !== 'none' ? KPIS[innerMetric].name : ''}</div>
         </div>
-        {data.map((d) => {
+        {data.map((d, index) => {
             const outerPerc = outerMetric !== 'none' ? safeDivide(d.kpis[outerMetric], totals.outer) * 100 : 0;
             const innerPerc = innerMetric !== 'none' ? safeDivide(d.kpis[innerMetric], totals.inner) * 100 : 0;
             
@@ -160,7 +163,12 @@ const LegendTable = ({ data, outerMetric, innerMetric, totals }: { data: (Proces
                 : 'text-muted-foreground';
 
             return (
-                <div key={d.businessType} className="grid grid-cols-3 gap-x-2 items-center py-1.5 border-b border-border/50 last:border-b-0">
+                <div 
+                    key={d.businessType} 
+                    className="grid grid-cols-3 gap-x-2 items-center py-1.5 border-b border-border/50 last:border-b-0 rounded-md -mx-1 px-1"
+                    onMouseEnter={() => onHover(index)}
+                    onMouseLeave={onLeave}
+                >
                     <div className="flex items-center gap-2 truncate">
                         <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: d.color }} />
                         <span className="truncate" title={d.businessType}>{d.businessType}</span>
@@ -186,7 +194,7 @@ export default function RatioChart({ outerMetric, innerMetric }: RatioChartProps
     return [...processedData.byBusinessType]
         .filter(d => (outerMetric !== 'none' && d.kpis[outerMetric] > 0) || (innerMetric !== 'none' && d.kpis[innerMetric] > 0))
         .map(d => ({ ...d, color: getDynamicColorByVCR(d.vcr) }))
-        .sort((a, b) => b.kpis[sortMetric] - a.kpis[sortMetric]);
+        .sort((a, b) => b.kpis[sortMetric as KpiKey] - a.kpis[sortMetric as KpiKey]);
   }, [processedData, outerMetric, innerMetric, sortMetric]);
 
   const totals = useMemo(() => {
@@ -207,6 +215,13 @@ export default function RatioChart({ outerMetric, innerMetric }: RatioChartProps
   const onPieLeave = () => {
       setActiveIndex(null);
   };
+  
+  const tableColumns = useMemo(() => {
+      const metrics = new Set<KpiKey>();
+      if (outerMetric !== 'none') metrics.add(outerMetric);
+      if (innerMetric !== 'none') metrics.add(innerMetric);
+      return ['businessType' as KpiKey, ...Array.from(metrics)];
+  }, [outerMetric, innerMetric])
 
   return (
     <>
@@ -217,27 +232,51 @@ export default function RatioChart({ outerMetric, innerMetric }: RatioChartProps
             </div>
       </CardHeader>
       <CardContent>
-        {hasSelection ? (
-            <div className="h-[400px] grid grid-cols-2 gap-6 items-center">
-                <div className="h-full w-full">
-                   <DonutChart 
-                        data={chartData} 
-                        outerMetric={outerMetric} 
-                        innerMetric={innerMetric} 
-                        activeIndex={activeIndex}
-                        onPieEnter={onPieEnter}
-                        onPieLeave={onPieLeave}
-                    />
-                </div>
-                <LegendTable data={chartData} outerMetric={outerMetric} innerMetric={innerMetric} totals={totals} />
+       <Tabs defaultValue="chart" className="w-full">
+            <div className="flex justify-end">
+                <TabsList>
+                    <TabsTrigger value="chart">图形视图</TabsTrigger>
+                    <TabsTrigger value="table">表格视图</TabsTrigger>
+                </TabsList>
             </div>
-        ) : (
-            <div className="h-[400px] flex flex-col items-center justify-center text-center text-muted-foreground bg-muted/50 rounded-lg">
-                <Info className="w-12 h-12 mb-4 text-muted-foreground/50"/>
-                <p className="font-semibold text-lg text-card-foreground">请选择分析指标</p>
-                <p className="text-sm">请在图表右上角选择一个或两个指标来生成占比分析图。</p>
-            </div>
-        )}
+            <TabsContent value="chart">
+                {hasSelection ? (
+                    <div className="h-[400px] grid grid-cols-2 gap-6 items-center">
+                        <div className="h-full w-full">
+                        <DonutChart 
+                                data={chartData} 
+                                outerMetric={outerMetric} 
+                                innerMetric={innerMetric} 
+                                activeIndex={activeIndex}
+                                onPieEnter={onPieEnter}
+                                onPieLeave={onPieLeave}
+                            />
+                        </div>
+                        <LegendTable 
+                            data={chartData} 
+                            outerMetric={outerMetric} 
+                            innerMetric={innerMetric} 
+                            totals={totals}
+                            onHover={onPieEnter}
+                            onLeave={onPieLeave}
+                        />
+                    </div>
+                ) : (
+                    <div className="h-[400px] flex flex-col items-center justify-center text-center text-muted-foreground bg-muted/50 rounded-lg">
+                        <Info className="w-12 h-12 mb-4 text-muted-foreground/50"/>
+                        <p className="font-semibold text-lg text-card-foreground">请选择分析指标</p>
+                        <p className="text-sm">请在图表右上角选择一个或两个指标来生成占比分析图。</p>
+                    </div>
+                )}
+            </TabsContent>
+            <TabsContent value="table">
+                <ChartTableView 
+                    data={chartData} 
+                    columns={tableColumns}
+                    defaultSortKey={sortMetric ?? 'premium_written'}
+                />
+            </TabsContent>
+        </Tabs>
       </CardContent>
     </>
   );
