@@ -3,6 +3,9 @@
 
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { usePathname } from 'next/navigation';
+import { Suspense } from 'react';
+
 import { useDashboard } from '@/hooks/use-dashboard';
 import DashboardHeader from './dashboard-header';
 import GlobalFilters from './global-filters';
@@ -10,10 +13,12 @@ import KpiCardGrid from './kpi-grid';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { UploadCloud, AlertCircle } from 'lucide-react';
+import { UploadCloud, AlertCircle, Car } from 'lucide-react';
 import ThematicAnalysis from './thematic-analysis';
 import DashboardProvider from './dashboard-provider';
 import DashboardInitializer from './dashboard-initializer';
+import TargetsPageContent from '@/app/targets/page-content';
+
 
 const ChartsSection = dynamic(() => import('./charts/charts-section'), {
     ssr: false,
@@ -74,14 +79,47 @@ function LoadingScreen() {
     )
 }
 
+function PageLoading() {
+    return (
+        <div className="flex flex-col min-h-screen bg-secondary/50">
+            <header className="sticky top-0 z-40 flex items-center justify-between h-16 px-4 md:px-6 bg-background/80 backdrop-blur-sm border-b">
+                <div className="flex items-center gap-2">
+                    <Car className="h-6 w-6 text-primary" />
+                    <h1 className="text-xl font-semibold text-primary">InsurDash</h1>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Skeleton className="h-9 w-28" />
+                    <Skeleton className="h-9 w-28" />
+                </div>
+            </header>
+            <main className="flex-1 flex flex-col">
+                <div className="w-full max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-6">
+                    <Skeleton className="h-14 w-full" />
+                    <div className="space-y-4">
+                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4">
+                           {Array.from({ length: 16 }).map((_, i) => (
+                             <Skeleton key={i} className="h-28" />
+                           ))}
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    );
+}
+
 function DashboardContent() {
   const { status, error, activeView } = useDashboard();
+  const pathname = usePathname();
 
   const renderContent = () => {
     switch (status) {
         case 'loading':
             return <LoadingScreen />;
         case 'ready':
+             if (pathname === '/targets') {
+                return <TargetsPageContent />;
+            }
             return (
                 <div className="p-4 md:p-6 lg:p-8 space-y-6">
                     <GlobalFilters />
@@ -91,6 +129,9 @@ function DashboardContent() {
                 </div>
             );
         case 'initial':
+             if (pathname === '/targets') {
+                return <TargetsPageContent />;
+            }
             return <InitialScreen />;
         case 'error':
             return <ErrorScreen error={error} />;
@@ -115,12 +156,14 @@ function DashboardContent() {
   );
 }
 
-
+// This is the single entry point for client-side rendering
 export default function DashboardClient() {
     return (
         <DashboardProvider>
-            <DashboardInitializer />
-            <DashboardContent />
+            <Suspense fallback={<PageLoading />}>
+                <DashboardInitializer />
+                <DashboardContent />
+            </Suspense>
         </DashboardProvider>
-    )
+    );
 }
