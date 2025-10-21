@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Loader2, UploadCloud, FileText, Save, ArrowLeft, Download, AlertCircle, PlusCircle, Copy, Check, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { formatKpiValue, calculateTimeProgress, safeDivide, calculateKpis } from '@/lib/data';
@@ -259,11 +259,11 @@ export default function TargetsPageContent() {
                         <div className="space-y-8">
                             <div>
                                 <h3 className="text-lg font-semibold mb-3">目标编辑与分解</h3>
-                                <ScrollArea className="h-[450px] border rounded-md">
-                                    <Table>
+                                <ScrollArea className="h-[450px] w-full whitespace-nowrap rounded-md border">
+                                    <Table className="min-w-full">
                                         <TableHeader className="sticky top-0 bg-muted/50 z-10">
                                             <TableRow>
-                                                <TableHead className="w-[15%] min-w-[150px] sticky left-0 bg-muted/50">业务类型</TableHead>
+                                                <TableHead className="w-[15%] min-w-[150px] sticky left-0 bg-muted/50 z-20">业务类型</TableHead>
                                                 <TableHead className="text-right">微调目标 (万)</TableHead>
                                                 <TableHead className="text-right">年初目标 (万)</TableHead>
                                                 <TableHead className="text-right">已达成 (万)</TableHead>
@@ -289,7 +289,7 @@ export default function TargetsPageContent() {
                                                 return (
                                                     <React.Fragment key={bt}>
                                                         <TableRow className={isOverall ? 'bg-secondary font-bold' : ''}>
-                                                            <TableCell className="font-semibold sticky left-0 bg-background">{bt}</TableCell>
+                                                            <TableCell className="font-semibold sticky left-0 bg-background z-10">{bt}</TableCell>
                                                             <TableCell className="text-right">
                                                                 <Input
                                                                     id={`target-input-${bt}`} type="number" value={adjustedTarget || ''}
@@ -315,7 +315,7 @@ export default function TargetsPageContent() {
                                                         </TableRow>
                                                          {isOverall && (
                                                             <TableRow className="bg-muted/30">
-                                                                <TableCell className="font-semibold text-muted-foreground pl-8 sticky left-0 bg-muted/30">子业务线汇总</TableCell>
+                                                                <TableCell className="font-semibold text-muted-foreground pl-8 sticky left-0 bg-muted/30 z-10">子业务线汇总</TableCell>
                                                                 <TableCell className="text-right font-bold">{formatKpiValue(sumOfSubTargets, 'annual_premium_target')}</TableCell>
                                                                 <TableCell colSpan={6} className={cn("text-right font-semibold pr-4", Math.abs(difference) > 0.01 && "text-destructive")}>
                                                                     {Math.abs(difference) > 0.01 ? (
@@ -334,6 +334,7 @@ export default function TargetsPageContent() {
                                             })}
                                         </TableBody>
                                     </Table>
+                                    <ScrollBar orientation="horizontal" />
                                 </ScrollArea>
                             </div>
                            
