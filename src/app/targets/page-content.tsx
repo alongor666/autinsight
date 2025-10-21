@@ -34,25 +34,27 @@ export default function TargetsPageContent() {
     
     const { initialVersionId, versions } = premiumTargetState;
 
+    const activeVersion = useMemo(() => versions.find(v => v.id === activeVersionId), [versions, activeVersionId]);
     const initialVersion = useMemo(() => versions.find(v => v.id === initialVersionId), [versions, initialVersionId]);
 
-    const sortedBusinessTypes = useMemo(() => 
-        [...new Set(['车险整体', ...businessTypes, ...Object.keys(editableTargets), ...(initialVersion ? Object.keys(initialVersion.targets) : [])])]
-            .sort((a, b) => a === '车险整体' ? -1 : b === '车险整体' ? 1 : a.localeCompare(b)),
-        [editableTargets, businessTypes, initialVersion]
-    );
+    const sortedBusinessTypes = useMemo(() => {
+        const allKeys = new Set(['车险整体', ...businessTypes]);
+        versions.forEach(v => {
+            Object.keys(v.targets).forEach(key => allKeys.add(key));
+        });
+        return Array.from(allKeys).sort((a, b) => a === '车险整体' ? -1 : b === '车险整体' ? 1 : a.localeCompare(b));
+    }, [businessTypes, versions]);
+
 
     useEffect(() => {
-        const activeVersion = versions.find(v => v.id === activeVersionId);
         if (activeVersion) {
-            const initialTargets: PremiumTarget = {};
-            // Use a comprehensive set of business types to build the editable object
+            const newEditableTargets: PremiumTarget = {};
             sortedBusinessTypes.forEach(bt => {
-                initialTargets[bt] = activeVersion.targets[bt] || 0;
+                newEditableTargets[bt] = activeVersion.targets[bt] || 0;
             });
-            setEditableTargets(initialTargets);
+            setEditableTargets(newEditableTargets);
         }
-    }, [activeVersionId, sortedBusinessTypes, versions]);
+    }, [activeVersion, sortedBusinessTypes]);
 
     const ytdData = useMemo(() => {
         if (!processedData) return { overall: 0, byBusiness: new Map<string, number>() };
@@ -287,7 +289,7 @@ export default function TargetsPageContent() {
                                                 return (
                                                     <React.Fragment key={bt}>
                                                         <TableRow className={isOverall ? 'bg-secondary font-bold' : ''}>
-                                                            <TableCell className="font-semibold sticky left-0 bg-card sm:bg-transparent">{bt}</TableCell>
+                                                            <TableCell className="font-semibold sticky left-0 bg-background">{bt}</TableCell>
                                                             <TableCell className="text-right">
                                                                 <Input
                                                                     id={`target-input-${bt}`} type="number" value={adjustedTarget || ''}

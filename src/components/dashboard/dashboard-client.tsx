@@ -89,6 +89,7 @@ function DashboardContent() {
                 </div>
             );
         case 'initial':
+             // Always allow access to targets page, even with no data.
              if (activeView === 'targets') {
                 return <TargetsPageContent />;
              }
