@@ -4,33 +4,64 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
-import type { AnalysisMode, ActiveView } from '@/lib/types';
+import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState } from '@/lib/types';
+import { extractFilterOptions, loadPremiumTargets } from '@/lib/data';
+import { useToast } from '@/hooks/use-toast';
+
 
 /**
- * A client-side component responsible for initializing the dashboard state
- * from URL search parameters. It acts as a bridge between the URL and the
- * DashboardContext.
+ * A client-side component responsible for all client-side effects,
+ * like loading data from localStorage and syncing URL params.
+ * It acts as a bridge between the browser environment and the pure DashboardContext.
  */
 export default function DashboardInitializer() {
-  const { initializeFromUrl, status } = useDashboard();
+  const { initialize, status } = useDashboard();
   const searchParams = useSearchParams();
+  const { toast } = useToast();
 
   useEffect(() => {
-    // This effect runs only once when the component mounts and the dashboard status is 'loading'.
-    // It reads the URL and passes the parameters to the context to initialize the state.
-    if (status === 'loading') {
+    // This effect runs only once when the component mounts.
+    // It is responsible for the initial data loading from localStorage.
+    if (status !== 'initial') return;
+
+    try {
+      const storedDataString = localStorage.getItem('insurDashData');
+      const loadedTargetState = loadPremiumTargets();
+      
+      let rawData: RawBusinessData[] | null = null;
+      if (storedDataString) {
+        const storedData = JSON.parse(storedDataString);
+        const data: RawBusinessData[] = storedData.data;
+        if (data && Array.isArray(data) && data.length > 0) {
+           rawData = data;
+        }
+      }
+      
       const params = {
         p: searchParams.get('p') || undefined,
         cp: searchParams.get('cp') || undefined,
         m: (searchParams.get('m') as AnalysisMode) || undefined,
         bt: searchParams.getAll('bt') || undefined,
-        view: (searchParams.get('view') as ActiveView) || undefined,
+        view: (searchParams.get('view') as ActiveView) || 'kpi',
       };
-      initializeFromUrl(params);
+      
+      // Initialize the provider with all data found
+      initialize(rawData, loadedTargetState, params);
+
+    } catch (e) {
+      console.error("Failed to load or parse data from localStorage", e);
+      localStorage.removeItem('insurDashData');
+      toast({
+        variant: 'destructive',
+        title: '数据加载失败',
+        description: '无法加载本地数据，它可能已损坏。请尝试重新上传。'
+      })
+      // If something fails, we still initialize, but with null data.
+      initialize(null, loadPremiumTargets(), {});
     }
-    // We ONLY want this to run when the status changes to loading.
-    // The initializeFromUrl function is memoized with useCallback in the provider.
-  }, [status, initializeFromUrl, searchParams]);
+  // We ONLY want this to run once on mount.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // This component does not render anything to the DOM.
   return null;

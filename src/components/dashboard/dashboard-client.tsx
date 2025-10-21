@@ -1,10 +1,8 @@
 // src/components/dashboard/dashboard-client.tsx
 "use client";
 
-import Link from 'next/link';
-import dynamic from 'next/dynamic';
-import { usePathname } from 'next/navigation';
 import { Suspense, useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 
 import { useDashboard } from '@/hooks/use-dashboard';
 import DashboardHeader from './dashboard-header';
@@ -18,21 +16,9 @@ import ThematicAnalysis from './thematic-analysis';
 import DashboardProvider from './dashboard-provider';
 import DashboardInitializer from './dashboard-initializer';
 import TargetsPageContent from '@/app/targets/page-content';
+import ChartsSection from './charts/charts-section';
+import Link from 'next/link';
 
-
-const ChartsSection = dynamic(() => import('./charts/charts-section'), {
-    ssr: false,
-    loading: () => (
-        <Card>
-            <CardHeader>
-                <Skeleton className="h-10 w-1/2" />
-            </CardHeader>
-            <CardContent>
-                <Skeleton className="h-96" />
-            </CardContent>
-        </Card>
-    ),
-});
 
 function InitialScreen() {
     return (
@@ -74,7 +60,12 @@ function LoadingScreen() {
     return (
         <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
             <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-[550px] w-full" />
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4">
+                {Array.from({ length: 16 }).map((_, i) => (
+                    <Skeleton key={i} className="h-28" />
+                ))}
+            </div>
+            <Skeleton className="h-96 w-full" />
         </div>
     )
 }
@@ -110,28 +101,26 @@ function PageLoading() {
 
 function DashboardContent() {
   const { status, error, activeView } = useDashboard();
-  const pathname = usePathname();
-
+  
   const renderContent = () => {
     switch (status) {
         case 'loading':
             return <LoadingScreen />;
         case 'ready':
-             if (pathname === '/targets') {
-                return <TargetsPageContent />;
-            }
             return (
                 <div className="p-4 md:p-6 lg:p-8 space-y-6">
                     <GlobalFilters />
                     {activeView === 'kpi' && <KpiCardGrid />}
                     {activeView === 'thematic' && <ThematicAnalysis />}
                     {activeView === 'multi-dimensional' && <ChartsSection />}
+                    {activeView === 'targets' && <TargetsPageContent />}
                 </div>
             );
         case 'initial':
-             if (pathname === '/targets') {
+             // Even in initial state, allow target management
+             if (activeView === 'targets') {
                 return <TargetsPageContent />;
-            }
+             }
             return <InitialScreen />;
         case 'error':
             return <ErrorScreen error={error} />;
@@ -158,22 +147,14 @@ function DashboardContent() {
 
 // This is the single entry point for client-side rendering
 export default function DashboardClient() {
-    const [isMounted, setIsMounted] = useState(false);
-
-    useEffect(() => {
-        setIsMounted(true);
-    }, []);
-
-    if (!isMounted) {
-        return <PageLoading />;
-    }
-
     return (
         <DashboardProvider>
+            {/* Suspense is crucial for allowing client-side hooks in Initializer to run
+                without causing hydration errors with server-rendered content. */}
             <Suspense fallback={<PageLoading />}>
                 <DashboardInitializer />
-                <DashboardContent />
             </Suspense>
+            <DashboardContent />
         </DashboardProvider>
     );
 }

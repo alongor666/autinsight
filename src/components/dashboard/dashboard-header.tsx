@@ -22,6 +22,15 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 export default function DashboardHeader() {
   const { reset, status, activeView, setActiveView } = useDashboard();
 
+  const handleTabChange = (value: string) => {
+    // Prevent navigating away from targets view if data is not ready,
+    // but allow navigating *to* targets view anytime.
+    if (status !== 'ready' && value !== 'targets') {
+        return;
+    }
+    setActiveView(value as any);
+  }
+
   return (
     <header className="sticky top-0 z-40 flex items-center justify-between h-16 px-4 md:px-6 bg-background/80 backdrop-blur-sm border-b">
       <div className="flex items-center gap-2">
@@ -29,25 +38,18 @@ export default function DashboardHeader() {
         <h1 className="text-lg font-semibold text-primary hidden sm:block">车险25保单成本概况</h1>
       </div>
       
-      {status === 'ready' && (
-        <div className="absolute left-1/2 -translate-x-1/2">
-            <Tabs value={activeView} onValueChange={(v) => setActiveView(v as any)} className="w-full">
-                <TabsList>
-                    <TabsTrigger value="kpi">KPI看板</TabsTrigger>
-                    <TabsTrigger value="thematic">专题分析</TabsTrigger>
-                    <TabsTrigger value="multi-dimensional">多维分析</TabsTrigger>
-                </TabsList>
-            </Tabs>
-        </div>
-      )}
+      <div className="absolute left-1/2 -translate-x-1/2">
+          <Tabs value={activeView} onValueChange={handleTabChange} className="w-full">
+              <TabsList>
+                  <TabsTrigger value="kpi" disabled={status !== 'ready'}>KPI看板</TabsTrigger>
+                  <TabsTrigger value="thematic" disabled={status !== 'ready'}>专题分析</TabsTrigger>
+                  <TabsTrigger value="multi-dimensional" disabled={status !== 'ready'}>多维分析</TabsTrigger>
+                  <TabsTrigger value="targets">目标管理</TabsTrigger>
+              </TabsList>
+          </Tabs>
+      </div>
 
       <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" asChild>
-          <Link href="/targets">
-            <Target className="mr-2 h-4 w-4" />
-            目标管理
-          </Link>
-        </Button>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="ghost" size="sm" disabled={status === 'initial'}>

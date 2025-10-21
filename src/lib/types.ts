@@ -94,7 +94,7 @@ export interface TrendData {
 }
 
 export type AnalysisMode = 'ytd' | 'pop' | 'comparison';
-export type ActiveView = 'kpi' | 'thematic' | 'multi-dimensional';
+export type ActiveView = 'kpi' | 'thematic' | 'multi-dimensional' | 'targets';
 
 
 export interface DashboardState {
@@ -121,7 +121,11 @@ export interface DashboardActions {
   setActiveView: (view: ActiveView) => void;
   reset: () => void;
   setPremiumTargetState: (state: PremiumTargetState) => void;
-  initializeFromUrl: (params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView }) => void;
+  initialize: (
+    rawData: RawBusinessData[] | null,
+    targetState: PremiumTargetState,
+    params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView }
+  ) => void;
 }
 
 // =================================================================
