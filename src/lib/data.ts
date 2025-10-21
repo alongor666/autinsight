@@ -1,3 +1,4 @@
+
 // src/lib/data.ts
 
 import { KPIS } from "./kpi-config";
@@ -136,7 +137,8 @@ const recalculateAllKpisFromPopTotals = (
     const initial_premium_achievement_rate_ytd = safeDivide(ytdTotals.premium_written, initialAnnualPremiumTarget) * 100;
     const initial_premium_gap = (initialAnnualPremiumTarget * (time_progress / 100)) - ytdTotals.premium_written;
 
-    const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, ytdTotals.avg_premium_per_policy);
+    // CRITICAL FIX: Use the recalculated avg_premium_per_policy for this PoP scope, not the YTD one.
+    const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, avg_premium_per_policy);
     const weeklyPolicyPlan = safeDivide(annual_policy_count_target, 50);
     const policy_count_time_progress_achievement_rate = safeDivide(p.policy_count, weeklyPolicyPlan) * 100;
     const policy_count_achievement_rate_ytd = safeDivide(ytdTotals.policy_count, annual_policy_count_target) * 100;
@@ -381,6 +383,7 @@ export const processDashboardData = (
     
     const prev2PeriodId = periods[currentIdx + 2]?.id;
 
+    // Boundary condition: If there's not enough data for PoP comparison, return an empty summary for comparison
     if (!prev2PeriodId) {
        const emptyKpis = Object.fromEntries(Object.keys(currentPopSummary.kpis).map(k => [k, 0])) as KpiValues;
        const emptySummary = { ...currentPopSummary, kpis: emptyKpis, byBusinessType: [] };
@@ -620,14 +623,39 @@ export const loadPremiumTargets = (): PremiumTargetState => {
     }
     // Return a default structure if nothing is found or data is malformed
     const defaultVersionId = uuidv4();
+    const defaultTargets: PremiumTarget = {
+      "车险整体": 43100,
+      "10吨以上-普货": 450,
+      "10吨以上-牵引": 2100,
+      "1吨以上非营业货车": 1000,
+      "1吨以下非营业货车": 1600,
+      "2-9吨营业货车": 600,
+      "2吨以下营业货车": 1500,
+      "9-10吨营业货车": 250,
+      "出租车": 100,
+      "非营业客车旧车非过户": 27000,
+      "非营业客车旧车过户车": 4000,
+      "非营业客车新车": 1400,
+      "摩托车": 1700,
+      "其他": 100,
+      "特种车": 100,
+      "网约车": 300,
+      "自卸": 900
+    };
+    
     return {
         versions: [{
             id: defaultVersionId,
             name: `默认目标 (${new Date().toLocaleDateString()})`,
             createdAt: new Date().toISOString(),
-            targets: {}
+            targets: defaultTargets
         }],
         activeVersionId: defaultVersionId,
         initialVersionId: null, // Initially no locked target
     };
 };
+
+
+    
+
+    
