@@ -48,30 +48,28 @@ export default function DashboardHeader() {
             目标管理
           </Link>
         </Button>
-        {status !== 'initial' && (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="sm">
-                <RotateCcw className="mr-2 h-4 w-4" />
-                清除数据
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>确认清除数据？</AlertDialogTitle>
-                <AlertDialogDescription>
-                  此操作将从您的浏览器中永久删除已上传的数据。您之后将需要重新上传文件才能继续使用仪表盘。
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>取消</AlertDialogCancel>
-                <AlertDialogAction onClick={reset} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                  确认清除
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        )}
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="ghost" size="sm" disabled={status === 'initial'}>
+              <RotateCcw className="mr-2 h-4 w-4" />
+              清除数据
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>确认清除数据？</AlertDialogTitle>
+              <AlertDialogDescription>
+                此操作将从您的浏览器中永久删除已上传的数据和所有目标版本。您之后将需要重新上传文件才能继续使用仪表盘。
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>取消</AlertDialogCancel>
+              <AlertDialogAction onClick={reset} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                确认清除
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <Button variant="outline" size="sm" asChild>
           <Link href="/upload">
             <FileUp className="mr-2 h-4 w-4" />
