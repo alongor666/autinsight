@@ -236,8 +236,8 @@ export default function RatioChart({ outerMetric, innerMetric }: RatioChartProps
        <Tabs defaultValue="chart" className="w-full">
             <div className="flex justify-end">
                 <TabsList>
-                    <TabsTrigger value="chart">图形视图</TabsTrigger>
-                    <TabsTrigger value="table">表格视图</TabsTrigger>
+                    <TabsTrigger value="chart">动态图</TabsTrigger>
+                    <TabsTrigger value="table">数据表</TabsTrigger>
                 </TabsList>
             </div>
             <TabsContent value="chart">

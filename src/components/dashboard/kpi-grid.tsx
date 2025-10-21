@@ -55,7 +55,7 @@ export default function KpiCardGrid() {
                 <h2 className="text-xl font-bold tracking-tight">核心指标看板</h2>
                 <TabsList>
                     <TabsTrigger value="card">卡片视图</TabsTrigger>
-                    <TabsTrigger value="table">表格视图</TabsTrigger>
+                    <TabsTrigger value="table">数据表</TabsTrigger>
                 </TabsList>
             </div>
             <TabsContent value="card">

@@ -53,7 +53,7 @@ const TargetChart = ({ data }: { data: any[] }) => {
         }));
     };
     
-    const chartHeight = sortedData.length * 40 + 80;
+    const chartHeight = sortedData.length * 40 + 100;
 
     return (
         <div className="w-full space-y-4">
@@ -75,10 +75,10 @@ const TargetChart = ({ data }: { data: any[] }) => {
                     <ComposedChart
                         layout="vertical"
                         data={sortedData}
-                        margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
+                        margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
                     >
-                        <XAxis type="number" yAxisId="left" orientation="bottom" stroke="hsl(var(--primary))" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} />
-                        <XAxis type="number" yAxisId="right" orientation="top" stroke="hsl(var(--chart-2))" label={{ value: '达成率 (%)', position: 'insideTop', offset: -5 }} tickFormatter={(v) => `${v.toFixed(0)}%`} />
+                        <XAxis type="number" yAxisId="left" orientation="bottom" stroke="hsl(var(--foreground))" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} />
+                        <XAxis type="number" yAxisId="right" orientation="top" stroke="hsl(var(--foreground))" label={{ value: '达成率 (%)', position: 'insideTop', offset: -5 }} tickFormatter={(v) => `${v.toFixed(0)}%`} />
                         <YAxis dataKey="businessType" type="category" width={150} tick={{ fontSize: 12 }} />
                         <Tooltip
                             contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
@@ -93,8 +93,8 @@ const TargetChart = ({ data }: { data: any[] }) => {
                         {seriesVisibility.initialTarget && <Bar xAxisId="left" dataKey="initialTarget" name="年初目标" fill="hsl(var(--chart-3))" />}
                         {seriesVisibility.adjustedTarget && <Bar xAxisId="left" dataKey="adjustedTarget" name="微调目标" fill="hsl(var(--chart-2))" />}
                         {seriesVisibility.achievedValue && <Bar xAxisId="left" dataKey="achievedValue" name="已达成" fill="hsl(var(--chart-1))" />}
-                        {seriesVisibility.initialAchievementRate && <Line xAxisId="right" type="monotone" dataKey="initialAchievementRate" name="年初达成率" stroke="#ff7300" strokeWidth={2} />}
-                        {seriesVisibility.adjustedAchievementRate && <Line xAxisId="right" type="monotone" dataKey="adjustedAchievementRate" name="微调达成率" stroke="#387908" strokeWidth={2} />}
+                        {seriesVisibility.initialAchievementRate && <Line xAxisId="right" type="monotone" dataKey="initialAchievementRate" name="年初目标达成率" stroke="hsl(var(--chart-4))" strokeWidth={2} />}
+                        {seriesVisibility.adjustedAchievementRate && <Line xAxisId="right" type="monotone" dataKey="adjustedAchievementRate" name="微调目标达成率" stroke="hsl(var(--chart-5))" strokeWidth={2} />}
                     </ComposedChart>
                 </ResponsiveContainer>
             </div>
@@ -441,7 +441,7 @@ export default function TargetsPageContent() {
                         <CardTitle>年度保费目标管理</CardTitle>
                     </div>
                     <CardDescription>
-                        在此处设置、切换和版本化管理各业务类型的年度保费目标。支持导入、导出CSV，并可锁定“年初目标”进行对比分析。
+                        在此处设置、切换和版本化管理各业务类型的年度保费目标。这些目标将用于计算“保费时间进度达成率”。
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -463,8 +463,8 @@ export default function TargetsPageContent() {
                                     <div className="flex justify-between items-center mb-4">
                                         <h3 className="text-lg font-semibold">目标编辑与分解</h3>
                                         <TabsList>
-                                            <TabsTrigger value="table"><List className="mr-2 h-4 w-4" />表格视图</TabsTrigger>
-                                            <TabsTrigger value="chart"><BarChart2 className="mr-2 h-4 w-4" />图形视图</TabsTrigger>
+                                            <TabsTrigger value="table"><List className="mr-2 h-4 w-4" />数据表</TabsTrigger>
+                                            <TabsTrigger value="chart"><BarChart2 className="mr-2 h-4 w-4" />动态图</TabsTrigger>
                                         </TabsList>
                                     </div>
                                     <TabsContent value="table" className="relative border rounded-md">
