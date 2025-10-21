@@ -53,7 +53,7 @@ const TargetChart = ({ data }: { data: any[] }) => {
         }));
     };
     
-    const chartHeight = sortedData.length * 40 + 100;
+    const chartHeight = sortedData.length * 40 + 120; // Increased height for legend
 
     return (
         <div className="w-full space-y-4">
@@ -124,17 +124,15 @@ const StickyCell = ({ className, children }: { className?: string, children: Rea
 );
 
 const FixedHeaderTable = ({ 
-    sortedBusinessTypes, 
-    editableTargets, 
-    initialVersion, 
-    ytdData, 
-    sumOfSubTargets, 
-    totalTarget,
-    difference,
     handleTargetChange, 
-    handleKeyDown 
+    handleKeyDown,
+    editableTargets,
+    initialVersion,
+    ytdData,
+    sumOfSubTargets,
 }: any) => {
     const overallData = getRowData('车险整体', editableTargets, initialVersion, ytdData, sumOfSubTargets);
+    const difference = overallData.adjustedTarget - sumOfSubTargets;
     
     return (
         <Table className="min-w-full border-b">
@@ -227,14 +225,9 @@ export default function TargetsPageContent() {
 
     useEffect(() => {
         if (activeVersion) {
-            const newEditableTargets: PremiumTarget = {};
-            newEditableTargets['车险整体'] = activeVersion.targets['车险整体'] || 0;
-            sortedBusinessTypes.forEach(bt => {
-                newEditableTargets[bt] = activeVersion.targets[bt] || 0;
-            });
-            setEditableTargets(newEditableTargets);
+            setEditableTargets(activeVersion.targets || {});
         }
-    }, [activeVersion, sortedBusinessTypes]);
+    }, [activeVersion]);
 
     const ytdData = useMemo(() => {
         if (!processedData) return { overall: 0, byBusiness: new Map<string, number>() };
@@ -401,13 +394,11 @@ export default function TargetsPageContent() {
     
     const { getRootProps, getInputProps } = useDropzone({ onDrop, accept: { 'text/csv': ['.csv'] }, noClick: true, noKeyboard: true });
 
-    const { totalTarget, sumOfSubTargets, difference } = useMemo(() => {
-        const totalTargetVal = editableTargets['车险整体'] || 0;
-        const sumOfSubTargetsVal = Object.entries(editableTargets).reduce((sum, [key, value]) => {
+    const sumOfSubTargets = useMemo(() => {
+        return Object.entries(editableTargets).reduce((sum, [key, value]) => {
             if (key !== '车险整体') return sum + (value || 0);
             return sum;
         }, 0);
-        return { totalTarget: totalTargetVal, sumOfSubTargets: sumOfSubTargetsVal, difference: totalTargetVal - sumOfSubTargetsVal };
     }, [editableTargets]);
 
     const chartData = useMemo(() => {
@@ -470,15 +461,12 @@ export default function TargetsPageContent() {
                                     <TabsContent value="table" className="relative border rounded-md">
                                         <div className="w-full">
                                             <FixedHeaderTable 
-                                                sortedBusinessTypes={sortedBusinessTypes}
+                                                handleTargetChange={handleTargetChange}
+                                                handleKeyDown={handleKeyDown}
                                                 editableTargets={editableTargets}
                                                 initialVersion={initialVersion}
                                                 ytdData={ytdData}
                                                 sumOfSubTargets={sumOfSubTargets}
-                                                totalTarget={totalTarget}
-                                                difference={difference}
-                                                handleTargetChange={handleTargetChange}
-                                                handleKeyDown={handleKeyDown}
                                             />
                                             <ScrollArea className="h-[450px] w-full whitespace-nowrap">
                                                 <Table className="min-w-full">
