@@ -23,7 +23,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 export default function TargetsPageContent() {
     const router = useRouter();
-    const { businessTypes, premiumTargetState, setPremiumTargetState, processedData, currentPeriodId } = useDashboard();
+    const { businessTypes, premiumTargetState, setPremiumTargetState, processedData, currentPeriodId, setActiveView } = useDashboard();
     
     const [activeVersionId, setActiveVersionId] = useState<string | null>(premiumTargetState.activeVersionId);
     const [editableTargets, setEditableTargets] = useState<PremiumTarget>({});
@@ -69,7 +69,7 @@ export default function TargetsPageContent() {
             v.id === activeVersionId ? { ...v, targets: editableTargets } : v
         );
         setPremiumTargetState({ ...premiumTargetState, versions: newVersions });
-        router.push('/');
+        setActiveView('kpi');
     };
     
     const handleSaveAsNewVersion = () => {
@@ -141,17 +141,11 @@ export default function TargetsPageContent() {
     const hasDataToConfigure = Object.keys(editableTargets).length > 0;
 
     return (
-        <div className="container mx-auto p-4 md:p-8">
+        <div className="space-y-6">
             <Card className="max-w-7xl mx-auto">
                 <CardHeader>
                     <div className="flex justify-between items-center">
                         <CardTitle>年度保费目标管理</CardTitle>
-                        <Button variant="ghost" asChild>
-                            <Link href="/">
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                返回仪表盘
-                            </Link>
-                        </Button>
                     </div>
                     <CardDescription>
                         在此处设置、切换和版本化管理各业务类型的年度保费目标。这些目标将用于计算“保费时间进度达成率”。
