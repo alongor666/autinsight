@@ -38,23 +38,39 @@ export default function TargetsPageContent() {
     const initialVersion = useMemo(() => versions.find(v => v.id === initialVersionId), [versions, initialVersionId]);
 
     const sortedBusinessTypes = useMemo(() => {
-        const allKeys = new Set(['车险整体', ...businessTypes]);
+        const allKeys = new Set<string>();
+        // Add keys from businessTypes which is the master list from raw data
+        businessTypes.forEach(key => allKeys.add(key));
+        // Add keys from all target versions to ensure nothing is missed
         versions.forEach(v => {
             Object.keys(v.targets).forEach(key => allKeys.add(key));
         });
-        return Array.from(allKeys).sort((a, b) => a === '车险整体' ? -1 : b === '车险整体' ? 1 : a.localeCompare(b));
+        // Ensure '车险整体' is always present
+        allKeys.add('车险整体');
+        
+        const sortedArray = Array.from(allKeys);
+
+        // Sort with '车险整体' at the top, then alphabetically
+        return sortedArray.sort((a, b) => {
+            if (a === '车险整体') return -1;
+            if (b === '车险整体') return 1;
+            return a.localeCompare(b);
+        });
     }, [businessTypes, versions]);
 
 
     useEffect(() => {
         if (activeVersion) {
             const newEditableTargets: PremiumTarget = {};
+            // Use stable sortedBusinessTypes to initialize
             sortedBusinessTypes.forEach(bt => {
                 newEditableTargets[bt] = activeVersion.targets[bt] || 0;
             });
             setEditableTargets(newEditableTargets);
         }
-    }, [activeVersion, sortedBusinessTypes]);
+    // Omit sortedBusinessTypes from deps to break loop. It's derived from stable sources.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeVersion]);
 
     const ytdData = useMemo(() => {
         if (!processedData) return { overall: 0, byBusiness: new Map<string, number>() };
@@ -261,16 +277,16 @@ export default function TargetsPageContent() {
                                 <h3 className="text-lg font-semibold mb-3">目标编辑与分解</h3>
                                 <ScrollArea className="h-[450px] w-full whitespace-nowrap rounded-md border">
                                     <Table className="min-w-full">
-                                        <TableHeader className="sticky top-0 bg-muted/50 z-10">
+                                        <TableHeader className="sticky top-0 bg-background z-30">
                                             <TableRow>
-                                                <TableHead className="w-[15%] min-w-[150px] sticky left-0 bg-muted/50 z-20">业务类型</TableHead>
-                                                <TableHead className="text-right">微调目标 (万)</TableHead>
-                                                <TableHead className="text-right">年初目标 (万)</TableHead>
-                                                <TableHead className="text-right">已达成 (万)</TableHead>
-                                                <TableHead className="text-right">微调缺口 (万)</TableHead>
-                                                <TableHead className="text-right">年初缺口 (万)</TableHead>
-                                                <TableHead className="text-right">微调达成率</TableHead>
-                                                <TableHead className="text-right">年初达成率</TableHead>
+                                                <TableHead className="sticky left-0 bg-background z-40 w-[200px]">业务类型</TableHead>
+                                                <TableHead className="sticky left-[200px] bg-background z-40 w-[150px] text-right">微调目标 (万)</TableHead>
+                                                <TableHead className="sticky left-[350px] bg-background z-40 w-[150px] text-right">年初目标 (万)</TableHead>
+                                                <TableHead className="text-right w-[150px]">已达成 (万)</TableHead>
+                                                <TableHead className="text-right w-[150px]">微调缺口 (万)</TableHead>
+                                                <TableHead className="text-right w-[150px]">年初缺口 (万)</TableHead>
+                                                <TableHead className="text-right w-[150px]">微调达成率</TableHead>
+                                                <TableHead className="text-right w-[150px]">年初达成率</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -278,6 +294,8 @@ export default function TargetsPageContent() {
                                                 const adjustedTarget = editableTargets[bt] || 0;
                                                 const initialTarget = initialVersion?.targets[bt] || 0;
                                                 const isOverall = bt === '车险整体';
+                                                const isSubTotal = index === 1 && sortedBusinessTypes[1] !== '车险整体';
+
                                                 const achievedValue = isOverall ? ytdData.overall : (ytdData.byBusiness.get(bt) || 0);
 
                                                 const adjustedGap = adjustedTarget - achievedValue;
@@ -285,12 +303,14 @@ export default function TargetsPageContent() {
                                                 
                                                 const adjustedAchievementRate = safeDivide(achievedValue, adjustedTarget) * 100;
                                                 const initialAchievementRate = safeDivide(achievedValue, initialTarget) * 100;
+                                                
+                                                const isStickyRow = isOverall || (index === 1 && bt !== '车险整体' && sortedBusinessTypes[0] === '车险整体');
 
                                                 return (
                                                     <React.Fragment key={bt}>
-                                                        <TableRow className={isOverall ? 'bg-secondary font-bold' : ''}>
-                                                            <TableCell className="font-semibold sticky left-0 bg-background z-10">{bt}</TableCell>
-                                                            <TableCell className="text-right">
+                                                        <TableRow className={cn(isOverall ? 'bg-secondary font-bold' : '', isStickyRow && 'sticky z-20')} style={{ top: isOverall ? '3.5rem' : '7rem' }}>
+                                                            <TableCell className="sticky left-0 bg-background z-10 font-semibold">{bt}</TableCell>
+                                                            <TableCell className="sticky left-[200px] bg-background z-10 text-right">
                                                                 <Input
                                                                     id={`target-input-${bt}`} type="number" value={adjustedTarget || ''}
                                                                     onChange={(e) => handleTargetChange(bt, e.target.value)}
@@ -298,7 +318,7 @@ export default function TargetsPageContent() {
                                                                     className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
                                                                 />
                                                             </TableCell>
-                                                            <TableCell className="text-right">{formatKpiValue(initialTarget, 'annual_premium_target')}</TableCell>
+                                                            <TableCell className="sticky left-[350px] bg-background z-10 text-right">{formatKpiValue(initialTarget, 'annual_premium_target')}</TableCell>
                                                             <TableCell className="text-right">{formatKpiValue(achievedValue, 'premium_written')}</TableCell>
                                                             <TableCell className={cn("text-right font-semibold", adjustedGap > 0 ? "text-destructive" : "text-emerald-500")}>
                                                                 {formatKpiValue(adjustedGap, 'premium_gap')}
@@ -314,10 +334,10 @@ export default function TargetsPageContent() {
                                                             </TableCell>
                                                         </TableRow>
                                                          {isOverall && (
-                                                            <TableRow className="bg-muted/30">
-                                                                <TableCell className="font-semibold text-muted-foreground pl-8 sticky left-0 bg-muted/30 z-10">子业务线汇总</TableCell>
-                                                                <TableCell className="text-right font-bold">{formatKpiValue(sumOfSubTargets, 'annual_premium_target')}</TableCell>
-                                                                <TableCell colSpan={6} className={cn("text-right font-semibold pr-4", Math.abs(difference) > 0.01 && "text-destructive")}>
+                                                            <TableRow className="bg-muted/30 sticky top-[10.5rem] z-20">
+                                                                <TableCell className="sticky left-0 bg-muted/30 z-10 font-semibold text-muted-foreground pl-8">子业务线汇总</TableCell>
+                                                                <TableCell className="sticky left-[200px] bg-muted/30 z-10 text-right font-bold">{formatKpiValue(sumOfSubTargets, 'annual_premium_target')}</TableCell>
+                                                                <TableCell colSpan={6} className={cn("sticky left-[350px] bg-muted/30 text-right font-semibold pr-4", Math.abs(difference) > 0.01 && "text-destructive")}>
                                                                     {Math.abs(difference) > 0.01 ? (
                                                                         <div className="flex items-center justify-end gap-2">
                                                                             <AlertCircle className="h-4 w-4"/>
