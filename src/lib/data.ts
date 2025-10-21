@@ -1,7 +1,9 @@
 // src/lib/data.ts
 
 import { KPIS } from "./kpi-config";
-import type { RawBusinessData, KpiValues, DashboardData, AnalysisMode, TrendData, ProcessedBusinessData, KpiKey, PeriodSummary, PremiumTarget } from "./types";
+import type { RawBusinessData, KpiValues, DashboardData, AnalysisMode, TrendData, ProcessedBusinessData, KpiKey, PeriodSummary, PremiumTarget, PremiumTargetState, TargetVersion } from "./types";
+import { v4 as uuidv4 } from 'uuid';
+
 
 // =================================================================
 // LVL 4: 核心指标计算 (Core KPI Calculation)
@@ -583,16 +585,30 @@ export const getEndDateFromPeriodId = (periodId: string): string => {
   }
 };
 
-export const loadPremiumTargets = (): PremiumTarget => {
+export const loadPremiumTargets = (): PremiumTargetState => {
     try {
         if (typeof window !== 'undefined') {
             const storedTargets = localStorage.getItem('insurDashPremiumTargets');
             if (storedTargets) {
-                return JSON.parse(storedTargets);
+                // Basic validation for the new structure
+                const parsed = JSON.parse(storedTargets);
+                if (parsed && Array.isArray(parsed.versions) && 'activeVersionId' in parsed) {
+                    return parsed;
+                }
             }
         }
     } catch (e) {
         console.error("Failed to load or parse premium targets from localStorage", e);
     }
-    return {};
+    // Return a default structure if nothing is found or data is malformed
+    const defaultVersionId = uuidv4();
+    return {
+        versions: [{
+            id: defaultVersionId,
+            name: `默认目标 (${new Date().toLocaleDateString()})`,
+            createdAt: new Date().toISOString(),
+            targets: {}
+        }],
+        activeVersionId: defaultVersionId
+    };
 };

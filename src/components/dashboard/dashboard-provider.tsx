@@ -4,7 +4,7 @@
 import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
-import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTarget } from '@/lib/types';
+import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState } from '@/lib/types';
 import { extractFilterOptions, processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
@@ -28,7 +28,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     processedData: null,
     trendData: null,
     activeView: 'kpi',
-    premiumTargets: {},
+    premiumTargetState: { versions: [], activeVersionId: null },
   });
   
   // Effect to load data from localStorage
@@ -38,7 +38,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     }
     try {
       const storedDataString = localStorage.getItem('insurDashData');
-      const loadedTargets = loadPremiumTargets();
+      const loadedTargetState = loadPremiumTargets();
       
       if (storedDataString) {
         const storedData = JSON.parse(storedDataString);
@@ -52,14 +52,14 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             rawData: data,
             periods,
             businessTypes,
-            premiumTargets: loadedTargets
+            premiumTargetState: loadedTargetState,
           }));
         } else {
            setState(s => ({ ...s, status: 'error', error: '存储的数据格式无效或为空。' }));
            localStorage.removeItem('insurDashData');
         }
       } else {
-        setState(s => ({ ...s, status: 'initial', premiumTargets: loadedTargets }));
+        setState(s => ({ ...s, status: 'initial', premiumTargetState: loadedTargetState }));
       }
     } catch (e) {
       console.error("Failed to load or parse data from localStorage", e);
@@ -120,10 +120,10 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     setState(s => ({ ...s, activeView: view }));
   }, []);
   
-  const setPremiumTargets = useCallback((targets: PremiumTarget) => {
+  const setPremiumTargetState = useCallback((targetState: PremiumTargetState) => {
     try {
-        localStorage.setItem('insurDashPremiumTargets', JSON.stringify(targets));
-        setState(s => ({ ...s, status: 'loading', premiumTargets: targets }));
+        localStorage.setItem('insurDashPremiumTargets', JSON.stringify(targetState));
+        setState(s => ({ ...s, status: 'loading', premiumTargetState: targetState }));
         toast({
             title: "保费目标已更新",
             description: "新的年度保费目标已保存并应用。",
@@ -144,7 +144,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         return;
     }
 
-    const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, premiumTargets } = state;
+    const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, premiumTargetState } = state;
     
     // The state update from initializeFromUrl might not be reflected immediately,
     // so we need to ensure we have a valid compareId for processing.
@@ -158,6 +158,10 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
       compareId = currentPeriodId;
     }
 
+    const activeVersion = premiumTargetState.versions.find(v => v.id === premiumTargetState.activeVersionId);
+    const premiumTargets = activeVersion ? activeVersion.targets : {};
+
+
     try {
       const trendData = processTrendData(rawData, currentPeriodId, selectedBusinessTypes, premiumTargets, TREND_DATA_WINDOW);
       const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode, premiumTargets, trendData);
@@ -168,7 +172,9 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             description: "当前周期历史数据不足，已自动切换至“年累计”模式。",
             variant: "default"
          });
-         setState(s => ({ ...s, analysisMode: 'ytd' })); // This will trigger a re-run of this effect
+         // Don't lock the mode, just update state for this run
+         const ytdData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, 'ytd', premiumTargets, trendData);
+         setState(s => ({ ...s, analysisMode: 'ytd', processedData: ytdData, trendData: trendData, status: 'ready'}));
          return;
       }
       
@@ -183,12 +189,12 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
       });
       setState(s => ({ ...s, error: `数据处理失败: ${errorMessage}`, status: 'error' }));
     }
-  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, state.premiumTargets, toast]);
+  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, state.premiumTargetState, toast]);
 
 
   // Effect to sync state to URL
   useEffect(() => {
-    if (state.status !== 'ready' || !state.currentPeriodId || !state.processedData || pathname !== '/') return;
+    if (state.status !== 'ready' || !state.currentPeriodId || !state.processedData || (pathname !== '/' && pathname !== '/targets')) return;
     
     const params = new URLSearchParams();
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
@@ -219,10 +225,12 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     }
 
     const newSearch = finalParams.toString();
+    // Only construct the URL relative to the current path
     const newUrl = `${pathname}?${newSearch}`;
 
+
     // Only push state if the URL has actually changed.
-    if (window.location.search !== `?${newSearch}`) {
+    if (window.location.pathname + window.location.search !== newUrl) {
       router.push(newUrl, { scroll: false });
     }
   }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.processedData, pathname, router]);
@@ -234,10 +242,10 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     setAnalysisMode,
     setSelectedBusinessTypes,
     setActiveView,
-    setPremiumTargets,
+    setPremiumTargetState,
     reset,
     initializeFromUrl,
-  }), [state, reset, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setPremiumTargets, initializeFromUrl]);
+  }), [state, reset, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setPremiumTargetState, initializeFromUrl]);
 
   return (
     <DashboardContext.Provider value={contextValue}>

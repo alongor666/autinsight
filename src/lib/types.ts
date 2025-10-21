@@ -110,7 +110,7 @@ export interface DashboardState {
   status: 'initial' | 'ready' | 'loading' | 'error';
   error: string | null;
   activeView: ActiveView;
-  premiumTargets: PremiumTarget;
+  premiumTargetState: PremiumTargetState;
 }
 
 export interface DashboardActions {
@@ -120,7 +120,7 @@ export interface DashboardActions {
   setSelectedBusinessTypes: (types: string[]) => void;
   setActiveView: (view: ActiveView) => void;
   reset: () => void;
-  setPremiumTargets: (targets: PremiumTarget) => void;
+  setPremiumTargetState: (state: PremiumTargetState) => void;
   initializeFromUrl: (params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView }) => void;
 }
 
@@ -196,4 +196,16 @@ export type PremiumProgressStatus = 'excellent' | 'healthy' | 'warning' | 'dange
 // =================================================================
 export interface PremiumTarget {
   [businessType: string]: number;
+}
+
+export interface TargetVersion {
+  id: string;
+  name: string;
+  createdAt: string; // ISO date string
+  targets: PremiumTarget;
+}
+
+export interface PremiumTargetState {
+  versions: TargetVersion[];
+  activeVersionId: string | null;
 }
