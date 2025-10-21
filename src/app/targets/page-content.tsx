@@ -25,40 +25,80 @@ import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { getDynamicColorByPremiumProgress } from '@/lib/colors';
 import { Bar, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 const TargetChart = ({ data }: { data: any[] }) => {
+    const [sortBy, setSortBy] = useState<'target' | 'rate'>('target');
+    const [seriesVisibility, setSeriesVisibility] = useState({
+        initialTarget: true,
+        adjustedTarget: true,
+        achievedValue: true,
+        initialAchievementRate: true,
+        adjustedAchievementRate: true,
+    });
+
+    const sortedData = useMemo(() => {
+        const dataCopy = [...data];
+        if (sortBy === 'target') {
+            dataCopy.sort((a, b) => b.adjustedTarget - a.adjustedTarget);
+        } else {
+            dataCopy.sort((a, b) => b.adjustedAchievementRate - a.adjustedAchievementRate);
+        }
+        return dataCopy;
+    }, [data, sortBy]);
+
+    const handleLegendClick = (dataKey: string) => {
+        setSeriesVisibility(prev => ({
+            ...prev,
+            [dataKey]: !prev[dataKey]
+        }));
+    };
+    
+    const chartHeight = sortedData.length * 40 + 80;
+
     return (
-        <div className="h-[450px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart
-                    data={data}
-                    margin={{
-                        top: 20,
-                        right: 30,
-                        left: 20,
-                        bottom: 40,
-                    }}
-                >
-                    <XAxis dataKey="businessType" angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
-                    <YAxis yAxisId="left" orientation="left" stroke="#8884d8" label={{ value: '金额 (万元)', angle: -90, position: 'insideLeft' }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} />
-                    <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" label={{ value: '达成率 (%)', angle: 90, position: 'insideRight' }} tickFormatter={(v) => `${v.toFixed(0)}%`} />
-                    <Tooltip
-                        contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
-                        formatter={(value: number, name: string) => {
-                            if (name.includes('达成率')) {
-                                return `${value.toFixed(1)}%`;
-                            }
-                            return formatKpiValue(value, 'annual_premium_target');
-                        }}
-                    />
-                    <Legend verticalAlign="top" />
-                    <Bar yAxisId="left" dataKey="initialTarget" name="年初目标" fill="hsl(var(--chart-3))" />
-                    <Bar yAxisId="left" dataKey="adjustedTarget" name="微调目标" fill="hsl(var(--chart-2))" />
-                    <Bar yAxisId="left" dataKey="achievedValue" name="已达成" fill="hsl(var(--chart-1))" />
-                    <Line yAxisId="right" type="monotone" dataKey="initialAchievementRate" name="年初达成率" stroke="#ff7300" strokeWidth={2} />
-                    <Line yAxisId="right" type="monotone" dataKey="adjustedAchievementRate" name="微调达成率" stroke="#387908" strokeWidth={2} />
-                </ComposedChart>
-            </ResponsiveContainer>
+        <div className="w-full space-y-4">
+             <div className="flex justify-end">
+                <RadioGroup defaultValue="target" onValueChange={(value) => setSortBy(value as any)} className="flex items-center">
+                    <Label className="mr-2 text-sm">排序:</Label>
+                    <div className="flex items-center space-x-1">
+                        <RadioGroupItem value="target" id="sort-target" />
+                        <Label htmlFor="sort-target" className="font-normal text-sm">按规模</Label>
+                    </div>
+                    <div className="flex items-center space-x-1">
+                        <RadioGroupItem value="rate" id="sort-rate" />
+                        <Label htmlFor="sort-rate" className="font-normal text-sm">按达成率</Label>
+                    </div>
+                </RadioGroup>
+            </div>
+            <div style={{ height: `${chartHeight}px` }}>
+                <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart
+                        layout="vertical"
+                        data={sortedData}
+                        margin={{ top: 5, right: 30, left: 20, bottom: 20 }}
+                    >
+                        <XAxis type="number" yAxisId="left" orientation="bottom" stroke="#8884d8" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} />
+                        <XAxis type="number" yAxisId="right" orientation="top" stroke="#82ca9d" label={{ value: '达成率 (%)', position: 'insideTop', offset: 10 }} tickFormatter={(v) => `${v.toFixed(0)}%`} />
+                        <YAxis dataKey="businessType" type="category" width={150} tick={{ fontSize: 12 }} />
+                        <Tooltip
+                            contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
+                            formatter={(value: number, name: string) => {
+                                if (name.includes('达成率')) {
+                                    return `${value.toFixed(1)}%`;
+                                }
+                                return formatKpiValue(value, 'annual_premium_target');
+                            }}
+                        />
+                        <Legend onClick={(e) => handleLegendClick(e.dataKey as string)} />
+                        {seriesVisibility.initialTarget && <Bar yAxisId="left" dataKey="initialTarget" name="年初目标" fill="hsl(var(--chart-3))" />}
+                        {seriesVisibility.adjustedTarget && <Bar yAxisId="left" dataKey="adjustedTarget" name="微调目标" fill="hsl(var(--chart-2))" />}
+                        {seriesVisibility.achievedValue && <Bar yAxisId="left" dataKey="achievedValue" name="已达成" fill="hsl(var(--chart-1))" />}
+                        {seriesVisibility.initialAchievementRate && <Line yAxisId="right" type="monotone" dataKey="initialAchievementRate" name="年初达成率" stroke="#ff7300" strokeWidth={2} />}
+                        {seriesVisibility.adjustedAchievementRate && <Line yAxisId="right" type="monotone" dataKey="adjustedAchievementRate" name="微调达成率" stroke="#387908" strokeWidth={2} />}
+                    </ComposedChart>
+                </ResponsiveContainer>
+            </div>
         </div>
     );
 };
