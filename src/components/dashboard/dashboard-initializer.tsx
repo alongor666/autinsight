@@ -2,10 +2,10 @@
 "use client";
 
 import { useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, usePathname } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
 import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState } from '@/lib/types';
-import { extractFilterOptions, loadPremiumTargets } from '@/lib/data';
+import { loadPremiumTargets } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
 
@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 export default function DashboardInitializer() {
   const { initialize, status } = useDashboard();
   const searchParams = useSearchParams();
+  const pathname = usePathname();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -37,12 +38,21 @@ export default function DashboardInitializer() {
         }
       }
       
+      const viewFromUrl = searchParams.get('view') as ActiveView;
+      let activeView: ActiveView = 'kpi'; // default
+      if (pathname === '/targets') {
+          activeView = 'targets';
+      } else if (viewFromUrl) {
+          activeView = viewFromUrl;
+      }
+
+
       const params = {
         p: searchParams.get('p') || undefined,
         cp: searchParams.get('cp') || undefined,
         m: (searchParams.get('m') as AnalysisMode) || undefined,
         bt: searchParams.getAll('bt') || undefined,
-        view: (searchParams.get('view') as ActiveView) || 'kpi',
+        view: activeView,
       };
       
       // Initialize the provider with all data found

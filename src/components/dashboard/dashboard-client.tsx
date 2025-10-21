@@ -1,15 +1,12 @@
 // src/components/dashboard/dashboard-client.tsx
 "use client";
 
-import { Suspense, useState, useEffect } from 'react';
-import { usePathname } from 'next/navigation';
-
+import { Suspense } from 'react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import DashboardHeader from './dashboard-header';
 import GlobalFilters from './global-filters';
 import KpiCardGrid from './kpi-grid';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UploadCloud, AlertCircle, Car } from 'lucide-react';
 import ThematicAnalysis from './thematic-analysis';
@@ -107,13 +104,13 @@ function DashboardContent() {
         case 'loading':
             return <LoadingScreen />;
         case 'ready':
+            if (activeView === 'targets') return <TargetsPageContent />;
             return (
                 <div className="p-4 md:p-6 lg:p-8 space-y-6">
                     <GlobalFilters />
                     {activeView === 'kpi' && <KpiCardGrid />}
                     {activeView === 'thematic' && <ThematicAnalysis />}
                     {activeView === 'multi-dimensional' && <ChartsSection />}
-                    {activeView === 'targets' && <TargetsPageContent />}
                 </div>
             );
         case 'initial':

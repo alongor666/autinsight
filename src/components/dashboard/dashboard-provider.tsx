@@ -91,7 +91,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   const setActiveView = useCallback((view: ActiveView) => {
     // If we're switching to 'targets' view, we don't need to reload data.
-    if (view === 'targets' && state.status === 'ready') {
+    if (view === 'targets' && state.status !== 'loading') {
         setState(s => ({ ...s, activeView: view }));
     } else {
         setState(s => ({ ...s, status: 'loading', activeView: view }));
@@ -174,7 +174,10 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     
     newParams.set('p', currentPeriodId);
     newParams.set('m', analysisMode);
-    newParams.set('view', activeView);
+    
+    if(activeView !== 'kpi') {
+      newParams.set('view', activeView);
+    }
     
     if (analysisMode === 'comparison' && comparePeriodId) {
       newParams.set('cp', comparePeriodId);
