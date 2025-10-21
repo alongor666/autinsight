@@ -23,8 +23,8 @@
 **3. 深层根因与错误假设 (Underlying Root Cause & Flawed Assumptions)**:
 问题的根源在于 `src/app/targets/page-content.tsx` 的 `TargetChart` 组件中，图表配置不完整，导致数据系列与其应归属的坐标轴之间的映射关系在特定交互下断裂。
 
--   **双轴定义**: 我为了实现金额和百分比同图展示，正确地为图表定义了两个独立的X轴（`XAxis`），并通过`yAxisId`属性为它们分别指定了ID：`yAxisId="left"`（金额轴） 和 `yAxisId="right"`（百分比轴）。
-    *(注: 在 `recharts` 的纵向图表 `layout="vertical"` 中，X轴是通过`yAxisId`属性来区分的，这是一个容易混淆的API设计)*。
+-   **双轴定义**: 我为了实现金额和百分比同图展示，正确地为图表定义了两个独立的X轴（`XAxis`），并通过`xAxisId`属性为它们分别指定了ID：`xAxisId="left"`（金额轴） 和 `xAxisId="right"`（百分比轴）。
+    *(注: 在 `recharts` 的纵向图表 `layout="vertical"` 中，X轴是横向的数值轴，Y轴是纵向的分类轴)*。
 
 -   **映射逻辑断裂 (静态修复的局限性)**: 我之前的修复尝试仅仅是为`<Bar>`和`<Line>`组件静态地添加了`xAxisId`。但我忽略了一个致命的动态场景：**当用户通过点击图例来隐藏某个数据系列时，我没有在代码中真正地将该数据系列组件从渲染树中移除**。
 
@@ -52,13 +52,14 @@
 
 2.  **联动图例点击**: 将图例的`onClick`事件与上述状态进行绑定，当用户点击图例时，更新对应的可见性状态。
     ```tsx
-    const handleLegendClick = (dataKey: string) => {
+    const handleLegendClick = (data: any) => {
+        const { dataKey } = data;
         setSeriesVisibility(prev => ({
             ...prev,
             [dataKey]: !prev[dataKey as keyof typeof seriesVisibility]
         }));
     };
-    // <Legend onClick={(e) => handleLegendClick(e.dataKey as string)} />
+    // <Legend onClick={handleLegendClick} ... />
     ```
 
 3.  **彻底的条件渲染**: 这是最关键的一步。将每一个`<Bar>`和`<Line>`组件都用其对应的可见性状态包裹起来，进行**条件渲染**。

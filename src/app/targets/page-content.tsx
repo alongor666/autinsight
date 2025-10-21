@@ -46,7 +46,8 @@ const TargetChart = ({ data }: { data: any[] }) => {
         return dataCopy;
     }, [data, sortBy]);
 
-    const handleLegendClick = (dataKey: string) => {
+    const handleLegendClick = (data: any) => {
+        const { dataKey } = data;
         setSeriesVisibility(prev => ({
             ...prev,
             [dataKey]: !prev[dataKey as keyof typeof seriesVisibility]
@@ -77,8 +78,8 @@ const TargetChart = ({ data }: { data: any[] }) => {
                         data={sortedData}
                         margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
                     >
-                        <XAxis type="number" yAxisId="left" orientation="bottom" stroke="hsl(var(--foreground))" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} />
-                        <XAxis type="number" yAxisId="right" orientation="top" stroke="hsl(var(--foreground))" label={{ value: '达成率 (%)', position: 'insideTop', offset: -5 }} tickFormatter={(v) => `${v.toFixed(0)}%`} />
+                        <XAxis type="number" xAxisId="left" orientation="bottom" stroke="hsl(var(--foreground))" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} />
+                        <XAxis type="number" xAxisId="right" orientation="top" stroke="hsl(var(--foreground))" label={{ value: '达成率 (%)', position: 'insideTop', offset: -5 }} tickFormatter={(v) => `${v.toFixed(0)}%`} />
                         <YAxis dataKey="businessType" type="category" width={150} tick={{ fontSize: 12 }} />
                         <Tooltip
                             contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
@@ -89,12 +90,15 @@ const TargetChart = ({ data }: { data: any[] }) => {
                                 return formatKpiValue(value, 'annual_premium_target');
                             }}
                         />
-                        <Legend onClick={(e) => handleLegendClick(e.dataKey as string)} />
+                        <Legend onClick={handleLegendClick} wrapperStyle={{ paddingBottom: '20px' }} />
+
                         {seriesVisibility.initialTarget && <Bar xAxisId="left" dataKey="initialTarget" name="年初目标" fill="hsl(var(--chart-3))" />}
                         {seriesVisibility.adjustedTarget && <Bar xAxisId="left" dataKey="adjustedTarget" name="微调目标" fill="hsl(var(--chart-2))" />}
                         {seriesVisibility.achievedValue && <Bar xAxisId="left" dataKey="achievedValue" name="已达成" fill="hsl(var(--chart-1))" />}
+                        
                         {seriesVisibility.initialAchievementRate && <Line xAxisId="right" type="monotone" dataKey="initialAchievementRate" name="年初目标达成率" stroke="hsl(var(--chart-4))" strokeWidth={2} />}
                         {seriesVisibility.adjustedAchievementRate && <Line xAxisId="right" type="monotone" dataKey="adjustedAchievementRate" name="微调目标达成率" stroke="hsl(var(--chart-5))" strokeWidth={2} />}
+
                     </ComposedChart>
                 </ResponsiveContainer>
             </div>
