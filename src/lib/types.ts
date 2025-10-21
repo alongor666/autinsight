@@ -23,7 +23,12 @@ export type KpiKey =
   | 'policy_count_achievement_rate_ytd'
   | 'premium_gap'
   | 'latest_week_policy_count'
-  | 'latest_week_avg_premium'; // For calculating policy count target
+  | 'latest_week_avg_premium'
+
+  // 年初目标相关
+  | 'initial_annual_premium_target'
+  | 'initial_premium_achievement_rate_ytd'
+  | 'initial_premium_gap';
 
 
 export type KpiType = 'amount' | 'ratio' | 'count' | 'average' | 'index';
@@ -212,4 +217,5 @@ export interface TargetVersion {
 export interface PremiumTargetState {
   versions: TargetVersion[];
   activeVersionId: string | null;
+  initialVersionId: string | null; // ID of the locked "initial" version
 }

@@ -29,7 +29,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     processedData: null,
     trendData: null,
     activeView: 'kpi',
-    premiumTargetState: { versions: [], activeVersionId: null },
+    premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
   });
 
   const initialize = useCallback((
@@ -132,13 +132,9 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     
     if (!compareId) compareId = currentPeriodId;
 
-    const activeVersion = premiumTargetState.versions.find(v => v.id === premiumTargetState.activeVersionId);
-    const premiumTargets = activeVersion ? activeVersion.targets : {};
-
-
     try {
-      const trendData = processTrendData(rawData, currentPeriodId, selectedBusinessTypes, premiumTargets, TREND_DATA_WINDOW);
-      const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode, premiumTargets, trendData);
+      const trendData = processTrendData(rawData, currentPeriodId, selectedBusinessTypes, premiumTargetState, TREND_DATA_WINDOW);
+      const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode, premiumTargetState, trendData);
       
       if (analysisMode === 'pop' && !pData.popSummary) {
          toast({
@@ -146,7 +142,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             description: "当前周期历史数据不足，已自动切换至“年累计”模式。",
             variant: "default"
          });
-         const ytdData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, 'ytd', premiumTargets, trendData);
+         const ytdData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, 'ytd', premiumTargetState, trendData);
          setState(s => ({ ...s, analysisMode: 'ytd', processedData: ytdData, trendData: trendData, status: 'ready'}));
          return;
       }

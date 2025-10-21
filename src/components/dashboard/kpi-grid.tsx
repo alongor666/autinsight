@@ -86,7 +86,7 @@ export default function KpiCardGrid() {
                     <CardContent className="p-2">
                          <ChartTableView 
                             data={tableData}
-                            columns={['businessType', ...layout]}
+                            columns={['businessType', ...layout].filter(Boolean) as KpiKey[]}
                             defaultSortKey={'premium_written'}
                         />
                     </CardContent>

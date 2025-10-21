@@ -56,6 +56,12 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
   premium_gap: { id: 'premium_gap', name: '保费缺口', shortName: '缺口', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '目标值与达成值之间的差距。' },
   latest_week_policy_count: { id: 'latest_week_policy_count', name: '最新周件数', shortName: '最新周件数', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '用于计算年度单均保费目标的基准值。' },
   latest_week_avg_premium: { id: 'latest_week_avg_premium', name: '最新周单均', shortName: '最新周单均', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '用于计算年度件数目标的基准值。' },
+  
+  // 新增：年初目标相关KPI
+  initial_annual_premium_target: { id: 'initial_annual_premium_target', name: '年初保费目标', shortName: '年初目标', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '年初设定的、不可变的年度签单保费目标。' },
+  initial_premium_achievement_rate_ytd: { id: 'initial_premium_achievement_rate_ytd', name: '年初目标达成率', shortName: '年初达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计签单保费占年初目标的百分比。' },
+  initial_premium_gap: { id: 'initial_premium_gap', name: '年初目标缺口', shortName: '年初缺口', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '年初目标值与当前达成值之间的差距。' },
+
 
   // 不再展示的 KPI
   avg_commercial_index: { id: 'avg_commercial_index', name: '商业险平均自主系数', shortName: '自主系数', unit: '-', type: 'index', positiveChangeIs: 'decrease', description: '反映定价折扣力度，越低说明折扣越大。' },
@@ -66,7 +72,7 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
 // =================================================================
 
 // 新的、基于业务逻辑联动的战略性KPI看板布局
-export const KPI_GRID_LAYOUT: KpiKey[] = [
+export const KPI_GRID_LAYOUT: (KpiKey | null)[] = [
   // --- 第一行: 核心战略与盈利能力 (一级指标) ---
   'marginal_contribution_ratio', 'premium_time_progress_achievement_rate', 'loss_ratio', 'expense_ratio',
   
