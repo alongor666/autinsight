@@ -36,10 +36,11 @@ export const calculateKpis = (
   const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
   const avg_expense_per_policy = safeDivide(expense_amount * 10000, policy_count);
 
+  // For YTD mode (Mode A)
   const time_progress = calculateTimeProgress(p.period_id);
-
   const premium_achievement_rate_ytd = safeDivide(p.premium_written, annualPremiumTarget) * 100;
   const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
+  
   const premium_gap = annualPremiumTarget - p.premium_written;
 
   const latest_week_pop_premium_b = (latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0);
@@ -113,16 +114,21 @@ const recalculateAllKpisFromPopTotals = (
     
     const time_progress = calculateTimeProgress(periodId);
 
+    // For PoP mode (Mode B)
+    const weeklyPlan = safeDivide(annualPremiumTarget, 50);
+    const premium_time_progress_achievement_rate = safeDivide(p.premium_written, weeklyPlan) * 100;
     const premium_achievement_rate_ytd = safeDivide(ytdTotals.premium_written, annualPremiumTarget) * 100;
-    const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
     const premium_gap = (annualPremiumTarget * (time_progress / 100)) - ytdTotals.premium_written;
 
     const latest_week_pop_premium_b = (latestPopDataForThisBusiness?.premium_written ?? latestPopDataForScope?.premium_written ?? 0);
     const latest_week_pop_policies_b = (latestPopDataForThisBusiness?.policy_count ?? latestPopDataForScope?.policy_count ?? 0);
     const latest_week_avg_premium = safeDivide(latest_week_pop_premium_b * 10000, latest_week_pop_policies_b);
     const annual_policy_count_target = safeDivide(annualPremiumTarget * latest_week_pop_policies_b, latest_week_pop_premium_b);
+    
+    const weeklyPolicyPlan = safeDivide(annual_policy_count_target, 50);
+    const policy_count_time_progress_achievement_rate = safeDivide(p.policy_count, weeklyPolicyPlan) * 100;
     const policy_count_achievement_rate_ytd = safeDivide(ytdTotals.policy_count, annual_policy_count_target) * 100;
-    const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
+    
 
     return {
         ...p,
@@ -476,12 +482,12 @@ export const calculateTimeProgress = (periodId: string): number => {
         
         const endDate = new Date(getEndDateFromPeriodId(periodId));
         const startOfYear = new Date(Date.UTC(year, 0, 1));
-        const endOfYear = new Date(Date.UTC(year + 1, 0, 1));
+        const endDayOfYear = Math.floor((endDate.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24)) + 1;
 
-        const totalMillisecondsInYear = endOfYear.getTime() - startOfYear.getTime();
-        const elapsedMilliseconds = endDate.getTime() - startOfYear.getTime();
+        const isLeap = (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+        const totalDays = isLeap ? 366 : 365;
 
-        return safeDivide(elapsedMilliseconds, totalMillisecondsInYear) * 100;
+        return (endDayOfYear / totalDays) * 100;
     } catch {
         return 0;
     }
@@ -573,17 +579,30 @@ export const getEndDateFromPeriodId = (periodId: string): string => {
   try {
       const [year, week] = periodId.split('-W').map(Number);
       if (isNaN(year) || isNaN(week) || week < 1 || week > 53) return periodId;
-
-      const d = new Date(Date.UTC(year, 0, 4));
-
-      d.setUTCDate(d.getUTCDate() - d.getUTCDay() + ((week -1) * 7) + 6);
       
-      return d.toISOString().split('T')[0];
+      const firstDayOfYear = new Date(Date.UTC(year, 0, 1));
+      const dayOfWeek = firstDayOfYear.getUTCDay(); // 0 for Sunday, 1 for Monday, ..., 6 for Saturday
+
+      const daysUntilFirstSaturday = (6 - dayOfWeek + 7) % 7;
+      const firstWeekEndDate = new Date(firstDayOfYear);
+      firstWeekEndDate.setUTCDate(firstDayOfYear.getUTCDate() + daysUntilFirstSaturday);
+      
+      if (week === 1) {
+          return firstWeekEndDate.toISOString().split('T')[0];
+      }
+
+      // Subsequent weeks are 7 days long.
+      // KEY FIX: Create a new date object from the first week's end date to avoid mutation.
+      const finalEndDate = new Date(firstWeekEndDate.getTime());
+      finalEndDate.setUTCDate(finalEndDate.getUTCDate() + (week - 1) * 7);
+
+      return finalEndDate.toISOString().split('T')[0];
   } catch (e) {
       console.error(`Error parsing periodId: ${periodId}`, e);
       return "N/A";
   }
 };
+
 
 export const loadPremiumTargets = (): PremiumTargetState => {
     try {

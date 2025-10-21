@@ -286,13 +286,13 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 | 满期边贡额 | marginal_contribution_amount | premium_earned * (marginal_contribution_ratio / 100) | 万元 | 越高越好 |
 | 保费占比 | premium_share | (当前业务范围premium_written / 全部业务premium_written) * 100 | % | 越高越好 |
 | 商业险平均自主系数 | avg_commercial_index | (数据源) | - | 越低越好 |
-| **保费时间进度达成率** | premium_time_progress_achievement_rate | `(premium_achievement_rate_ytd / time_progress) * 100` | % | 越高越好 |
-| **件数时间进度达成率** | policy_count_time_progress_achievement_rate | `(policy_count_achievement_rate_ytd / time_progress) * 100` | % | 越高越好 |
+| **保费时间进度达成率** | premium_time_progress_achievement_rate | **YTD模式 (累计视角)**: `(年度保费达成率 / 年度时间进度) × 100` <br> **PoP模式 (周增量视角)**: `(当周签单保费 / (年度目标/50)) × 100` | % | 越高越好 |
+| **件数时间进度达成率** | policy_count_time_progress_achievement_rate | 计算逻辑同“保费时间进度达成率”，将保费替换为件数。 | % | 越高越好 |
 | ---- | ---- | **以下为计算上述核心进度指标的派生过程因子：** | | |
 | 年度保费目标 | annual_premium_target | (来自用户在`/targets`页面的设置) | 万元 | - |
 | 年度保费达成率 | premium_achievement_rate_ytd | `(YTD签单保费 / annual_premium_target) * 100` | % | 越高越好 |
-| 保费缺口 | premium_gap | PoP模式下: `(年度保费目标 * 时间进度%) - YTD签单保费` | 万元 | 越低越好 |
-| 年度时间进度 | time_progress | `(当年已过天数 / 当年总天数) * 100` | % | - |
+| 保费缺口 | premium_gap | YTD模式下: `(年度保费目标) - YTD签单保费` <br> PoP模式下: `(年度保费目标 * 时间进度%) - YTD签单保费` | 万元 | 越低越好 |
+| 年度时间进度 | time_progress | `(当前周期结束日对应的年内天数 / 365) * 100`，基于精确的周结束日计算。 | % | - |
 | 最新周单均保费 | latest_week_avg_premium | `(最新一周签单保费 * 10000) / 最新一周保单件数` | 元 | - |
 | 年度件数目标 | annual_policy_count_target | `(annual_premium_target * 最新一周保单件数) / 最新一周签单保费` | 件 | - |
 | 年度件数达成率 | policy_count_achievement_rate_ytd | `(YTD保单件数 / annual_policy_count_target) * 100` | % | 越高越好 |

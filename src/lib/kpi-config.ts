@@ -35,7 +35,7 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
     unit: '%', 
     type: 'ratio', 
     positiveChangeIs: 'increase', 
-    description: '核心战略目标。基于五级预警体系：>110% 卓越, 100-110% 健康, 90-100% 预警, 80-90% 危险, <80% 高危。' 
+    description: 'YTD模式: (年度保费达成率 / 年度时间进度) * 100； PoP模式: (当周增量 / (年度目标/50)) * 100'
   },
    policy_count_time_progress_achievement_rate: {
     id: 'policy_count_time_progress_achievement_rate',
@@ -44,11 +44,11 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
     unit: '%',
     type: 'ratio',
     positiveChangeIs: 'increase',
-    description: '衡量保单件数增长速度与时间流逝速度的对比。'
+    description: '衡量保单件数增长速度与时间流逝速度的对比。计算逻辑同保费时间进度达成率。'
   },
 
   // 过程因子指标 (用于表格展示)
-  time_progress: { id: 'time_progress', name: '时间进度', shortName: '时间进度', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '年度时间流逝百分比。' },
+  time_progress: { id: 'time_progress', name: '时间进度', shortName: '时间进度', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '年度时间流逝百分比，基于精确的周结束日计算。' },
   annual_premium_target: { id: 'annual_premium_target', name: '年度保费目标', shortName: '年度目标', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '设定的年度签单保费目标。' },
   premium_achievement_rate_ytd: { id: 'premium_achievement_rate_ytd', name: '年度保费达成率', shortName: '年度达成率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '累计签单保费占年度目标的百分比。' },
   annual_policy_count_target: { id: 'annual_policy_count_target', name: '年度件数目标', shortName: '年度件数目标', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '根据保费目标和最新单均保费动态计算出的年度保单件数目标。' },
