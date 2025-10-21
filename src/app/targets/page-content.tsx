@@ -31,6 +31,12 @@ export default function TargetsPageContent() {
     const [error, setError] = useState<string | null>(null);
     const [newVersionName, setNewVersionName] = useState('');
     const [isCopied, setIsCopied] = useState(false);
+    
+    const sortedBusinessTypes = useMemo(() => 
+        Object.keys(editableTargets)
+              .sort((a, b) => a === '车险整体' ? -1 : b === '车险整体' ? 1 : a.localeCompare(b)),
+        [editableTargets]
+    );
 
     useEffect(() => {
         const activeVersion = premiumTargetState.versions.find(v => v.id === activeVersionId);
@@ -120,6 +126,44 @@ export default function TargetsPageContent() {
     const handleDownloadTemplate = () => {
         // ... (rest of download logic remains the same)
     };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, rowIndex: number) => {
+        const { key } = e;
+        const totalRows = sortedBusinessTypes.length;
+
+        const getNextFocusableElement = (nextIndex: number) => {
+             if (nextIndex >= 0 && nextIndex < totalRows) {
+                const nextBusinessType = sortedBusinessTypes[nextIndex];
+                return document.getElementById(`target-input-${nextBusinessType}`) as HTMLInputElement | null;
+            }
+            return null;
+        }
+
+        let nextElement: HTMLInputElement | null = null;
+        
+        switch(key) {
+            case 'Enter':
+                e.preventDefault();
+                nextElement = getNextFocusableElement(rowIndex + 1);
+                break;
+            case 'ArrowDown':
+                e.preventDefault();
+                nextElement = getNextFocusableElement(rowIndex + 1);
+                break;
+            case 'ArrowUp':
+                e.preventDefault();
+                nextElement = getNextFocusableElement(rowIndex - 1);
+                break;
+            default:
+                break;
+        }
+        
+        if (nextElement) {
+            nextElement.focus();
+            nextElement.select();
+        }
+    };
+
 
     const { getRootProps, getInputProps, isDragActive, acceptedFiles } = useDropzone({
         onDrop,
@@ -231,9 +275,9 @@ export default function TargetsPageContent() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {Object.entries(editableTargets)
-                                                .sort(([a], [b]) => a === '车险整体' ? -1 : b === '车险整体' ? 1 : a.localeCompare(b))
-                                                .map(([bt, target]) => {
+                                            {sortedBusinessTypes
+                                                .map((bt, index) => {
+                                                    const target = editableTargets[bt];
                                                     const isOverall = bt === '车险整体';
                                                     const achievedValue = isOverall ? ytdData.overall : (ytdData.byBusiness.get(bt) || 0);
                                                     const gap = target - achievedValue;
@@ -248,11 +292,14 @@ export default function TargetsPageContent() {
                                                                 <TableCell className="font-semibold">{bt}</TableCell>
                                                                 <TableCell className="text-right">
                                                                     <Input
+                                                                        id={`target-input-${bt}`}
                                                                         type="number"
                                                                         value={target || ''}
                                                                         onChange={(e) => handleTargetChange(bt, e.target.value)}
-                                                                        className="w-32 ml-auto text-right"
+                                                                        onKeyDown={(e) => handleKeyDown(e, index)}
+                                                                        className="w-36 ml-auto text-right"
                                                                         placeholder="输入目标"
+                                                                        step="50"
                                                                     />
                                                                 </TableCell>
                                                                 <TableCell className="text-right">{formatKpiValue(achievedValue, 'premium_written')}</TableCell>
@@ -292,7 +339,7 @@ export default function TargetsPageContent() {
                             <div className="flex justify-end pt-4 border-t">
                                 <Button onClick={handleUpdateCurrentVersion} size="lg">
                                     <Save className="mr-2 h-4 w-4" />
-                                    更新当前版本并返回
+                                    更新当前版本并应用
                                 </Button>
                             </div>
                         </div>
