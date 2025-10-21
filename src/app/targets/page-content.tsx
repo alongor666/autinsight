@@ -1,4 +1,3 @@
-
 // src/app/targets/page-content.tsx
 "use client";
 
@@ -78,8 +77,8 @@ const TargetChart = ({ data }: { data: any[] }) => {
                         data={sortedData}
                         margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
                     >
-                        <XAxis type="number" xAxisId="left" orientation="bottom" stroke="hsl(var(--primary))" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} />
-                        <XAxis type="number" xAxisId="right" orientation="top" stroke="hsl(var(--chart-2))" label={{ value: '达成率 (%)', position: 'insideTop', offset: -5 }} tickFormatter={(v) => `${v.toFixed(0)}%`} />
+                        <XAxis type="number" yAxisId="left" orientation="bottom" stroke="hsl(var(--primary))" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} />
+                        <XAxis type="number" yAxisId="right" orientation="top" stroke="hsl(var(--chart-2))" label={{ value: '达成率 (%)', position: 'insideTop', offset: -5 }} tickFormatter={(v) => `${v.toFixed(0)}%`} />
                         <YAxis dataKey="businessType" type="category" width={150} tick={{ fontSize: 12 }} />
                         <Tooltip
                             contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
@@ -103,6 +102,99 @@ const TargetChart = ({ data }: { data: any[] }) => {
     );
 };
 
+const getRowData = (bt: string, editableTargets: PremiumTarget, initialVersion: TargetVersion | undefined, ytdData: { overall: number, byBusiness: Map<string, number> }, sumOfSubTargets: number) => {
+    const isOverall = bt === '车险整体';
+    const isSubTotal = bt === '子业务线汇总';
+
+    const adjustedTarget = isSubTotal ? sumOfSubTargets : (editableTargets[bt] || 0);
+    const initialTarget = isSubTotal ? sumOfSubTargets : (initialVersion?.targets[bt] || 0);
+    const achievedValue = isOverall ? ytdData.overall : (ytdData.byBusiness.get(bt) || 0);
+
+    const adjustedGap = adjustedTarget - achievedValue;
+    const initialGap = initialTarget - achievedValue;
+
+    const adjustedAchievementRate = safeDivide(achievedValue, adjustedTarget) * 100;
+    const initialAchievementRate = safeDivide(achievedValue, initialTarget) * 100;
+    
+    return { adjustedTarget, initialTarget, achievedValue, adjustedGap, initialGap, adjustedAchievementRate, initialAchievementRate };
+};
+
+const StickyCell = ({ className, children }: { className?: string, children: React.ReactNode }) => (
+    <TableCell className={cn("sticky bg-background", className)}>{children}</TableCell>
+);
+
+const FixedHeaderTable = ({ 
+    sortedBusinessTypes, 
+    editableTargets, 
+    initialVersion, 
+    ytdData, 
+    sumOfSubTargets, 
+    totalTarget,
+    difference,
+    handleTargetChange, 
+    handleKeyDown 
+}: any) => {
+    const overallData = getRowData('车险整体', editableTargets, initialVersion, ytdData, sumOfSubTargets);
+    
+    return (
+        <Table className="min-w-full border-b">
+            <TableHeader className="sticky top-0 bg-background z-30">
+                <TableRow>
+                    <TableHead className="sticky left-0 bg-inherit z-40 w-[200px]">业务类型</TableHead>
+                    <TableHead className="sticky left-[200px] bg-inherit z-40 w-[150px] text-right">微调目标 (万)</TableHead>
+                    <TableHead className="sticky left-[350px] bg-inherit z-40 w-[150px] text-right">年初目标 (万)</TableHead>
+                    <TableHead className="text-right w-[150px]">已达成 (万)</TableHead>
+                    <TableHead className="text-right w-[150px]">微调缺口 (万)</TableHead>
+                    <TableHead className="text-right w-[150px]">年初缺口 (万)</TableHead>
+                    <TableHead className="text-right w-[150px]">微调达成率</TableHead>
+                    <TableHead className="text-right w-[150px]">年初达成率</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                <TableRow className='bg-secondary font-bold'>
+                    <TableCell className="sticky left-0 bg-inherit z-10 font-semibold">车险整体</TableCell>
+                    <TableCell className="sticky left-[200px] bg-inherit z-10 text-right">
+                        <Input
+                            id="target-input-车险整体" type="number" value={overallData.adjustedTarget || ''}
+                            onChange={(e) => handleTargetChange('车险整体', e.target.value)}
+                            onKeyDown={(e) => handleKeyDown(e, 0)}
+                            className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
+                        />
+                    </TableCell>
+                    <TableCell className="sticky left-[350px] bg-inherit z-10 text-right">{formatKpiValue(overallData.initialTarget, 'annual_premium_target')}</TableCell>
+                    <TableCell className="text-right">{formatKpiValue(overallData.achievedValue, 'premium_written')}</TableCell>
+                    <TableCell className={cn("text-right font-semibold", overallData.adjustedGap > 0 ? "text-destructive" : "text-emerald-500")}>
+                        {formatKpiValue(overallData.adjustedGap, 'premium_gap')}
+                    </TableCell>
+                    <TableCell className={cn("text-right font-semibold", overallData.initialGap > 0 ? "text-destructive" : "text-emerald-500")}>
+                        {formatKpiValue(overallData.initialGap, 'initial_premium_gap')}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold" style={{color: getDynamicColorByPremiumProgress(overallData.adjustedAchievementRate)}}>
+                        {formatKpiValue(overallData.adjustedAchievementRate, 'premium_achievement_rate_ytd')}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold" style={{color: getDynamicColorByPremiumProgress(overallData.initialAchievementRate)}}>
+                        {formatKpiValue(overallData.initialAchievementRate, 'initial_premium_achievement_rate_ytd')}
+                    </TableCell>
+                </TableRow>
+                 <TableRow className="bg-muted/50">
+                    <TableCell className="sticky left-0 bg-inherit z-10 font-semibold text-muted-foreground pl-8">子业务线汇总</TableCell>
+                    <TableCell className="sticky left-[200px] bg-inherit z-10 text-right font-bold">{formatKpiValue(sumOfSubTargets, 'annual_premium_target')}</TableCell>
+                    <TableCell colSpan={6} className={cn("sticky left-[350px] bg-inherit text-right font-semibold pr-4", Math.abs(difference) > 0.01 && "text-destructive")}>
+                        {Math.abs(difference) > 0.01 ? (
+                            <div className="flex items-center justify-end gap-2">
+                                <AlertCircle className="h-4 w-4"/>
+                                <span>与总目标差额 {formatKpiValue(difference, 'premium_gap')} 万</span>
+                            </div>
+                        ) : (
+                            <span className="text-muted-foreground font-normal">与总目标匹配</span>
+                        )}
+                    </TableCell>
+                </TableRow>
+            </TableBody>
+        </Table>
+    )
+};
+
 
 export default function TargetsPageContent() {
     const { businessTypes, premiumTargetState, setPremiumTargetState, processedData, currentPeriodId, setActiveView } = useDashboard();
@@ -124,21 +216,18 @@ export default function TargetsPageContent() {
         versions.forEach(v => {
             Object.keys(v.targets).forEach(key => allKeys.add(key));
         });
-        allKeys.add('车险整体');
         
-        const sortedArray = Array.from(allKeys);
+        const sortedArray = Array.from(allKeys).filter(bt => bt !== '车险整体');
 
-        return sortedArray.sort((a, b) => {
-            if (a === '车险整体') return -1;
-            if (b === '车险整体') return 1;
-            return a.localeCompare(b);
-        });
+        return sortedArray.sort((a, b) => a.localeCompare(b));
     }, [businessTypes, versions]);
 
 
     useEffect(() => {
         if (activeVersion) {
             const newEditableTargets: PremiumTarget = {};
+            // Include '车险整体' from the version, and then all individual business types
+            newEditableTargets['车险整体'] = activeVersion.targets['车险整体'] || 0;
             sortedBusinessTypes.forEach(bt => {
                 newEditableTargets[bt] = activeVersion.targets[bt] || 0;
             });
@@ -162,10 +251,10 @@ export default function TargetsPageContent() {
 
     const handleUpdateCurrentVersion = () => {
         const newVersions = versions.map(v => 
-            v.id === activeVersionId ? { ...v, targets: editableTargets } : v
+            v.id === activeVersionId ? { ...v, name: v.name.replace(/ \(未保存\)$/, ''), targets: editableTargets } : v
         );
         setPremiumTargetState({ ...premiumTargetState, versions: newVersions });
-        toast({ title: "目标已更新", description: `版本 "${versions.find(v=>v.id === activeVersionId)?.name}" 已被更新。`});
+        toast({ title: "目标已更新", description: `版本 "${versions.find(v=>v.id === activeVersionId)?.name?.replace(/ \(未保存\)$/, '')}" 已被更新。`});
         setActiveView('kpi');
     };
     
@@ -200,7 +289,7 @@ export default function TargetsPageContent() {
         const newId = uuidv4();
         const newVersion: TargetVersion = {
             id: newId,
-            name: `${sourceVersion.name} (副本)`,
+            name: `${sourceVersion.name.replace(/ \(未保存\)$/, '')} (副本)`,
             createdAt: new Date().toISOString(),
             targets: { ...sourceVersion.targets }
         };
@@ -320,7 +409,7 @@ export default function TargetsPageContent() {
     }, [editableTargets]);
 
     const chartData = useMemo(() => {
-        return sortedBusinessTypes.filter(bt => bt !== '车险整体').map(bt => {
+        return sortedBusinessTypes.map(bt => {
             const adjustedTarget = editableTargets[bt] || 0;
             const initialTarget = initialVersion?.targets[bt] || 0;
             const achievedValue = ytdData.byBusiness.get(bt) || 0;
@@ -339,7 +428,7 @@ export default function TargetsPageContent() {
     }, [sortedBusinessTypes, editableTargets, initialVersion, ytdData]);
 
 
-    const hasDataToConfigure = sortedBusinessTypes.length > 1;
+    const hasDataToConfigure = sortedBusinessTypes.length > 0;
 
     return (
         <div {...getRootProps({ className: 'space-y-6 outline-none' })}>
@@ -376,81 +465,49 @@ export default function TargetsPageContent() {
                                             <TabsTrigger value="chart"><BarChart2 className="mr-2 h-4 w-4" />图形视图</TabsTrigger>
                                         </TabsList>
                                     </div>
-                                    <TabsContent value="table">
-                                        <ScrollArea className="h-[450px] w-full whitespace-nowrap rounded-md border">
+                                    <TabsContent value="table" className="relative border rounded-md">
+                                        <FixedHeaderTable 
+                                            sortedBusinessTypes={sortedBusinessTypes}
+                                            editableTargets={editableTargets}
+                                            initialVersion={initialVersion}
+                                            ytdData={ytdData}
+                                            sumOfSubTargets={sumOfSubTargets}
+                                            totalTarget={totalTarget}
+                                            difference={difference}
+                                            handleTargetChange={handleTargetChange}
+                                            handleKeyDown={handleKeyDown}
+                                        />
+                                        <ScrollArea className="h-[450px] w-full whitespace-nowrap">
                                             <Table className="min-w-full">
-                                                <TableHeader className="sticky top-0 bg-background/95 backdrop-blur-sm z-30">
-                                                    <TableRow>
-                                                        <TableHead className="sticky left-0 bg-inherit z-40 w-[200px]">业务类型</TableHead>
-                                                        <TableHead className="sticky left-[200px] bg-inherit z-40 w-[150px] text-right">微调目标 (万)</TableHead>
-                                                        <TableHead className="sticky left-[350px] bg-inherit z-40 w-[150px] text-right">年初目标 (万)</TableHead>
-                                                        <TableHead className="text-right w-[150px]">已达成 (万)</TableHead>
-                                                        <TableHead className="text-right w-[150px]">微调缺口 (万)</TableHead>
-                                                        <TableHead className="text-right w-[150px]">年初缺口 (万)</TableHead>
-                                                        <TableHead className="text-right w-[150px]">微调达成率</TableHead>
-                                                        <TableHead className="text-right w-[150px]">年初达成率</TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
                                                 <TableBody>
                                                     {sortedBusinessTypes.map((bt, index) => {
-                                                        const adjustedTarget = editableTargets[bt] || 0;
-                                                        const initialTarget = initialVersion?.targets[bt] || 0;
-                                                        const isOverall = bt === '车险整体';
-                                                        
-                                                        const achievedValue = isOverall ? ytdData.overall : (ytdData.byBusiness.get(bt) || 0);
-
-                                                        const adjustedGap = adjustedTarget - achievedValue;
-                                                        const initialGap = initialTarget - achievedValue;
-                                                        
-                                                        const adjustedAchievementRate = safeDivide(achievedValue, adjustedTarget) * 100;
-                                                        const initialAchievementRate = safeDivide(achievedValue, initialTarget) * 100;
-                                                        
-                                                        const isStickyRow = isOverall || (index === 1 && bt !== '车险整体' && sortedBusinessTypes[0] === '车险整体');
-
+                                                        const rowData = getRowData(bt, editableTargets, initialVersion, ytdData, sumOfSubTargets);
                                                         return (
-                                                            <React.Fragment key={bt}>
-                                                                <TableRow className={cn(isOverall ? 'bg-secondary font-bold' : '', isStickyRow && 'sticky z-20 bg-background/95 backdrop-blur-sm')} style={{ top: isOverall ? '3.5rem' : '7rem' }}>
-                                                                    <TableCell className="sticky left-0 bg-inherit z-10 font-semibold">{bt}</TableCell>
-                                                                    <TableCell className="sticky left-[200px] bg-inherit z-10 text-right">
-                                                                        <Input
-                                                                            id={`target-input-${bt}`} type="number" value={adjustedTarget || ''}
-                                                                            onChange={(e) => handleTargetChange(bt, e.target.value)}
-                                                                            onKeyDown={(e) => handleKeyDown(e, index)}
-                                                                            className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
-                                                                        />
-                                                                    </TableCell>
-                                                                    <TableCell className="sticky left-[350px] bg-inherit z-10 text-right">{formatKpiValue(initialTarget, 'annual_premium_target')}</TableCell>
-                                                                    <TableCell className="text-right">{formatKpiValue(achievedValue, 'premium_written')}</TableCell>
-                                                                    <TableCell className={cn("text-right font-semibold", adjustedGap > 0 ? "text-destructive" : "text-emerald-500")}>
-                                                                        {formatKpiValue(adjustedGap, 'premium_gap')}
-                                                                    </TableCell>
-                                                                    <TableCell className={cn("text-right font-semibold", initialGap > 0 ? "text-destructive" : "text-emerald-500")}>
-                                                                        {formatKpiValue(initialGap, 'initial_premium_gap')}
-                                                                    </TableCell>
-                                                                    <TableCell className="text-right font-semibold" style={{color: getDynamicColorByPremiumProgress(adjustedAchievementRate)}}>
-                                                                        {formatKpiValue(adjustedAchievementRate, 'premium_achievement_rate_ytd')}
-                                                                    </TableCell>
-                                                                    <TableCell className="text-right font-semibold" style={{color: getDynamicColorByPremiumProgress(initialAchievementRate)}}>
-                                                                        {formatKpiValue(initialAchievementRate, 'initial_premium_achievement_rate_ytd')}
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                                {isOverall && (
-                                                                    <TableRow className="bg-muted/50 sticky z-20" style={{top: '7rem'}}>
-                                                                        <TableCell className="sticky left-0 bg-inherit z-50 font-semibold text-muted-foreground pl-8">子业务线汇总</TableCell>
-                                                                        <TableCell className="sticky left-[200px] bg-inherit z-50 text-right font-bold">{formatKpiValue(sumOfSubTargets, 'annual_premium_target')}</TableCell>
-                                                                        <TableCell colSpan={6} className={cn("sticky left-[350px] bg-inherit text-right font-semibold pr-4", Math.abs(difference) > 0.01 && "text-destructive")}>
-                                                                            {Math.abs(difference) > 0.01 ? (
-                                                                                <div className="flex items-center justify-end gap-2">
-                                                                                    <AlertCircle className="h-4 w-4"/>
-                                                                                    <span>与总目标差额 {formatKpiValue(difference, 'premium_gap')} 万</span>
-                                                                                </div>
-                                                                            ) : (
-                                                                                <span className="text-muted-foreground font-normal">与总目标匹配</span>
-                                                                            )}
-                                                                        </TableCell>
-                                                                    </TableRow>
-                                                                )}
-                                                            </React.Fragment>
+                                                            <TableRow key={bt}>
+                                                                <TableCell className="sticky left-0 bg-background z-10 font-semibold w-[200px]">{bt}</TableCell>
+                                                                <TableCell className="sticky left-[200px] bg-background z-10 text-right w-[150px]">
+                                                                    <Input
+                                                                        id={`target-input-${bt}`} type="number" value={rowData.adjustedTarget || ''}
+                                                                        onChange={(e) => handleTargetChange(bt, e.target.value)}
+                                                                        onKeyDown={(e) => handleKeyDown(e, index)}
+                                                                        className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
+                                                                    />
+                                                                </TableCell>
+                                                                <TableCell className="sticky left-[350px] bg-background z-10 text-right w-[150px]">{formatKpiValue(rowData.initialTarget, 'annual_premium_target')}</TableCell>
+                                                                <TableCell className="text-right w-[150px]">{formatKpiValue(rowData.achievedValue, 'premium_written')}</TableCell>
+                                                                <TableCell className={cn("text-right font-semibold w-[150px]", rowData.adjustedGap > 0 ? "text-destructive" : "text-emerald-500")}>
+                                                                    {formatKpiValue(rowData.adjustedGap, 'premium_gap')}
+                                                                </TableCell>
+                                                                <TableCell className={cn("text-right font-semibold w-[150px]", rowData.initialGap > 0 ? "text-destructive" : "text-emerald-500")}>
+                                                                    {formatKpiValue(rowData.initialGap, 'initial_premium_gap')}
+                                                                </TableCell>
+                                                                <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.adjustedAchievementRate)}}>
+                                                                    {formatKpiValue(rowData.adjustedAchievementRate, 'premium_achievement_rate_ytd')}
+                                                                </TableCell>
+                                                                <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.initialAchievementRate)}}>
+                                                                    {formatKpiValue(rowData.initialAchievementRate, 'initial_premium_achievement_rate_ytd')}
+                                                                </TableCell>
+                                                            </TableRow>
                                                         )
                                                     })}
                                                 </TableBody>
@@ -468,7 +525,15 @@ export default function TargetsPageContent() {
                                 <div className="space-y-2">
                                     <h3 className="text-base font-semibold">目标版本控制</h3>
                                     <div className="flex items-center gap-2 flex-wrap">
-                                        <Select value={activeVersionId || ''} onValueChange={setActiveVersionId}>
+                                        <Select value={activeVersionId || ''} onValueChange={(id) => {
+                                            setActiveVersionId(id);
+                                            const newName = versions.find(v => v.id === activeVersionId)?.name?.replace(/ \(未保存\)$/, '');
+                                            const activeV = versions.find(v => v.id === id);
+                                            if(activeV) {
+                                                const updatedVersions = versions.map(v => v.id === activeVersionId ? {...v, name: `${newName}`} : v);
+                                                setPremiumTargetState({...premiumTargetState, versions: updatedVersions});
+                                            }
+                                        }}>
                                             <SelectTrigger className="w-full md:w-[300px]">
                                                 <SelectValue placeholder="选择一个目标版本..." />
                                             </SelectTrigger>
@@ -514,7 +579,7 @@ export default function TargetsPageContent() {
                                                 </DialogFooter>
                                             </DialogContent>
                                         </Dialog>
-                                        <Button variant="outline" onClick={handleSetAsInitial} disabled={!!initialVersionId}>
+                                        <Button variant="outline" onClick={handleSetAsInitial} disabled={!!initialVersionId && activeVersionId === initialVersionId}>
                                             <Lock /> 设为年初目标
                                         </Button>
                                     </div>
