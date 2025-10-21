@@ -3,15 +3,16 @@
 
 模块负责人: TBD
 
-最后更新: 2025-07-28
+最后更新: 2025-07-31
 
-文档版本: v2.0.0
+文档版本: v2.1.0
 
 变更记录:
 
 - v1.0.0 - 初始创建 by AI Guardian
 - v1.2.0 - 架构重构，数据源切换为浏览器 localStorage，实现持久化。
 - v2.0.0 - **架构重构**: 彻底分离客户端与服务端逻辑。`DashboardProvider` 现在是一个纯客户端状态容器，负责加载localStorage数据、提供状态和actions。所有依赖客户端API（如 `useSearchParams`）的逻辑被移至独立的 `DashboardInitializer` 组件中，确保了服务端渲染的安全性。
+- v2.1.0 - **URL同步逻辑修复**: 重构了将状态同步回URL的`useEffect`钩子。旧逻辑可能因依赖过时的`window.location.search`而导致状态被旧URL参数覆盖。新逻辑确保了完全基于当前最新的`state`来原子性地构建URL，彻底解决了分析模式等筛选器无法切换的问题。
 
 ## 1. 核心目标 (Core Objective)
 为整个仪表盘应用提供一个集中、统一、且**能在客户端安全初始化**的状态管理解决方案。通过React Context API，将全局筛选条件、从浏览器`localStorage`中加载并解析的数据、以及更新状态的方法，高效地传递给所有子组件，避免了繁琐的props逐层传递，并实现了“一次上传，多次使用”的用户体验。
@@ -61,7 +62,9 @@
     - 将处理后的数据更新到state中，并将 `status` 设置为 `ready`。
     - 如果处理失败，则将 `status` 设置为 `error`。
 
-4.  **URL同步**: 当筛选条件变化且 `status` 为 `ready` 时，一个 `useEffect` 会将当前筛选状态同步回URL查询参数中。
+4.  **URL同步 (已修复)**: 当筛选条件变化且 `status` 为 `ready` 时，一个 `useEffect` 会将当前筛选状态同步回URL查询参数中。
+    - **新逻辑**: 它会完全基于当前最新的`state`（如 `state.analysisMode`, `state.currentPeriodId` 等）重新构建一个完整的 `URLSearchParams` 对象。
+    - 只有当新构建的URL与当前URL确实不一致时，才会调用 `router.push()`，这避免了因读取过时URL参数而导致的状态覆盖循环。
 
 ### 3.2. Context的消费 (useDashboard)
 `DashboardClient` 组件包裹了所有UI，并消费 `status` 状态来决定渲染哪个界面（欢迎、加载、仪表盘、错误）。其他所有UI组件都通过 `useDashboard()` hook 获取 `processedData`, `trendData` 和 actions。

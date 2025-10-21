@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
 import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState } from '@/lib/types';
 import { extractFilterOptions, processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
@@ -13,6 +13,7 @@ const TREND_DATA_WINDOW = 15;
 export default function DashboardProvider({ children }: PropsWithChildren) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
 
   const [state, setState] = useState<DashboardState>({
@@ -172,7 +173,6 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             description: "当前周期历史数据不足，已自动切换至“年累计”模式。",
             variant: "default"
          });
-         // Don't lock the mode, just update state for this run
          const ytdData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, 'ytd', premiumTargets, trendData);
          setState(s => ({ ...s, analysisMode: 'ytd', processedData: ytdData, trendData: trendData, status: 'ready'}));
          return;
@@ -196,44 +196,27 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (state.status !== 'ready' || !state.currentPeriodId || !state.processedData || (pathname !== '/' && pathname !== '/targets')) return;
     
-    const params = new URLSearchParams();
+    const newParams = new URLSearchParams();
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
     
-    if (currentPeriodId) params.set('p', currentPeriodId);
+    newParams.set('p', currentPeriodId);
+    newParams.set('m', analysisMode);
+    newParams.set('view', activeView);
     
     if (analysisMode === 'comparison' && comparePeriodId) {
-      params.set('cp', comparePeriodId);
+      newParams.set('cp', comparePeriodId);
     }
     
-    if (analysisMode) params.set('m', analysisMode);
-    if (activeView) params.set('view', activeView);
-    
-    // Clear old 'bt' params before appending new ones
-    const currentParams = new URLSearchParams(window.location.search);
-    currentParams.delete('bt');
-    selectedBusinessTypes.forEach(bt => currentParams.append('bt', bt));
+    selectedBusinessTypes.forEach(bt => newParams.append('bt', bt));
 
-    // Manually merge params to preserve the multi-value 'bt' key
-    const finalParams = new URLSearchParams(currentParams.toString());
-    finalParams.set('p', currentPeriodId);
-    finalParams.set('m', analysisMode);
-    finalParams.set('view', activeView);
-    if (analysisMode === 'comparison' && comparePeriodId) {
-        finalParams.set('cp', comparePeriodId);
-    } else {
-        finalParams.delete('cp');
-    }
-
-    const newSearch = finalParams.toString();
-    // Only construct the URL relative to the current path
-    const newUrl = `${pathname}?${newSearch}`;
-
+    const newSearch = newParams.toString();
+    const currentSearch = searchParams.toString();
 
     // Only push state if the URL has actually changed.
-    if (window.location.pathname + window.location.search !== newUrl) {
-      router.push(newUrl, { scroll: false });
+    if (newSearch !== currentSearch) {
+      router.push(`${pathname}?${newSearch}`, { scroll: false });
     }
-  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.processedData, pathname, router]);
+  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.processedData, pathname, router, searchParams]);
 
   const contextValue = useMemo(() => ({
     ...state,
