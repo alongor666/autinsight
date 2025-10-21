@@ -24,7 +24,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { getDynamicColorByPremiumProgress } from '@/lib/colors';
 import { Bar, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const TargetChart = ({ data }: { data: any[] }) => {
     const [sortBy, setSortBy] = useState<'target' | 'rate'>('target');
@@ -49,7 +49,7 @@ const TargetChart = ({ data }: { data: any[] }) => {
     const handleLegendClick = (dataKey: string) => {
         setSeriesVisibility(prev => ({
             ...prev,
-            [dataKey]: !prev[dataKey]
+            [dataKey]: !prev[dataKey as keyof typeof seriesVisibility]
         }));
     };
     
@@ -151,13 +151,13 @@ const FixedHeaderTable = ({
                 </TableRow>
             </TableHeader>
             <TableBody>
-                <TableRow className='bg-secondary font-bold'>
+                <TableRow className='bg-secondary font-bold sticky top-[49px] z-20'>
                     <TableCell className="sticky left-0 bg-inherit z-10 font-semibold">车险整体</TableCell>
                     <TableCell className="sticky left-[200px] bg-inherit z-10 text-right">
                         <Input
                             id="target-input-车险整体" type="number" value={overallData.adjustedTarget || ''}
                             onChange={(e) => handleTargetChange('车险整体', e.target.value)}
-                            onKeyDown={(e) => handleKeyDown(e, 0)}
+                            onKeyDown={(e) => handleKeyDown(e, -1)}
                             className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
                         />
                     </TableCell>
@@ -176,7 +176,7 @@ const FixedHeaderTable = ({
                         {formatKpiValue(overallData.initialAchievementRate, 'initial_premium_achievement_rate_ytd')}
                     </TableCell>
                 </TableRow>
-                 <TableRow className="bg-muted/50">
+                 <TableRow className="bg-muted/50 sticky top-[106px] z-20">
                     <TableCell className="sticky left-0 bg-inherit z-10 font-semibold text-muted-foreground pl-8">子业务线汇总</TableCell>
                     <TableCell className="sticky left-[200px] bg-inherit z-10 text-right font-bold">{formatKpiValue(sumOfSubTargets, 'annual_premium_target')}</TableCell>
                     <TableCell colSpan={6} className={cn("sticky left-[350px] bg-inherit text-right font-semibold pr-4", Math.abs(difference) > 0.01 && "text-destructive")}>
@@ -192,7 +192,7 @@ const FixedHeaderTable = ({
                 </TableRow>
             </TableBody>
         </Table>
-    )
+    );
 };
 
 
@@ -213,20 +213,21 @@ export default function TargetsPageContent() {
     const sortedBusinessTypes = useMemo(() => {
         const allKeys = new Set<string>();
         businessTypes.forEach(key => allKeys.add(key));
-        versions.forEach(v => {
-            Object.keys(v.targets).forEach(key => allKeys.add(key));
-        });
+        if (activeVersion) {
+            Object.keys(activeVersion.targets).forEach(key => allKeys.add(key));
+        }
+        if (initialVersion) {
+            Object.keys(initialVersion.targets).forEach(key => allKeys.add(key));
+        }
         
         const sortedArray = Array.from(allKeys).filter(bt => bt !== '车险整体');
 
         return sortedArray.sort((a, b) => a.localeCompare(b));
-    }, [businessTypes, versions]);
-
+    }, [businessTypes, activeVersion, initialVersion]);
 
     useEffect(() => {
         if (activeVersion) {
             const newEditableTargets: PremiumTarget = {};
-            // Include '车险整体' from the version, and then all individual business types
             newEditableTargets['车险整体'] = activeVersion.targets['车险整体'] || 0;
             sortedBusinessTypes.forEach(bt => {
                 newEditableTargets[bt] = activeVersion.targets[bt] || 0;
@@ -377,20 +378,21 @@ export default function TargetsPageContent() {
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, rowIndex: number) => {
         const { key } = e;
+        const allTargetRows = ['车险整体', ...sortedBusinessTypes];
         if (key !== 'Enter' && key !== 'ArrowDown' && key !== 'ArrowUp') return;
 
         e.preventDefault();
-        const totalRows = sortedBusinessTypes.length;
+        const totalRows = allTargetRows.length;
         let nextIndex = -1;
 
         if (key === 'Enter' || key === 'ArrowDown') {
-            nextIndex = (rowIndex + 1) % totalRows;
+            nextIndex = (rowIndex + 1 + totalRows) % totalRows;
         } else if (key === 'ArrowUp') {
             nextIndex = (rowIndex - 1 + totalRows) % totalRows;
         }
 
         if (nextIndex !== -1) {
-            const nextBusinessType = sortedBusinessTypes[nextIndex];
+            const nextBusinessType = allTargetRows[nextIndex];
             const nextElement = document.getElementById(`target-input-${nextBusinessType}`);
             nextElement?.focus();
             (nextElement as HTMLInputElement)?.select();
@@ -466,54 +468,56 @@ export default function TargetsPageContent() {
                                         </TabsList>
                                     </div>
                                     <TabsContent value="table" className="relative border rounded-md">
-                                        <FixedHeaderTable 
-                                            sortedBusinessTypes={sortedBusinessTypes}
-                                            editableTargets={editableTargets}
-                                            initialVersion={initialVersion}
-                                            ytdData={ytdData}
-                                            sumOfSubTargets={sumOfSubTargets}
-                                            totalTarget={totalTarget}
-                                            difference={difference}
-                                            handleTargetChange={handleTargetChange}
-                                            handleKeyDown={handleKeyDown}
-                                        />
-                                        <ScrollArea className="h-[450px] w-full whitespace-nowrap">
-                                            <Table className="min-w-full">
-                                                <TableBody>
-                                                    {sortedBusinessTypes.map((bt, index) => {
-                                                        const rowData = getRowData(bt, editableTargets, initialVersion, ytdData, sumOfSubTargets);
-                                                        return (
-                                                            <TableRow key={bt}>
-                                                                <TableCell className="sticky left-0 bg-background z-10 font-semibold w-[200px]">{bt}</TableCell>
-                                                                <TableCell className="sticky left-[200px] bg-background z-10 text-right w-[150px]">
-                                                                    <Input
-                                                                        id={`target-input-${bt}`} type="number" value={rowData.adjustedTarget || ''}
-                                                                        onChange={(e) => handleTargetChange(bt, e.target.value)}
-                                                                        onKeyDown={(e) => handleKeyDown(e, index)}
-                                                                        className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
-                                                                    />
-                                                                </TableCell>
-                                                                <TableCell className="sticky left-[350px] bg-background z-10 text-right w-[150px]">{formatKpiValue(rowData.initialTarget, 'annual_premium_target')}</TableCell>
-                                                                <TableCell className="text-right w-[150px]">{formatKpiValue(rowData.achievedValue, 'premium_written')}</TableCell>
-                                                                <TableCell className={cn("text-right font-semibold w-[150px]", rowData.adjustedGap > 0 ? "text-destructive" : "text-emerald-500")}>
-                                                                    {formatKpiValue(rowData.adjustedGap, 'premium_gap')}
-                                                                </TableCell>
-                                                                <TableCell className={cn("text-right font-semibold w-[150px]", rowData.initialGap > 0 ? "text-destructive" : "text-emerald-500")}>
-                                                                    {formatKpiValue(rowData.initialGap, 'initial_premium_gap')}
-                                                                </TableCell>
-                                                                <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.adjustedAchievementRate)}}>
-                                                                    {formatKpiValue(rowData.adjustedAchievementRate, 'premium_achievement_rate_ytd')}
-                                                                </TableCell>
-                                                                <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.initialAchievementRate)}}>
-                                                                    {formatKpiValue(rowData.initialAchievementRate, 'initial_premium_achievement_rate_ytd')}
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        )
-                                                    })}
-                                                </TableBody>
-                                            </Table>
-                                            <ScrollBar orientation="horizontal" />
-                                        </ScrollArea>
+                                        <div className="w-full">
+                                            <FixedHeaderTable 
+                                                sortedBusinessTypes={sortedBusinessTypes}
+                                                editableTargets={editableTargets}
+                                                initialVersion={initialVersion}
+                                                ytdData={ytdData}
+                                                sumOfSubTargets={sumOfSubTargets}
+                                                totalTarget={totalTarget}
+                                                difference={difference}
+                                                handleTargetChange={handleTargetChange}
+                                                handleKeyDown={handleKeyDown}
+                                            />
+                                            <ScrollArea className="h-[450px] w-full whitespace-nowrap">
+                                                <Table className="min-w-full">
+                                                    <TableBody>
+                                                        {sortedBusinessTypes.map((bt, index) => {
+                                                            const rowData = getRowData(bt, editableTargets, initialVersion, ytdData, sumOfSubTargets);
+                                                            return (
+                                                                <TableRow key={bt}>
+                                                                    <TableCell className="sticky left-0 bg-background z-10 font-semibold w-[200px]">{bt}</TableCell>
+                                                                    <TableCell className="sticky left-[200px] bg-background z-10 text-right w-[150px]">
+                                                                        <Input
+                                                                            id={`target-input-${bt}`} type="number" value={rowData.adjustedTarget || ''}
+                                                                            onChange={(e) => handleTargetChange(bt, e.target.value)}
+                                                                            onKeyDown={(e) => handleKeyDown(e, index)}
+                                                                            className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
+                                                                        />
+                                                                    </TableCell>
+                                                                    <TableCell className="sticky left-[350px] bg-background z-10 text-right w-[150px]">{formatKpiValue(rowData.initialTarget, 'annual_premium_target')}</TableCell>
+                                                                    <TableCell className="text-right w-[150px]">{formatKpiValue(rowData.achievedValue, 'premium_written')}</TableCell>
+                                                                    <TableCell className={cn("text-right font-semibold w-[150px]", rowData.adjustedGap > 0 ? "text-destructive" : "text-emerald-500")}>
+                                                                        {formatKpiValue(rowData.adjustedGap, 'premium_gap')}
+                                                                    </TableCell>
+                                                                    <TableCell className={cn("text-right font-semibold w-[150px]", rowData.initialGap > 0 ? "text-destructive" : "text-emerald-500")}>
+                                                                        {formatKpiValue(rowData.initialGap, 'initial_premium_gap')}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.adjustedAchievementRate)}}>
+                                                                        {formatKpiValue(rowData.adjustedAchievementRate, 'premium_achievement_rate_ytd')}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.initialAchievementRate)}}>
+                                                                        {formatKpiValue(rowData.initialAchievementRate, 'initial_premium_achievement_rate_ytd')}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            )
+                                                        })}
+                                                    </TableBody>
+                                                </Table>
+                                                <ScrollBar orientation="horizontal" />
+                                            </ScrollArea>
+                                        </div>
                                     </TabsContent>
                                     <TabsContent value="chart">
                                          <TargetChart data={chartData} />
