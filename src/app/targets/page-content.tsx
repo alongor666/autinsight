@@ -210,56 +210,6 @@ export default function TargetsPageContent() {
                     ) : (
                         <div className="space-y-8">
                             <div>
-                                <h3 className="text-lg font-semibold mb-3">目标版本控制</h3>
-                                <div className="flex items-center gap-2">
-                                     <Select value={activeVersionId || ''} onValueChange={setActiveVersionId}>
-                                        <SelectTrigger className="w-full md:w-[350px]">
-                                            <SelectValue placeholder="选择一个目标版本..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {premiumTargetState.versions.map(v => (
-                                                <SelectItem key={v.id} value={v.id}>
-                                                    {v.name} ({new Date(v.createdAt).toLocaleDateString()})
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                     <Button variant="outline" onClick={handleCopyAsNewVersion} title="复制当前版本">
-                                        {isCopied ? <Check className="mr-2 h-4 w-4 text-green-500" /> : <Copy className="mr-2 h-4 w-4" />}
-                                        复制
-                                    </Button>
-                                    <Dialog>
-                                        <DialogTrigger asChild>
-                                            <Button>
-                                                <PlusCircle className="mr-2 h-4 w-4" />
-                                                另存为新版本
-                                            </Button>
-                                        </DialogTrigger>
-                                        <DialogContent>
-                                            <DialogHeader>
-                                                <DialogTitle>保存为新目标版本</DialogTitle>
-                                                <DialogDescription>为当前修改的目标创建一个新的、可追溯的版本。</DialogDescription>
-                                            </DialogHeader>
-                                            <div className="grid gap-4 py-4">
-                                                <div className="grid grid-cols-4 items-center gap-4">
-                                                    <Label htmlFor="version-name" className="text-right">版本名称</Label>
-                                                    <Input 
-                                                        id="version-name" 
-                                                        value={newVersionName} 
-                                                        onChange={e => setNewVersionName(e.target.value)}
-                                                        className="col-span-3" 
-                                                        placeholder={`例如：2024年Q3目标调整`}
-                                                    />
-                                                </div>
-                                            </div>
-                                            <DialogFooter>
-                                                <Button onClick={handleSaveAsNewVersion}>确认保存</Button>
-                                            </DialogFooter>
-                                        </DialogContent>
-                                    </Dialog>
-                                </div>
-                            </div>
-                            <div>
                                 <h3 className="text-lg font-semibold mb-3">目标编辑与分解</h3>
                                 <ScrollArea className="h-[450px] border rounded-md">
                                     <Table>
@@ -336,7 +286,57 @@ export default function TargetsPageContent() {
                                 </ScrollArea>
                             </div>
                            
-                            <div className="flex justify-end pt-4 border-t">
+                            <div className="flex justify-between items-center pt-4 border-t">
+                                <div className="space-y-2">
+                                    <h3 className="text-base font-semibold">目标版本控制</h3>
+                                    <div className="flex items-center gap-2">
+                                        <Select value={activeVersionId || ''} onValueChange={setActiveVersionId}>
+                                            <SelectTrigger className="w-full md:w-[350px]">
+                                                <SelectValue placeholder="选择一个目标版本..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {premiumTargetState.versions.map(v => (
+                                                    <SelectItem key={v.id} value={v.id}>
+                                                        {v.name} ({new Date(v.createdAt).toLocaleDateString()})
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <Button variant="outline" onClick={handleCopyAsNewVersion} title="复制当前版本">
+                                            {isCopied ? <Check className="mr-2 h-4 w-4 text-green-500" /> : <Copy className="mr-2 h-4 w-4" />}
+                                            复制
+                                        </Button>
+                                        <Dialog>
+                                            <DialogTrigger asChild>
+                                                <Button>
+                                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                                    另存为新版本
+                                                </Button>
+                                            </DialogTrigger>
+                                            <DialogContent>
+                                                <DialogHeader>
+                                                    <DialogTitle>保存为新目标版本</DialogTitle>
+                                                    <DialogDescription>为当前修改的目标创建一个新的、可追溯的版本。</DialogDescription>
+                                                </DialogHeader>
+                                                <div className="grid gap-4 py-4">
+                                                    <div className="grid grid-cols-4 items-center gap-4">
+                                                        <Label htmlFor="version-name" className="text-right">版本名称</Label>
+                                                        <Input 
+                                                            id="version-name" 
+                                                            value={newVersionName} 
+                                                            onChange={e => setNewVersionName(e.target.value)}
+                                                            className="col-span-3" 
+                                                            placeholder={`例如：2024年Q3目标调整`}
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <DialogFooter>
+                                                    <Button onClick={handleSaveAsNewVersion}>确认保存</Button>
+                                                </DialogFooter>
+                                            </DialogContent>
+                                        </Dialog>
+                                    </div>
+                                </div>
                                 <Button onClick={handleUpdateCurrentVersion} size="lg">
                                     <Save className="mr-2 h-4 w-4" />
                                     更新当前版本并应用
