@@ -53,7 +53,7 @@ const TargetChart = ({ data }: { data: any[] }) => {
         }));
     };
     
-    const chartHeight = sortedData.length * 40 + 120; // Increased height for legend
+    const chartHeight = sortedData.length * 40 + 120;
 
     return (
         <div className="w-full space-y-4">
@@ -118,10 +118,6 @@ const getRowData = (bt: string, editableTargets: PremiumTarget, initialVersion: 
     
     return { adjustedTarget, initialTarget, achievedValue, adjustedGap, initialGap, adjustedAchievementRate, initialAchievementRate };
 };
-
-const StickyCell = ({ className, children }: { className?: string, children: React.ReactNode }) => (
-    <TableCell className={cn("sticky bg-background", className)}>{children}</TableCell>
-);
 
 const FixedHeaderTable = ({ 
     handleTargetChange, 
