@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Label } from '@/components/ui/label';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
+import { getDynamicColorByPremiumProgress } from '@/lib/colors';
 
 export default function TargetsPageContent() {
     const { businessTypes, premiumTargetState, setPremiumTargetState, processedData, currentPeriodId, setActiveView } = useDashboard();
@@ -314,7 +315,7 @@ export default function TargetsPageContent() {
                                                             <TableRow className="bg-muted/30">
                                                                 <TableCell className="font-semibold text-muted-foreground pl-8 sticky left-0 bg-muted/30">子业务线汇总</TableCell>
                                                                 <TableCell className="text-right font-bold">{formatKpiValue(sumOfSubTargets, 'annual_premium_target')}</TableCell>
-                                                                <TableCell colSpan={5} className={cn("text-right font-semibold pr-4", Math.abs(difference) > 0.01 && "text-destructive")}>
+                                                                <TableCell colSpan={6} className={cn("text-right font-semibold pr-4", Math.abs(difference) > 0.01 && "text-destructive")}>
                                                                     {Math.abs(difference) > 0.01 ? (
                                                                         <div className="flex items-center justify-end gap-2">
                                                                             <AlertCircle className="h-4 w-4"/>
@@ -401,12 +402,3 @@ export default function TargetsPageContent() {
         </div>
     );
 }
-
-// Dummy function to satisfy color requirement in table. This can be improved.
-const getDynamicColorByPremiumProgress = (rate: number | undefined): string => {
-  if (rate === undefined || !isFinite(rate)) return 'hsl(210, 10%, 80%)';
-  if (rate >= 100) return 'hsl(140, 60%, 40%)';
-  if (rate >= 90) return 'hsl(210, 60%, 50%)';
-  if (rate >= 80) return 'hsl(40, 70%, 50%)';
-  return 'hsl(0, 70%, 50%)';
-};

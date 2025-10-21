@@ -94,10 +94,16 @@ const recalculateAllKpisFromPopTotals = (
     ytdTotals: KpiValues,
     totalPremiumWrittenInScope: number, 
     periodId: string, 
-    premiumTargets: PremiumTarget,
-    initialPremiumTargets: PremiumTarget,
+    premiumTargetState: PremiumTargetState,
     businessType: string
 ): KpiValues => {
+    const { versions, activeVersionId, initialVersionId } = premiumTargetState;
+    const activeVersion = versions.find(v => v.id === activeVersionId);
+    const initialVersion = versions.find(v => v.id === initialVersionId);
+
+    const premiumTargets = activeVersion ? activeVersion.targets : {};
+    const initialPremiumTargets = initialVersion ? initialVersion.targets : {};
+
     const p = popTotals;
     const annualPremiumTarget = premiumTargets[businessType] || 0;
     const initialAnnualPremiumTarget = initialPremiumTargets[businessType] || 0;
@@ -127,8 +133,6 @@ const recalculateAllKpisFromPopTotals = (
     const premium_gap = (annualPremiumTarget * (time_progress / 100)) - ytdTotals.premium_written;
 
     // Initial Target PoP
-    const initialWeeklyPlan = safeDivide(initialAnnualPremiumTarget, 50);
-    // Note: This PoP rate for initial target might be less meaningful but calculated for consistency
     const initial_premium_achievement_rate_ytd = safeDivide(ytdTotals.premium_written, initialAnnualPremiumTarget) * 100;
     const initial_premium_gap = (initialAnnualPremiumTarget * (time_progress / 100)) - ytdTotals.premium_written;
 
@@ -175,27 +179,30 @@ const recalculateAllKpisFromPopTotals = (
 export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
   if (data.length === 0) {
     const zeroData: Partial<RawBusinessData> = {};
-    Object.keys(KPIS).forEach(key => {
-        if(key !== 'totals_for_period' && key !== 'period_id' && key !== 'period_label' && key !== 'business_type'){
-            (zeroData as any)[key] = 0;
-        }
+    const numericKeys: (keyof RawBusinessData)[] = [
+        'premium_written', 'premium_earned', 'total_loss_amount', 
+        'claim_count', 'expense_amount_raw', 'avg_premium_per_policy',
+        'expense_ratio', 'avg_commercial_index'
+    ];
+    numericKeys.forEach(key => {
+        (zeroData as any)[key] = 0;
     });
     return zeroData as RawBusinessData;
   }
 
   const total = data.reduce((acc, item) => {
-    acc.premium_written += item.premium_written;
-    acc.premium_earned += item.premium_earned;
-    acc.total_loss_amount += item.total_loss_amount;
-    acc.claim_count += item.claim_count;
-    acc.expense_amount_raw += item.expense_amount_raw;
+    acc.premium_written += (item.premium_written || 0);
+    acc.premium_earned += (item.premium_earned || 0);
+    acc.total_loss_amount += (item.total_loss_amount || 0);
+    acc.claim_count += (item.claim_count || 0);
+    acc.expense_amount_raw += (item.expense_amount_raw || 0);
     return acc;
   }, { premium_written: 0, premium_earned: 0, total_loss_amount: 0, claim_count: 0, expense_amount_raw: 0 });
 
   const total_policy_count = data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0);
   const avg_premium_per_policy = safeDivide(total.premium_written * 10000, total_policy_count);
   const expense_ratio = safeDivide(total.expense_amount_raw, total.premium_written) * 100;
-  const avg_commercial_index = safeDivide(data.reduce((sum, d) => sum + d.avg_commercial_index * d.premium_written, 0), total.premium_written);
+  const avg_commercial_index = safeDivide(data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0), total.premium_written);
 
   return {
     period_id: data[0].period_id,
@@ -206,10 +213,14 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     total_loss_amount: total.total_loss_amount,
     claim_count: total.claim_count,
     expense_amount_raw: total.expense_amount_raw,
-    avg_premium_per_policy: isNaN(avg_premium_per_policy) ? 0 : avg_premium_per_policy,
-    expense_ratio: isNaN(expense_ratio) ? 0 : expense_ratio,
-    avg_commercial_index: isNaN(avg_commercial_index) ? 0 : avg_commercial_index,
-    claim_frequency: 0, loss_ratio: 0, variable_cost_ratio: 0, avg_loss_per_case: 0,
+    avg_premium_per_policy,
+    expense_ratio,
+    avg_commercial_index,
+    // These are calculated later, so default values are fine.
+    claim_frequency: 0, 
+    loss_ratio: 0, 
+    variable_cost_ratio: 0, 
+    avg_loss_per_case: 0,
   };
 };
 
@@ -220,14 +231,14 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
         const kpiDef = KPIS[kpiKey];
         // Only subtract absolute values. Ratios/Averages will be recalculated.
         if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count')) {
-             popKpis[kpiKey] = current[kpiKey] - (previous ? previous[kpiKey] : 0);
+             popKpis[kpiKey] = (current[kpiKey] || 0) - (previous ? (previous[kpiKey] || 0) : 0);
         } else {
             // Carry over YTD value for non-absolute kpis, they will be recalculated.
             popKpis[kpiKey] = current[kpiKey];
         }
     }
     // PoP policy count MUST be calculated by subtracting, as avg_premium can change.
-    popKpis.policy_count = current.policy_count - (previous ? previous.policy_count : 0);
+    popKpis.policy_count = (current.policy_count || 0) - (previous ? (previous.policy_count || 0) : 0);
 
     return popKpis;
 };
@@ -277,11 +288,9 @@ const getProcessedPeriodData = (
     });
 
     const summaryData = aggregateRawData(filteredData);
-    const summaryTargetKey = isOverallSelection ? '车险整体' : summaryData.business_type;
-    const summaryTarget = premiumTargets[summaryTargetKey] || 0;
-    const summaryInitialTarget = initialPremiumTargets[summaryTargetKey] || 0;
-        
-    const summaryKpis = calculateKpis(summaryData, totalPremiumAllTypesForPeriod, {'车险整体': summaryTarget, ...premiumTargets}, {'车险整体': summaryInitialTarget, ...initialPremiumTargets});
+    
+    // For aggregate, always use '车险整体' target if available
+    const summaryKpis = calculateKpis(summaryData, totalPremiumAllTypesForPeriod, premiumTargets, initialPremiumTargets);
     
     return {
         periodId: periodId,
@@ -296,17 +305,11 @@ const calculateAbsolutePop = (
     previousYtd: PeriodSummary, 
     premiumTargetState: PremiumTargetState
 ): PeriodSummary => {
-    const { versions, activeVersionId, initialVersionId } = premiumTargetState;
-    const activeVersion = versions.find(v => v.id === activeVersionId);
-    const initialVersion = versions.find(v => v.id === initialVersionId);
-
-    const premiumTargets = activeVersion ? activeVersion.targets : {};
-    const initialPremiumTargets = initialVersion ? initialVersion.targets : {};
     
     const totalPremiumAllTypesCurrentPeriod = currentYtd.byBusinessType.reduce((sum, d) => sum + d.kpis['premium_written'], 0);
 
     const popBaseKpis = calculatePeriodOverPeriod(currentYtd.kpis, previousYtd.kpis);
-    const popRecalculatedKpis = recalculateAllKpisFromPopTotals(popBaseKpis, currentYtd.kpis, totalPremiumAllTypesCurrentPeriod, currentYtd.periodId, premiumTargets, initialPremiumTargets, '车险整体');
+    const popRecalculatedKpis = recalculateAllKpisFromPopTotals(popBaseKpis, currentYtd.kpis, totalPremiumAllTypesCurrentPeriod, currentYtd.periodId, premiumTargetState, '车险整体');
 
     const popByBusinessType = currentYtd.byBusinessType.map(currentBusiness => {
         const prevBusiness = previousYtd.byBusinessType.find(pb => pb.businessType === currentBusiness.businessType);
@@ -314,7 +317,7 @@ const calculateAbsolutePop = (
         const popBusinessBaseKpis = calculatePeriodOverPeriod(currentBusiness.kpis, prevBusiness?.kpis);
         const ytdBusinessKpis = currentBusiness.kpis;
         
-        const popBusinessRecalculatedKpis = recalculateAllKpisFromPopTotals(popBusinessBaseKpis, ytdBusinessKpis, totalPremiumAllTypesCurrentPeriod, currentYtd.periodId, premiumTargets, initialPremiumTargets, currentBusiness.businessType);
+        const popBusinessRecalculatedKpis = recalculateAllKpisFromPopTotals(popBusinessBaseKpis, ytdBusinessKpis, totalPremiumAllTypesCurrentPeriod, currentYtd.periodId, premiumTargetState, currentBusiness.businessType);
 
         return { 
             ...currentBusiness, 
@@ -379,7 +382,8 @@ export const processDashboardData = (
     const prev2PeriodId = periods[currentIdx + 2]?.id;
 
     if (!prev2PeriodId) {
-       const emptySummary = { ...currentPopSummary, kpis: Object.fromEntries(Object.keys(currentPopSummary.kpis).map(k => [k, 0])) as KpiValues, byBusinessType: [] };
+       const emptyKpis = Object.fromEntries(Object.keys(currentPopSummary.kpis).map(k => [k, 0])) as KpiValues;
+       const emptySummary = { ...currentPopSummary, kpis: emptyKpis, byBusinessType: [] };
        return {
          byBusinessType: currentPopSummary.byBusinessType,
          summary: currentYtdSummary,
@@ -420,6 +424,7 @@ export const processTrendData = (
 
     return ytdData.slice(1).map((currentYtd, index) => {
         const previousYtd = ytdData[index];
+        if (!previousYtd) return null; // Add a guard for safety
         const popSummary = calculateAbsolutePop(currentYtd, previousYtd, premiumTargetState);
         
         return {
