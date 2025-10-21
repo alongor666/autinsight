@@ -1,8 +1,15 @@
 // src/app/page.tsx
-import DashboardClient from '@/components/dashboard/dashboard-client';
+import dynamic from 'next/dynamic';
+import PageLoading from '@/components/dashboard/page-loading';
+
+const DashboardClient = dynamic(
+  () => import('@/components/dashboard/dashboard-client'),
+  { 
+    ssr: false,
+    loading: () => <PageLoading /> 
+  }
+);
 
 export default function Home() {
-  // This page is now just a server-side entry point
-  // to the main client component.
   return <DashboardClient />;
 }

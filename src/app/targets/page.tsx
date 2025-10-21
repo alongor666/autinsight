@@ -1,8 +1,19 @@
 // src/app/targets/page.tsx
-import DashboardClient from '@/components/dashboard/dashboard-client';
+import dynamic from 'next/dynamic';
+import PageLoading from '@/components/dashboard/page-loading';
+
+const DashboardClientWithInitialView = () => {
+  const DashboardClient = dynamic(
+    () => import('@/components/dashboard/dashboard-client'),
+    { 
+      ssr: false,
+      loading: () => <PageLoading />
+    }
+  );
+  return <DashboardClient initialView="targets" />;
+};
+
 
 export default function TargetsPage() {
-    // This page is now just an entry point to the main client component,
-    // which handles the routing to show the targets content.
-    return <DashboardClient />;
+    return <DashboardClientWithInitialView />;
 }

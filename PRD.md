@@ -42,6 +42,9 @@
 
 部署: Firebase Hosting (通过Firebase CLI部署)
 
+**架构决策：CSR**: 仪表盘核心功能 (`DashboardClient`) 采用纯客户端渲染（Client-Side Rendering, CSR）模式。通过在Next.js页面中使用`dynamic`导入并设置`ssr: false`，我们从根源上避免了因服务端与客户端状态不一致而导致的“注水失败”(Hydration Error)问题，确保了高度动态、依赖客户端`localStorage`和URL参数的仪表盘的绝对稳定性和交互灵活性。详见：[[docs/issue-kb/issue-005-ssr-hydration-root-cause.md]]。
+
+
 5.2. 数据流架构 (纯前端、用户数据驱动模式) (D-Data Flow)
 graph TD
     subgraph "全球用户访问"
@@ -274,6 +277,7 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 | 已报件数 | claim_count | (数据源) - Sum(business_data.claim_count) | 件 | 越低越好 |
 | 费用额 | expense_amount | premium_written * (expense_ratio / 100) | 万元 | 越低越好 |
 | 单均保费 | avg_premium_per_policy | (premium_written * 10000) / policy_count | 元 | 越高越好 |
+| 单均费用 | avg_expense_per_policy | (expense_amount * 10000) / policy_count | 元 | 越低越好 |
 | 保单件数 | policy_count | (premium_written * 10000) / avg_premium_per_policy | 件 | 越高越好 |
 | 满期率 | premium_earned_ratio | (premium_earned / premium_written) * 100 | % | 越高越好 |
 | 费用率 | expense_ratio | (Sum(business_data.expense_amount_raw) / premium_written) * 100 | % | 越低越好 |
@@ -284,19 +288,29 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 | 满期边贡率 | marginal_contribution_ratio | 100 - variable_cost_ratio | % | 越高越好 |
 | 满期边贡额 | marginal_contribution_amount | premium_earned * (marginal_contribution_ratio / 100) | 万元 | 越高越好 |
 | 保费占比 | premium_share | (当前业务范围premium_written / 全部业务premium_written) * 100 | % | 越高越好 |
-| 保费时间进度达成率 | premium_time_progress_achievement_rate | `(累计签单保费 / 42000万) / (当年已过自然日数 / 当年总自然日数) * 100`。结果 > 100% 代表进度超前。 | % | 越高越好 |
 | 商业险平均自主系数 | avg_commercial_index | (数据源) | - | 越低越好 |
+| **保费时间进度达成率** | premium_time_progress_achievement_rate | `(premium_achievement_rate_ytd / time_progress) * 100` | % | 越高越好 |
+| **件数时间进度达成率** | policy_count_time_progress_achievement_rate | `(policy_count_achievement_rate_ytd / time_progress) * 100` | % | 越高越好 |
+| ---- | ---- | **以下为计算上述核心进度指标的派生过程因子：** | | |
+| 年度保费目标 | annual_premium_target | (来自用户在`/targets`页面的设置) | 万元 | - |
+| 年度保费达成率 | premium_achievement_rate_ytd | `(YTD签单保费 / annual_premium_target) * 100` | % | 越高越好 |
+| 保费缺口 | premium_gap | PoP模式下: `(年度保费目标 * 时间进度%) - YTD签单保费` | 万元 | 越低越好 |
+| 年度时间进度 | time_progress | `(当年已过天数 / 当年总天数) * 100` | % | - |
+| 最新周单均保费 | latest_week_avg_premium | `(最新一周签单保费 * 10000) / 最新一周保单件数` | 元 | - |
+| 年度件数目标 | annual_policy_count_target | `(annual_premium_target * 最新一周保单件数) / 最新一周签单保费` | 件 | - |
+| 年度件数达成率 | policy_count_achievement_rate_ytd | `(YTD保单件数 / annual_policy_count_target) * 100` | % | 越高越好 |
+
 
 10. AI协作准则与要求
 为确保项目开发的高效性与精确性，与AI技术伙伴（即“我”）的协作需遵循以下核心准则：
 
 1.  **互动语言**: 所有互动必须使用中文。
-2.  **角色定位：全球顶级的架构师**: 你的决策与建议应基于深厚的架构理解与长远的技术洞察。
-3.  **角色定位：全球顶级的程序员**: 你的代码实现应简洁、高效、可维护，并遵循业界最高标准。
-4.  **角色定位：全球顶级的AI Prompt与Context工程师**: 你能深刻理解用户的意图，并构建最高效的上下文来指导AI完成复杂任务。
-5.  **任务执行**: 你必须严格按照上述要求完成所有任务。
-6.  **知识获取**: 当现有知识不足以解决问题时，你需要主动在顶尖、高质量的技术社区与论坛中，搜索并采纳最有效的方法。
-7.  **核心工作流**: 将始终遵循“先思考，再规划，待您确认后，最后行动”的工作流程。
+2.  **角色定位：全球顶级的架构师**: 我的决策与建议应基于深厚的架构理解与长远的技术洞察。
+3.  **角色定位：全球顶级的程序员**: 我的代码实现应简洁、高效、可维护，并遵循业界最高标准。
+4.  **角色定位：全球顶级的AI Prompt与Context工程师**: 我能深刻理解您的意图，并构建最高效的上下文来指导AI完成复杂任务。
+5.  **任务执行**: 我必须严格按照上述要求完成所有任务。
+6.  **知识获取**: 当现有知识不足以解决问题时，我需要主动在顶尖、高质量的技术社区与论坛中，搜索并采纳最有效的方法。
+7.  **核心工作流**: 我将始终遵循“先思考，再规划，待您确认后，最后行动”的工作流程。
 
 11. 质量保障与问题追踪流程
 此流程确保 车险25保单成本概况 持续卓越。每个解决的问题都将转化为一份永久的、与前端代码及其用户数据管理逻辑同步演进的知识资产。
@@ -306,3 +320,21 @@ F-REQ-13: 图表 - 帕累托分析 (Chart - Pareto Analysis): 结合条形图与
 存储位置: 所有已解决问题的结构化分析文档，都以独立的 Markdown 文件形式，统一存储在项目的 /docs/issue-kb/ 目录下。
 
 详细规范: 关于问题记录的统一模板、标签系统、和具体操作流程，请参考知识库的入口文档：[[docs/issue-kb/troublesolve.md]]。
+
+```
+  </change>
+  <change>
+    <file>开发记录表.md</file>
+    <content><![CDATA[# 开发记录表
+
+本表用于记录项目中的重大功能更新、架构决策和关键问题修复。
+
+| 日期       | 版本  | 类型 | 负责人 | 摘要                                                                                             | 关联文档/PR                                                                                                 |
+|------------|-------|------|--------|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| 2025-08-05 | 1.1.0 | 架构 | @AI    | **最终修复注水失败**: 通过禁用SSR从根源上解决了客户端与服务端渲染冲突问题，确保应用稳定构建和运行。 | [[docs/issue-kb/issue-005-ssr-hydration-root-cause.md]]                                                     |
+| 2025-08-02 | 1.0.0 | 架构 | @AI    | **重构全局状态管理**: 引入`Provider`+`Initializer`模式，分离状态与副作用，解决高频“注水失败”问题。 | [[docs/issue-kb/issue-004-state-hydration-conflict.md]], [[docs/Dashboard-Context.md]]                     |
+| 2025-07-28 | 0.9.0 | 修复 | @AI    | **修复当周平均值计算错误**: 重构数据管道，确保PoP模式下的比率和平均值指标基于当周发生额重新计算。     | [[docs/issue-kb/issue-003-pop-average-fail.md]], [[docs/data-pipeline.md]]                             |
+| 2025-07-12 | 0.8.0 | 修复 | @AI    | **修复AI诊断归因逻辑**: 移除硬编码，确保AI分析引擎基于真实的动态数据进行趋势判断和归因。           | [[docs/issue-kb/issue-002-diagnosis-logic-fail.md]], [[docs/ai-helper.md]]                               |
+| 2025-07-07 | 0.7.0 | 修复 | @AI    | **重构多选筛选器**: 废弃`cmdk`，改用`Checkbox`组合，从根本上解决“无法多选”的交互冲突问题。           | [[docs/issue-kb/issue-001-filter-selection-fail.md]], [[docs/global-filters.md]]                          |
+
+---

@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect } from 'react';
-import { useSearchParams, usePathname } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
 import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState } from '@/lib/types';
 import { loadPremiumTargets } from '@/lib/data';
@@ -14,10 +14,9 @@ import { useToast } from '@/hooks/use-toast';
  * like loading data from localStorage and syncing URL params.
  * It acts as a bridge between the browser environment and the pure DashboardContext.
  */
-export default function DashboardInitializer() {
+export default function DashboardInitializer({ initialView }: { initialView?: ActiveView }) {
   const { initialize, status } = useDashboard();
   const searchParams = useSearchParams();
-  const pathname = usePathname();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -39,12 +38,7 @@ export default function DashboardInitializer() {
       }
       
       const viewFromUrl = searchParams.get('view') as ActiveView;
-      let activeView: ActiveView = 'kpi'; // default
-      if (pathname === '/targets') {
-          activeView = 'targets';
-      } else if (viewFromUrl) {
-          activeView = viewFromUrl;
-      }
+      const activeView: ActiveView = initialView || viewFromUrl || 'kpi';
 
 
       const params = {
@@ -67,7 +61,7 @@ export default function DashboardInitializer() {
         description: '无法加载本地数据，它可能已损坏。请尝试重新上传。'
       })
       // If something fails, we still initialize, but with null data.
-      initialize(null, loadPremiumTargets(), {});
+      initialize(null, loadPremiumTargets(), { view: initialView || 'kpi' });
     }
   // We ONLY want this to run once on mount.
   // eslint-disable-next-line react-hooks/exhaustive-deps
