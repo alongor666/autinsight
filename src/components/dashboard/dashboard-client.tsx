@@ -73,16 +73,13 @@ function LoadingScreen() {
 
 function DashboardContent() {
   const { status, error, activeView } = useDashboard();
-  const pathname = usePathname();
-
-  const currentView = pathname === '/targets' ? 'targets' : activeView;
   
   const renderContent = () => {
     switch (status) {
         case 'loading':
             return <LoadingScreen />;
         case 'ready':
-            if (currentView === 'targets') return <TargetsPageContent />;
+            if (activeView === 'targets') return <TargetsPageContent />;
             return (
                 <div className="p-4 md:p-6 lg:p-8 space-y-6">
                     <GlobalFilters />
@@ -92,7 +89,7 @@ function DashboardContent() {
                 </div>
             );
         case 'initial':
-             if (currentView === 'targets') {
+             if (activeView === 'targets') {
                 return <TargetsPageContent />;
              }
             return <InitialScreen />;
