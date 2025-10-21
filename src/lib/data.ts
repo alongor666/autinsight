@@ -1,4 +1,3 @@
-
 // src/lib/data.ts
 
 import { KPIS } from "./kpi-config";
@@ -49,6 +48,7 @@ export const calculateKpis = (
   const initial_premium_achievement_rate_ytd = safeDivide(p.premium_written, initialAnnualPremiumTarget) * 100;
   const initial_premium_gap = initialAnnualPremiumTarget - p.premium_written;
 
+  // Use the business line's own avg_premium_per_policy for this calculation, as it's self-contained.
   const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, p.avg_premium_per_policy);
   const policy_count_achievement_rate_ytd = safeDivide(policy_count, annual_policy_count_target) * 100;
   const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
@@ -85,8 +85,8 @@ export const calculateKpis = (
     initial_annual_premium_target: initialAnnualPremiumTarget,
     initial_premium_achievement_rate_ytd,
     initial_premium_gap,
-    latest_week_policy_count: 0,
-    latest_week_avg_premium: 0,
+    latest_week_policy_count: 0, // This is a placeholder, calculated in PoP
+    latest_week_avg_premium: 0, // This is a placeholder, calculated in PoP
   };
 };
 
@@ -169,8 +169,8 @@ const recalculateAllKpisFromPopTotals = (
         initial_annual_premium_target: initialAnnualPremiumTarget,
         initial_premium_achievement_rate_ytd,
         initial_premium_gap,
-        latest_week_policy_count: 0,
-        latest_week_avg_premium: 0,
+        latest_week_policy_count: p.policy_count,
+        latest_week_avg_premium: avg_premium_per_policy,
     };
 };
 
@@ -204,7 +204,10 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
   const total_policy_count = data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0);
   const avg_premium_per_policy = safeDivide(total.premium_written * 10000, total_policy_count);
   const expense_ratio = safeDivide(total.expense_amount_raw, total.premium_written) * 100;
-  const avg_commercial_index = safeDivide(data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0), total.premium_written);
+  
+  // Correctly calculate weighted average for avg_commercial_index
+  const totalWeightedIndex = data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0);
+  const avg_commercial_index = safeDivide(totalWeightedIndex, total.premium_written);
 
   return {
     period_id: data[0].period_id,
@@ -373,7 +376,7 @@ export const processDashboardData = (
             byBusinessType: [],
             summary: currentYtdSummary,
             compareSummary: getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, selectedBusinessTypes, premiumTargetState),
-            popSummary: null,
+            popSummary: null, // Signal that PoP can't be calculated
         };
     }
     
@@ -498,7 +501,7 @@ export const calculateTimeProgress = (periodId: string): number => {
     }
 };
 
-export const formatKpiValue = (value: number | undefined, kpiId: KpiKey, compact: boolean = false): string => {
+export const formatKpiValue = (value: number | undefined | null, kpiId: KpiKey, compact: boolean = false): string => {
     if (value == null || !isFinite(value)) return "N/A";
     const kpi = KPIS[kpiId];
     if (!kpi) return String(value);
@@ -621,40 +624,37 @@ export const loadPremiumTargets = (): PremiumTargetState => {
     } catch (e) {
         console.error("Failed to load or parse premium targets from localStorage", e);
     }
-    // Return a default structure if nothing is found or data is malformed
-    const defaultVersionId = uuidv4();
-    const defaultTargets: PremiumTarget = {
-      "车险整体": 43100,
-      "10吨以上-普货": 450,
-      "10吨以上-牵引": 2100,
-      "1吨以上非营业货车": 1000,
-      "1吨以下非营业货车": 1600,
-      "2-9吨营业货车": 600,
-      "2吨以下营业货车": 1500,
-      "9-10吨营业货车": 250,
-      "出租车": 100,
-      "非营业客车旧车非过户": 27000,
-      "非营业客车旧车过户车": 4000,
-      "非营业客车新车": 1400,
-      "摩托车": 1700,
-      "其他": 100,
-      "特种车": 100,
-      "网约车": 300,
-      "自卸": 900
+    
+    // Default data as provided by the user, now correctly used for the initial, locked target.
+    const initialTargets: PremiumTarget = {
+      "车险整体": 43100, "10吨以上-普货": 450, "10吨以上-牵引": 2100, "1吨以上非营业货车": 1000,
+      "1吨以下非营业货车": 1600, "2-9吨营业货车": 600, "2吨以下营业货车": 1500, "9-10吨营业货车": 250,
+      "出租车": 100, "非营业客车旧车非过户": 27000, "非营业客车旧车过户车": 4000, "非营业客车新车": 1400,
+      "摩托车": 1700, "其他": 100, "特种车": 100, "网约车": 300, "自卸": 900
     };
     
+    const initialVersionId = uuidv4();
+    const initialVersion: TargetVersion = {
+        id: initialVersionId,
+        name: `默认年初目标 (${new Date().toLocaleDateString()})`,
+        createdAt: new Date().toISOString(),
+        targets: initialTargets,
+    };
+    
+    const adjustableVersionId = uuidv4();
+    const adjustableVersion: TargetVersion = {
+        id: adjustableVersionId,
+        name: `微调版本 (副本)`,
+        createdAt: new Date().toISOString(),
+        targets: { ...initialTargets }, // Create a copy for editing
+    };
+
     return {
-        versions: [{
-            id: defaultVersionId,
-            name: `默认目标 (${new Date().toLocaleDateString()})`,
-            createdAt: new Date().toISOString(),
-            targets: defaultTargets
-        }],
-        activeVersionId: defaultVersionId,
-        initialVersionId: null, // Initially no locked target
+        versions: [initialVersion, adjustableVersion],
+        activeVersionId: adjustableVersionId,
+        initialVersionId: initialVersionId, // Lock the initial version
     };
 };
-
 
     
 
