@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 
 import { useDashboard } from '@/hooks/use-dashboard';
 import DashboardHeader from './dashboard-header';
@@ -158,6 +158,16 @@ function DashboardContent() {
 
 // This is the single entry point for client-side rendering
 export default function DashboardClient() {
+    const [isMounted, setIsMounted] = useState(false);
+
+    useEffect(() => {
+        setIsMounted(true);
+    }, []);
+
+    if (!isMounted) {
+        return <PageLoading />;
+    }
+
     return (
         <DashboardProvider>
             <Suspense fallback={<PageLoading />}>
