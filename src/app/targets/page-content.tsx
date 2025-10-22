@@ -46,6 +46,17 @@ const TargetChart = ({ data }: { data: any[] }) => {
         return dataCopy;
     }, [data, sortBy]);
 
+    const xAxisDomain = useMemo(() => {
+        if (sortedData.length > 1) {
+            const first = sortedData[0].adjustedTarget;
+            const second = sortedData[1].adjustedTarget;
+            if (first > second * 2) {
+                return [0, second * 2.1];
+            }
+        }
+        return [0, 'dataMax'];
+    }, [sortedData]);
+
     const handleLegendClick = (data: any) => {
         const { dataKey } = data;
         setSeriesVisibility(prev => ({
@@ -78,9 +89,9 @@ const TargetChart = ({ data }: { data: any[] }) => {
                         data={sortedData}
                         margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
                     >
-                        <XAxis type="number" xAxisId="left" orientation="bottom" stroke="hsl(var(--foreground))" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} />
+                        <XAxis type="number" xAxisId="left" orientation="bottom" stroke="hsl(var(--foreground))" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} domain={xAxisDomain as any} />
                         <XAxis type="number" xAxisId="right" orientation="top" stroke="hsl(var(--foreground))" label={{ value: '达成率 (%)', position: 'insideTop', offset: -5 }} tickFormatter={(v) => `${v.toFixed(0)}%`} />
-                        <YAxis dataKey="businessType" type="category" width={150} tick={{ fontSize: 12 }} />
+                        <YAxis dataKey="businessType" type="category" width={150} tick={{ fontSize: 12, textAnchor: 'start' }} />
                         <Tooltip
                             contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
                             formatter={(value: number, name: string) => {
