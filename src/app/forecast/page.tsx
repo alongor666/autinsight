@@ -1,3 +1,4 @@
+
 // src/app/forecast/page.tsx
 "use client";
 
@@ -7,8 +8,10 @@ import useForecast from '@/hooks/use-forecast';
 import type { ForecastAssumptions, ForecastResult } from '@/lib/types';
 import ForecastResultTable from './forecast-result-table';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, FileWarning } from 'lucide-react';
+import { ArrowLeft, FileWarning, BarChart } from 'lucide-react';
 import PageLoading from '@/components/dashboard/page-loading';
+import { ForecastAssumptionsSummary, ForecastSummaryKpis } from './forecast-result-components';
+
 
 export default function ForecastResultPage() {
     const [assumptions, setAssumptions] = useState<ForecastAssumptions | null>(null);
@@ -19,7 +22,12 @@ export default function ForecastResultPage() {
         try {
             const storedAssumptions = localStorage.getItem('forecastAssumptions');
             if (storedAssumptions) {
-                setAssumptions(JSON.parse(storedAssumptions));
+                const parsedAssumptions = JSON.parse(storedAssumptions);
+                // Ensure date is parsed correctly
+                if (parsedAssumptions.targetDate) {
+                    parsedAssumptions.targetDate = new Date(parsedAssumptions.targetDate);
+                }
+                setAssumptions(parsedAssumptions);
             }
         } catch (e) {
             console.error("Failed to load forecast assumptions", e);
@@ -56,6 +64,11 @@ export default function ForecastResultPage() {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 返回修改配置
             </Button>
+            
+            <ForecastAssumptionsSummary assumptions={assumptions} />
+
+            <ForecastSummaryKpis summaryKpis={forecastResult.summary.kpis} />
+            
             <ForecastResultTable result={forecastResult} />
         </div>
     );

@@ -1,4 +1,5 @@
-// src/app/targets/forecast/forecast-result-table.tsx
+
+// src/app/forecast/forecast-result-table.tsx
 "use client";
 
 import React, { useState, useMemo } from 'react';
@@ -9,13 +10,15 @@ import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
 import type { ForecastResult, KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR, getDynamicColorByPremiumProgress } from '@/lib/colors';
-import { ArrowUpDown } from 'lucide-react';
+import { ArrowUpDown, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
+
 
 const FORECAST_COLUMNS: KpiKey[] = [
-    'business_type' as KpiKey, 'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'expense_ratio', 
-    'loss_ratio', 'premium_written', 'marginal_contribution_amount', 'expense_amount', 'total_loss_amount'
+    'business_type' as KpiKey, 'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'loss_ratio', 
+    'expense_ratio', 'premium_written', 'marginal_contribution_amount', 'expense_amount', 'total_loss_amount'
 ];
 
 interface ForecastResultTableProps {
@@ -35,21 +38,15 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
 
     const sortedData = useMemo(() => {
         if (!result) return [];
-        const allRows = [
-            { businessType: "车险整体", ...result.summary.kpis, isSummary: true },
-            ...result.byBusinessType.map(bt => ({ businessType: bt.businessType, ...bt.kpis, isSummary: false }))
-        ];
-
-        return allRows.sort((a, b) => {
+        
+        return [...result.byBusinessType].sort((a, b) => {
             let aValue, bValue;
             if (sortConfig.key === 'businessType') {
-                if (a.isSummary) return -1;
-                if (b.isSummary) return 1;
                 aValue = a.businessType;
                 bValue = b.businessType;
             } else {
-                aValue = a[sortConfig.key as KpiKey] as number;
-                bValue = b[sortConfig.key as KpiKey] as number;
+                aValue = a.kpis[sortConfig.key as KpiKey] as number;
+                bValue = b.kpis[sortConfig.key as KpiKey] as number;
             }
 
             if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
@@ -70,24 +67,26 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
             );
         }
 
-        return sortedData.map((row: any) => (
-            <TableRow key={row.businessType} className={row.isSummary ? 'bg-secondary font-bold sticky top-[49px] z-20' : ''}>
+        return sortedData.map((row: ProcessedBusinessData) => (
+            <TableRow key={row.businessType}>
                 {FORECAST_COLUMNS.map((key) => {
-                    if (!key || (key !== 'businessType' && !KPIS[key])) return null;
+                    if (!key || (key !== 'business_type' && !KPIS[key])) return null;
                     
                     const kpiDef = (key !== 'businessType') && KPIS[key as KpiKey];
                     let colorStyle = {};
                     if(kpiDef) {
                         if (['loss_ratio', 'expense_ratio', 'variable_cost_ratio'].includes(key)) {
-                             colorStyle = { color: getDynamicColorByVCR(row.variable_cost_ratio) };
+                             colorStyle = { color: getDynamicColorByVCR(row.vcr) };
                         } else if (key === 'initial_premium_achievement_rate_ytd') {
-                            colorStyle = { color: getDynamicColorByPremiumProgress(row[key]) };
+                            const value = row.kpis[key] as number;
+                            colorStyle = { color: getDynamicColorByPremiumProgress(value) };
                         } else if (key === 'marginal_contribution_ratio') {
-                            colorStyle = { color: getDynamicColorByVCR(100 - row[key]) };
+                             const value = row.kpis[key] as number;
+                            colorStyle = { color: getDynamicColorByVCR(100 - value) };
                         }
                     }
                     
-                    const value = row[key as keyof typeof row];
+                    const value = key === 'businessType' ? row.businessType : row.kpis[key as keyof typeof row.kpis];
 
                     return (
                         <TableCell
@@ -95,8 +94,7 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
                             style={colorStyle}
                             className={cn(
                                 key !== 'businessType' ? 'text-right' : `font-semibold pl-4`,
-                                key === 'business_type' && 'sticky left-0 z-10',
-                                row.isSummary ? (key === 'business_type' ? 'bg-secondary' : 'bg-secondary/95') : 'bg-background'
+                                key === 'business_type' && 'sticky left-0 z-10 bg-background',
                             )}
                         >
                             {key === 'businessType' ? value : formatKpiValue(value as number, key as KpiKey)}
@@ -110,17 +108,20 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
     return (
         <Card>
             <CardHeader>
-                <CardTitle>经营预演结果报告</CardTitle>
-                <CardDescription>基于您的假设，生成的截至 {result?.summary?.periodId ? format(new Date(result.summary.periodId.replace('FORECAST-', '')), 'yyyy年MM月dd日') : ''} 的经营结果预测</CardDescription>
+                <CardTitle className="flex items-center">
+                    <Users className="mr-2 h-5 w-5 text-primary"/>
+                    “分业务线”指标预测明细
+                </CardTitle>
+                <CardDescription>各业务线在设定假设下的详细预测数据，可点击列头进行排序</CardDescription>
             </CardHeader>
             <CardContent>
-                <ScrollArea className="h-[70vh] w-full border rounded-md">
+                <ScrollArea className="h-[60vh] w-full border rounded-md">
                     <Table>
-                        <TableHeader className="sticky top-0 bg-background z-30">
+                        <TableHeader className="sticky top-0 bg-background z-20">
                             <TableRow>
                                 {FORECAST_COLUMNS.map(key => (
-                                    <TableHead key={key} className={cn(key !== 'businessType' ? 'text-right' : 'font-semibold', key === 'business_type' && 'sticky left-0 z-40 bg-background')}>
-                                        <Button variant="ghost" onClick={() => requestSort(key)} className="px-2">
+                                    <TableHead key={key} className={cn(key !== 'businessType' ? 'text-right' : 'font-semibold', key === 'business_type' && 'sticky left-0 z-30 bg-background')}>
+                                        <Button variant="ghost" onClick={() => requestSort(key as KpiKey | 'businessType')} className="px-2">
                                             {key === 'business_type' ? '业务类型' : KPIS[key as keyof typeof KPIS]?.shortName || key}
                                             <ArrowUpDown className="ml-2 h-3 w-3" />
                                         </Button>
