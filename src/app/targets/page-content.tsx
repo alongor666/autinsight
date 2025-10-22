@@ -471,22 +471,18 @@ const TargetSettingContent = () => {
 export default function TargetsPageContent() {
     return (
         <Card className="max-w-7xl mx-auto">
-            <CardHeader>
-                <CardTitle>年度保费目标管理</CardTitle>
-                <CardDescription>
-                    在此处设置、切换和版本化管理各业务类型的年度保费目标，或进行未来经营成果的模拟预演。
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
+            <CardContent className="p-0">
                 <Tabs defaultValue="settings" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="settings">目标设定</TabsTrigger>
-                        <TabsTrigger value="forecast">经营预演</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="settings" className="pt-6">
+                    <div className="p-6">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="settings">目标设定</TabsTrigger>
+                            <TabsTrigger value="forecast">经营预演</TabsTrigger>
+                        </TabsList>
+                    </div>
+                    <TabsContent value="settings" className="pt-0 p-6">
                         <TargetSettingContent />
                     </TabsContent>
-                    <TabsContent value="forecast" className="pt-6">
+                    <TabsContent value="forecast" className="pt-0 p-6">
                         <ForecastSection />
                     </TabsContent>
                 </Tabs>
