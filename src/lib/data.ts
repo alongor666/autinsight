@@ -21,7 +21,7 @@ export const calculateKpis = (
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
   const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
-  const expense_amount = p.premium_written * (p.expense_ratio / 100);
+  const expense_amount = p.expense_amount_raw ? p.expense_amount_raw / 10000 : p.premium_written * (p.expense_ratio / 100);
   const loss_ratio = safeDivide(p.total_loss_amount, p.premium_earned) * 100;
   const avg_loss_per_case = safeDivide(p.total_loss_amount * 10000, p.claim_count);
   

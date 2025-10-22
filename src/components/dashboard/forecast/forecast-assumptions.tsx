@@ -102,13 +102,13 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                                             </Button>
                                         </PopoverTrigger>
                                         <PopoverContent className="w-auto p-0" align="start">
-                                            <Calendar mode="single" selected={assumptions.targetDate} onSelect={(d) => onAssumptionsChange({ ...assumptions, targetDate: d })} disabled={(date) => !isSelectableDate(date)} initialFocus />
-                                            <div className="p-2 border-t">
+                                            <div className="p-2 border-b">
                                                 <h4 className="text-sm font-medium mb-2 px-2">快捷选择</h4>
                                                 <ScrollArea className="h-40"><div className="grid grid-cols-2 gap-2 pr-2">
                                                     {futureMonthEnds.map(date => (<Button key={date.toISOString()} variant="ghost" size="sm" className={cn("w-full justify-start", isSameDay(date, assumptions.targetDate || new Date(0)) && "bg-accent text-accent-foreground")} onClick={() => {onAssumptionsChange({ ...assumptions, targetDate: date }); setPopoverOpen(false);}}>{format(date, 'yyyy-MM-dd')}</Button>))}
                                                 </div></ScrollArea>
                                             </div>
+                                            <Calendar mode="single" selected={assumptions.targetDate} onSelect={(d) => onAssumptionsChange({ ...assumptions, targetDate: d })} disabled={(date) => !isSelectableDate(date)} initialFocus />
                                         </PopoverContent>
                                     </Popover>
                                 </div>

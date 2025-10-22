@@ -3,7 +3,7 @@
 
 import { useMemo } from 'react';
 import { useDashboard } from './use-dashboard';
-import type { ForecastAssumptions, ForecastResult, KpiValues, PremiumTarget, ProcessedBusinessData, RawBusinessData, PeriodSummary } from '@/lib/types';
+import type { ForecastAssumptions, ForecastResult, KpiValues, ProcessedBusinessData, RawBusinessData, PeriodSummary } from '@/lib/types';
 import { calculateKpis, aggregateRawData, getEndDateFromPeriodId, safeDivide, calculateTimeProgress } from '@/lib/data';
 import { differenceInDays, getDayOfYear, parseISO } from 'date-fns';
 
@@ -26,8 +26,7 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
         const forecastDays = differenceInDays(targetDate, baseDate);
         const baseDayOfYear = getDayOfYear(baseDate);
         const targetDayOfYear = getDayOfYear(targetDate);
-        const targetYear = targetDate.getFullYear();
-
+        
         // 2. Determine total forecast premium
         let forecastTotalPremium = 0;
         const { premiumForecastLogic, dailyPlatformPremium, premiumBreakdownLogic } = assumptions;
@@ -85,7 +84,7 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
                 break;
             }
         }
-        if (breakdownWeights.size === 0) { // Fallback
+        if (breakdownWeights.size === 0 && baseData.kpis.premium_written > 0) { // Fallback
             const totalYtd = baseData.kpis.premium_written;
             baseData.byBusinessType.forEach(bt => { breakdownWeights.set(bt.businessType, safeDivide(bt.kpis.premium_written, totalYtd)); });
         }
@@ -103,9 +102,13 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             const forecastPremiumWritten = baseKpis.premium_written + newPremiumForBt;
 
             // Determine final ratios based on user assumptions
-            const finalEarnedPremiumRatio = assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null
-                ? assumptions.userDefinedEarnedPremiumRatio
-                : safeDivide(baseKpis.premium_earned, baseKpis.premium_written) * 100 * (targetDayOfYear / baseDayOfYear);
+            let finalEarnedPremiumRatio = 0;
+            if (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null) {
+                finalEarnedPremiumRatio = assumptions.userDefinedEarnedPremiumRatio;
+            } else { // 'current_rate'
+                const dailyEarnedRate = safeDivide(baseKpis.premium_earned_ratio, baseDayOfYear);
+                finalEarnedPremiumRatio = dailyEarnedRate * targetDayOfYear;
+            }
 
             const finalExpenseRatio = assumptions.expenseForecastLogic === 'user_defined' && assumptions.userDefinedExpenseRatio !== null
                 ? assumptions.userDefinedExpenseRatio
@@ -132,9 +135,9 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
                 premium_earned: forecastPremiumEarned,
                 claim_count: forecastClaimCount,
                 total_loss_amount: forecastTotalLossAmount,
-                expense_ratio: finalExpenseRatio,
+                expense_ratio: finalExpenseRatio, // Pass the final ratio, not the raw one
                 avg_commercial_index: baseKpis.avg_commercial_index,
-                expense_amount_raw: forecastExpenseAmount * 10000,
+                expense_amount_raw: forecastExpenseAmount, // Use the calculated amount (in 10k units)
             };
 
             const forecastKpis = calculateKpis(forecastRawData, forecastTotalPremium, activeTargets, initialTargets);
@@ -147,8 +150,8 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             business_type: fbt.businessType,
             period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`,
             period_label: `预演至 ${targetDate.toLocaleDateString()}`,
-            expense_amount_raw: fbt.kpis.expense_amount * 10000,
-        } as RawBusinessData));
+            expense_amount_raw: fbt.kpis.expense_amount, // Use the correct 'expense_amount'
+        } as unknown as RawBusinessData));
 
         const aggregatedForecastRaw = aggregateRawData(forecastSummaryRawData);
         const forecastSummaryKpis = calculateKpis(aggregatedForecastRaw, forecastTotalPremium, activeTargets, initialTargets);
