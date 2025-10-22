@@ -1,5 +1,4 @@
-
-// src/app/forecast/forecast-result-table.tsx
+// src/components/dashboard/forecast/forecast-result-table.tsx
 "use client";
 
 import React, { useState, useMemo } from 'react';
@@ -13,8 +12,6 @@ import { getDynamicColorByVCR, getDynamicColorByPremiumProgress } from '@/lib/co
 import { ArrowUpDown, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
-
 
 const FORECAST_COLUMNS: KpiKey[] = [
     'business_type' as KpiKey, 'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'loss_ratio', 
@@ -39,7 +36,9 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
     const sortedData = useMemo(() => {
         if (!result) return [];
         
-        return [...result.byBusinessType].sort((a, b) => {
+        const dataToSort = [...result.byBusinessType];
+
+        return dataToSort.sort((a, b) => {
             let aValue, bValue;
             if (sortConfig.key === 'businessType') {
                 aValue = a.businessType;
@@ -97,7 +96,7 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
                                 key === 'business_type' && 'sticky left-0 z-10 bg-background',
                             )}
                         >
-                            {key === 'businessType' ? value : formatKpiValue(value as number, key as KpiKey)}
+                            {key === 'businessType' ? String(value) : formatKpiValue(value as number, key as KpiKey)}
                         </TableCell>
                     );
                 })}

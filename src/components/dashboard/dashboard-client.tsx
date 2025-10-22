@@ -8,8 +8,8 @@ import GlobalFilters from './global-filters';
 import KpiCardGrid from './kpi-grid';
 import ThematicAnalysis from './thematic-analysis';
 import ChartsSection from './charts/charts-section';
-import TargetsPageContent from '@/app/targets/page-content';
-import ForecastResultPage from '@/app/forecast/page';
+import TargetsPageContent from './targets/targets-page-content';
+import ForecastResultPage from './forecast/forecast-result-page';
 import DataUpload from './data-upload';
 import DashboardProvider from './dashboard-provider';
 import DashboardInitializer from './dashboard-initializer';
@@ -19,7 +19,7 @@ import ErrorScreen from './error-screen';
 import LoadingScreen from './loading-screen';
 
 function DashboardContent() {
-  const { status, error, activeView, rawData, setRawData } = useDashboard();
+  const { status, error, activeView } = useDashboard();
   
   const renderContent = () => {
     switch (status) {
@@ -38,7 +38,7 @@ function DashboardContent() {
                 case 'forecast':
                     return <ForecastResultPage />;
                 case 'upload':
-                    return <DataUpload onUpload={setRawData} />;
+                    return <DataUpload />;
                 default:
                     return <KpiCardGrid />;
             }
@@ -46,7 +46,7 @@ function DashboardContent() {
              // Allow access to these pages even with no data.
              if (activeView === 'targets') return <TargetsPageContent />;
              if (activeView === 'forecast') return <ForecastResultPage />;
-             if (activeView === 'upload') return <DataUpload onUpload={setRawData} />;
+             if (activeView === 'upload') return <DataUpload />;
             return <InitialScreen />;
         case 'error':
             return <ErrorScreen error={error} />;

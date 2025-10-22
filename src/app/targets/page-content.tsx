@@ -2,7 +2,6 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
 import Papa from 'papaparse';
 import { useDropzone } from 'react-dropzone';
 import { useDashboard } from '@/hooks/use-dashboard';
@@ -10,10 +9,9 @@ import type { PremiumTarget, TargetVersion, PremiumTargetState } from '@/lib/typ
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { UploadCloud, FileText, Save, Download, AlertCircle, Copy, Check, Lock, Wand, Info } from 'lucide-react';
-import Link from 'next/link';
 import { formatKpiValue, safeDivide } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -21,7 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { getDynamicColorByPremiumProgress } from '@/lib/colors';
-import ForecastSection from './forecast/forecast-section';
+import ForecastSection from './forecast-section';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
@@ -113,7 +111,7 @@ const FixedHeaderTable = ({
 };
 
 const TargetSettingContent = () => {
-    const { businessTypes, premiumTargetState, setPremiumTargetState, processedData } = useDashboard();
+    const { businessTypes, premiumTargetState, setPremiumTargetState, processedData, setActiveView } = useDashboard();
     const { toast } = useToast();
     
     const [activeVersionId, setActiveVersionId] = useState<string | null>(premiumTargetState.activeVersionId);
@@ -318,7 +316,7 @@ const TargetSettingContent = () => {
         }, 0);
     }, [editableTargets]);
 
-    const hasDataToConfigure = sortedBusinessTypes.length > 0;
+    const hasDataToConfigure = sortedBusinessTypes.length > 0 || Object.keys(premiumTargetState.versions.find(v => v.id === premiumTargetState.initialVersionId)?.targets || {}).length > 0;
 
     return (
         <div className="space-y-6">
@@ -328,10 +326,8 @@ const TargetSettingContent = () => {
                     <h3 className="text-xl font-semibold mb-2">目标管理与预演</h3>
                     <p className="text-muted-foreground mb-4 max-w-md">请先上传您的主业务数据，或通过CSV文件导入保费目标，以激活此模块。</p>
                     <div className="flex gap-4">
-                        <Button asChild>
-                            <Link href="/upload">
-                                <UploadCloud /> 上传主数据
-                            </Link>
+                        <Button onClick={() => setActiveView('upload')}>
+                            <UploadCloud /> 上传主数据
                         </Button>
                         <Dialog>
                             <DialogTrigger asChild><Button variant="outline"><FileText/> 导入目标</Button></DialogTrigger>
@@ -470,7 +466,7 @@ const TargetSettingContent = () => {
 
 
 export default function TargetsPageContent() {
-    const { status } = useDashboard();
+    const { status, setActiveView } = useDashboard();
     
     return (
         <Card className="max-w-7xl mx-auto p-0">
@@ -492,10 +488,8 @@ export default function TargetsPageContent() {
                             <Info className="w-16 h-16 text-muted-foreground/50 mb-4" />
                             <h3 className="text-xl font-semibold mb-2">无法进行预演</h3>
                             <p className="text-muted-foreground mb-4 max-w-md">经营预演功能需要有效的业务数据作为推算基础。请先上传您的主数据文件。</p>
-                            <Button asChild>
-                                <Link href="/upload">
-                                    <UploadCloud /> 上传主数据
-                                </Link>
+                            <Button onClick={() => setActiveView('upload')}>
+                                <UploadCloud /> 上传主数据
                             </Button>
                         </div>
                     )}

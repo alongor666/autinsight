@@ -1,5 +1,4 @@
-
-// src/app/forecast/forecast-result-components.tsx
+// src/components/dashboard/forecast/forecast-result-components.tsx
 "use client";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -75,7 +74,7 @@ export const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: Forec
 
 export const ForecastSummaryKpis = ({ summaryKpis }: { summaryKpis: KpiValues }) => {
     const kpiIds: (keyof KpiValues)[] = [
-        'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'loss_ratio', 'expense_ratio',
+        'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'expense_ratio', 'loss_ratio',
         'premium_written', 'marginal_contribution_amount', 'expense_amount', 'total_loss_amount'
     ];
 

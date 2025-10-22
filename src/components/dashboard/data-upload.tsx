@@ -1,4 +1,3 @@
-
 // src/components/dashboard/data-upload.tsx
 "use client";
 
@@ -8,24 +7,10 @@ import Papa from 'papaparse';
 import { UploadCloud, FileText, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { RawBusinessData } from '@/lib/types';
-import Link from 'next/link';
 import { useDashboard } from '@/hooks/use-dashboard';
 
-interface DataUploadProps {
-  onUpload: (data: RawBusinessData[], fileName: string) => void;
-}
-
-// Simplified required fields based on what's truly needed for calculation.
-// Other fields are derived.
-const requiredFields = [
-    'period_id', 'period_label', 'business_type', 'premium_written', 
-    'avg_premium_per_policy', 'premium_earned', 'claim_count', 
-    'total_loss_amount', 'expense_ratio', 'avg_commercial_index', 
-    'expense_amount_raw'
-];
-
-export default function DataUpload({ onUpload }: DataUploadProps) {
-  const { setActiveView } = useDashboard();
+export default function DataUpload() {
+  const { setRawData, setActiveView } = useDashboard();
   const [fileName, setFileName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +35,13 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
             return;
           }
 
+          const requiredFields = [
+            'period_id', 'period_label', 'business_type', 'premium_written', 
+            'avg_premium_per_policy', 'premium_earned', 'claim_count', 
+            'total_loss_amount', 'expense_ratio', 'avg_commercial_index', 
+            'expense_amount_raw'
+          ];
+          
           if (!meta.fields || !requiredFields.every(field => meta.fields!.includes(field))) {
             const missingFields = requiredFields.filter(f => !meta.fields?.includes(f));
             setError(`CSV文件缺少必要列。需要包含: ${requiredFields.join(', ')}。缺失: ${missingFields.join(', ')}`);
@@ -58,12 +50,12 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
           
           const validData = (data as RawBusinessData[]).filter(d => {
             const isMeaningfulRow = d.period_id != null && d.period_id !== "";
-            // 关键修复：过滤掉作为汇总行或无效分类的“保单年”
             const isNotSummaryRow = d.business_type !== '保单年' && d.business_type;
             return isMeaningfulRow && isNotSummaryRow;
           });
           
-          onUpload(validData, file.name);
+          setRawData(validData, file.name);
+          setActiveView('kpi'); // Navigate to dashboard view on successful upload
         },
         error: (err) => {
           setIsLoading(false);
@@ -71,7 +63,7 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
         }
       });
     }
-  }, [onUpload]);
+  }, [setRawData, setActiveView]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -126,12 +118,12 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
                 <h3 className="font-semibold mb-2 text-card-foreground">数据格式要求</h3>
                 <p className="text-sm text-muted-foreground mb-4">请确保您的CSV文件为UTF-8编码，并包含以下必需的列标题：</p>
                 <code className="block text-xs bg-muted p-3 rounded-md whitespace-pre-wrap overflow-x-auto text-muted-foreground">
-                    {requiredFields.join(', ')}
+                    period_id, period_label, business_type, premium_written, avg_premium_per_policy, premium_earned, claim_count, total_loss_amount, expense_ratio, avg_commercial_index, expense_amount_raw
                 </code>
                  <p className="text-sm text-muted-foreground mt-4">`period_id` 示例: `2024-W26` (年-W周)</p>
             </div>
              <Button variant="link" asChild className="mt-8" onClick={() => setActiveView('kpi')}>
-                <Link href="/">返回仪表盘</Link>
+                <span className="cursor-pointer">返回仪表盘</span>
             </Button>
         </div>
     </div>

@@ -1,0 +1,45 @@
+// src/components/dashboard/forecast/forecast-result-page.tsx
+"use client";
+
+import React from 'react';
+import { useDashboard } from '@/hooks/use-dashboard';
+import useForecast from '@/hooks/use-forecast';
+import type { ForecastAssumptions } from '@/lib/types';
+import ForecastResultTable from './forecast-result-table';
+import { ForecastAssumptionsSummary, ForecastSummaryKpis } from './forecast-result-components';
+import { Button } from '@/components/ui/button';
+import { ArrowLeft, FileWarning } from 'lucide-react';
+import PageLoading from '@/components/dashboard/page-loading';
+
+export default function ForecastResultPage() {
+    const { forecastAssumptions, setActiveView } = useDashboard();
+    const forecastResult = useForecast(forecastAssumptions || null);
+
+    if (!forecastAssumptions) {
+        return (
+            <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg min-h-[50vh]">
+                <FileWarning className="w-16 h-16 text-muted-foreground/50 mb-4" />
+                <h3 className="text-xl font-semibold mb-2">无预演假设</h3>
+                <p className="text-muted-foreground mb-4 max-w-md">未能找到有效的预演假设配置。请返回目标管理页面进行配置。</p>
+                <Button onClick={() => setActiveView('targets')}>
+                    <ArrowLeft className="mr-2 h-4 w-4" /> 返回配置
+                </Button>
+            </div>
+        );
+    }
+    
+    if (!forecastResult) {
+        return <PageLoading />;
+    }
+
+    return (
+        <div className="space-y-6">
+            <Button variant="outline" onClick={() => setActiveView('targets')} className="mb-4">
+                <ArrowLeft className="mr-2 h-4 w-4" /> 返回配置
+            </Button>
+            <ForecastAssumptionsSummary assumptions={forecastAssumptions} />
+            <ForecastSummaryKpis summaryKpis={forecastResult.summary.kpis} />
+            <ForecastResultTable result={forecastResult} />
+        </div>
+    );
+}
