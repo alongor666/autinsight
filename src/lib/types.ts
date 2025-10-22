@@ -116,6 +116,7 @@ export interface DashboardState {
   error: string | null;
   activeView: ActiveView;
   premiumTargetState: PremiumTargetState;
+  forecastAssumptions?: ForecastAssumptions;
 }
 
 export interface DashboardActions {
@@ -124,6 +125,7 @@ export interface DashboardActions {
   setAnalysisMode: (mode: AnalysisMode) => void;
   setSelectedBusinessTypes: (types: string[]) => void;
   setActiveView: (view: ActiveView) => void;
+  setForecastAssumptions: (assumptions: ForecastAssumptions) => void;
   reset: () => void;
   setPremiumTargetState: (state: PremiumTargetState) => void;
   initialize: (

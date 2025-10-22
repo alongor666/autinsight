@@ -5,8 +5,8 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ForecastAssumptionsComponent from './forecast-assumptions';
 import type { ForecastAssumptions as ForecastAssumptionsType } from '@/lib/types';
-import { endOfMonth } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { useDashboard } from '@/hooks/use-dashboard';
 
 const getDefaultAssumptions = (): ForecastAssumptionsType => ({
     targetDate: undefined,
@@ -23,27 +23,20 @@ const getDefaultAssumptions = (): ForecastAssumptionsType => ({
 
 
 export default function ForecastSection() {
-    const router = useRouter();
+    const { setForecastAssumptions } = useDashboard();
     const { toast } = useToast();
     const [assumptions, setAssumptions] = useState<ForecastAssumptionsType>(getDefaultAssumptions());
 
     const handleSubmit = () => {
-        try {
-            // Serialize date as ISO string for localStorage
-            const assumptionsToStore = {
-                ...assumptions,
-                targetDate: assumptions.targetDate?.toISOString()
-            };
-            localStorage.setItem('forecastAssumptions', JSON.stringify(assumptionsToStore));
-            router.push('/forecast');
-        } catch (e) {
-            console.error("Failed to save assumptions to localStorage", e);
+        if (!assumptions.targetDate) {
             toast({
                 variant: 'destructive',
-                title: '无法保存假设',
-                description: '无法将预演假设保存到浏览器存储中。'
+                title: '缺少配置',
+                description: '请先设定预演目标日期。',
             });
+            return;
         }
+        setForecastAssumptions(assumptions);
     };
     
     const handleReset = () => {

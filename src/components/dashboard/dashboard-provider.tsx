@@ -4,7 +4,7 @@
 import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
-import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions } from '@/lib/types';
+import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions, ForecastAssumptions } from '@/lib/types';
 import { extractFilterOptions, processDashboardData, processTrendData } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
@@ -66,6 +66,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   const reset = useCallback(() => {
     localStorage.removeItem('insurDashData');
     localStorage.removeItem('insurDashPremiumTargets');
+    localStorage.removeItem('forecastAssumptions');
     window.location.href = '/';
     toast({
         title: "数据已清除",
@@ -90,15 +91,31 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   }, []);
 
   const setActiveView = useCallback((view: ActiveView) => {
-    // If we're switching to 'targets' view, we don't need to reload data.
+    // If we're switching to 'targets' or 'forecast' view, we don't need to reload data.
     if (view === state.activeView) return;
     
-    if (view === 'targets' && state.status !== 'loading') {
+    if ((view === 'targets' || view === 'forecast') && state.status !== 'loading') {
         setState(s => ({ ...s, activeView: view }));
     } else {
         setState(s => ({ ...s, status: 'loading', activeView: view }));
     }
   }, [state.activeView, state.status]);
+
+  const setForecastAssumptions = useCallback((assumptions: ForecastAssumptions) => {
+    try {
+        localStorage.setItem('forecastAssumptions', JSON.stringify({
+            ...assumptions,
+            targetDate: assumptions.targetDate?.toISOString(),
+        }));
+        setState(s => ({ ...s, forecastAssumptions: assumptions, activeView: 'forecast' }));
+    } catch(e) {
+        toast({
+            variant: "destructive",
+            title: "保存预演假设失败",
+            description: "无法将预演假设保存到浏览器存储。",
+        });
+    }
+  }, [toast]);
   
   const setPremiumTargetState = useCallback((targetState: PremiumTargetState) => {
     try {
@@ -198,12 +215,13 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         setAnalysisMode,
         setSelectedBusinessTypes,
         setActiveView,
+        setForecastAssumptions,
         setPremiumTargetState,
         reset,
         initialize,
     };
     return { ...state, ...actions };
-  }, [state, reset, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setPremiumTargetState, initialize]);
+  }, [state, reset, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setForecastAssumptions, setPremiumTargetState, initialize]);
 
   return (
     <DashboardContext.Provider value={contextValue}>

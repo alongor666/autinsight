@@ -9,6 +9,7 @@ import KpiCardGrid from './kpi-grid';
 import ThematicAnalysis from './thematic-analysis';
 import ChartsSection from './charts/charts-section';
 import TargetsPageContent from '@/app/targets/page-content';
+import ForecastResultPage from '@/app/forecast/page'; // New import
 import DashboardProvider from './dashboard-provider';
 import DashboardInitializer from './dashboard-initializer';
 import PageLoading from './page-loading';
@@ -33,13 +34,18 @@ function DashboardContent() {
                     return <ChartsSection />;
                 case 'targets':
                     return <TargetsPageContent />;
+                case 'forecast':
+                    return <ForecastResultPage />; // Render forecast result page
                 default:
                     return <KpiCardGrid />;
             }
         case 'initial':
-             // Always allow access to targets page, even with no data.
+             // Allow access to targets/forecast page, even with no data.
              if (activeView === 'targets') {
                 return <TargetsPageContent />;
+             }
+             if (activeView === 'forecast') {
+                return <ForecastResultPage />;
              }
             return <InitialScreen />;
         case 'error':
@@ -50,7 +56,7 @@ function DashboardContent() {
   }
 
   const isDashboardReady = status === 'ready';
-  const showFilters = isDashboardReady && activeView !== 'targets';
+  const showFilters = isDashboardReady && !['targets', 'forecast'].includes(activeView);
 
   return (
     <div className="flex flex-col min-h-screen bg-secondary/50">
