@@ -128,7 +128,7 @@ const recalculateAllKpisFromPopTotals = (
     const time_progress = calculateTimeProgress(periodId);
 
     // For PoP mode (Mode B)
-    const weeklyPlan = safeDivide(annualPremiumTarget, 50);
+    const weeklyPlan = safeDivide(annualPremiumTarget, 52);
     const premium_time_progress_achievement_rate = safeDivide(p.premium_written, weeklyPlan) * 100;
     const premium_achievement_rate_ytd = safeDivide(ytdTotals.premium_written, annualPremiumTarget) * 100;
     const premium_gap = (annualPremiumTarget * (time_progress / 100)) - ytdTotals.premium_written;
@@ -139,7 +139,7 @@ const recalculateAllKpisFromPopTotals = (
 
     // CRITICAL FIX: Use the recalculated avg_premium_per_policy for this PoP scope, not the YTD one.
     const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, avg_premium_per_policy);
-    const weeklyPolicyPlan = safeDivide(annual_policy_count_target, 50);
+    const weeklyPolicyPlan = safeDivide(annual_policy_count_target, 52);
     const policy_count_time_progress_achievement_rate = safeDivide(p.policy_count, weeklyPolicyPlan) * 100;
     const policy_count_achievement_rate_ytd = safeDivide(ytdTotals.policy_count, annual_policy_count_target) * 100;
     
@@ -189,7 +189,7 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     numericKeys.forEach(key => {
         (zeroData as any)[key] = 0;
     });
-    return zeroData as RawBusinessData;
+    return { ...zeroData, period_id: '', period_label: '汇总', business_type: '车险整体'} as RawBusinessData;
   }
 
   const total = data.reduce((acc, item) => {

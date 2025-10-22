@@ -39,7 +39,7 @@
 - **数据源**: 用户上传的 CSV 文件
 - **部署**: Firebase Hosting (通过Firebase CLI部署)
 
-**架构决策：CSR**: 仪表盘核心功能 (`DashboardClient`) 采用纯客户端渲染（Client-Side Rendering, CSR）模式。通过在Next.js页面中使用`dynamic`导入并设置`ssr: false`，我们从根源上避免了因服务端与客户端状态不一致而导致的“注水失败”(Hydration Error)问题，确保了高度动态、依赖客户端`localStorage`和URL参数的仪表盘的绝对稳定性和交互灵活性。详见：[[docs/issue-kb/issue-005-ssr-hydration-root-cause.md]]。
+**架构决策：CSR**: 仪表盘核心功能 (`DashboardClient`) 采用纯客户端渲染（Client-Side Rendering, CSR）模式。通过在Next.js页面中使用`dynamic`导入并设置`ssr: false`，我们从根源上避免了因服务端与客户端状态不一致而导致的“注水失败”(Hydration Error)问题，确保了高度动态、依赖客户端`localStorage`和URL参数的仪表盘的绝对稳定性和交互灵活性的。详见：[[docs/issue-kb/issue-005-ssr-hydration-root-cause.md]]。
 
 ### 5.2. 数据流架构 (纯前端、用户数据驱动模式) (D-Data Flow)
 ```mermaid
