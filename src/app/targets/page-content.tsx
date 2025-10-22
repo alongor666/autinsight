@@ -12,110 +12,16 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Loader2, UploadCloud, FileText, Save, ArrowLeft, Download, AlertCircle, PlusCircle, Copy, Check, Lock, BarChart2, List } from 'lucide-react';
+import { Loader2, UploadCloud, FileText, Save, ArrowLeft, Download, AlertCircle, PlusCircle, Copy, Check, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { formatKpiValue, calculateTimeProgress, safeDivide, calculateKpis } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { getDynamicColorByPremiumProgress } from '@/lib/colors';
-import { Bar, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-
-const TargetChart = ({ data }: { data: any[] }) => {
-    const [sortBy, setSortBy] = useState<'target' | 'rate'>('target');
-    const [seriesVisibility, setSeriesVisibility] = useState({
-        initialTarget: true,
-        adjustedTarget: true,
-        achievedValue: true,
-        initialAchievementRate: true,
-        adjustedAchievementRate: true,
-    });
-
-    const sortedData = useMemo(() => {
-        const dataCopy = [...data];
-        if (sortBy === 'target') {
-            dataCopy.sort((a, b) => b.adjustedTarget - a.adjustedTarget);
-        } else {
-            dataCopy.sort((a, b) => b.adjustedAchievementRate - a.adjustedAchievementRate);
-        }
-        return dataCopy;
-    }, [data, sortBy]);
-
-    const xAxisDomain = useMemo(() => {
-        if (sortedData.length > 1) {
-            const first = sortedData[0].adjustedTarget;
-            const second = sortedData[1].adjustedTarget;
-            if (first > second * 2) {
-                return [0, Math.ceil(second * 2.1 / 1000) * 1000];
-            }
-        }
-        return [0, 'dataMax'];
-    }, [sortedData]);
-
-    const handleLegendClick = (data: any) => {
-        const { dataKey } = data;
-        setSeriesVisibility(prev => ({
-            ...prev,
-            [dataKey]: !prev[dataKey as keyof typeof seriesVisibility]
-        }));
-    };
-    
-    const chartHeight = sortedData.length * 40 + 120;
-
-    return (
-        <div className="w-full space-y-4">
-             <div className="flex justify-end">
-                <RadioGroup defaultValue="target" onValueChange={(value) => setSortBy(value as any)} className="flex items-center">
-                    <Label className="mr-2 text-sm">排序:</Label>
-                    <div className="flex items-center space-x-1">
-                        <RadioGroupItem value="target" id="sort-target" />
-                        <Label htmlFor="sort-target" className="font-normal text-sm">按规模</Label>
-                    </div>
-                    <div className="flex items-center space-x-1">
-                        <RadioGroupItem value="rate" id="sort-rate" />
-                        <Label htmlFor="sort-rate" className="font-normal text-sm">按达成率</Label>
-                    </div>
-                </RadioGroup>
-            </div>
-            <div style={{ height: `${chartHeight}px` }}>
-                <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart
-                        layout="vertical"
-                        data={sortedData}
-                        margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
-                    >
-                        <XAxis type="number" xAxisId="left" orientation="bottom" stroke="hsl(var(--foreground))" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} domain={xAxisDomain as any} />
-                        <XAxis type="number" xAxisId="right" orientation="top" stroke="hsl(var(--foreground))" label={{ value: '达成率 (%)', position: 'insideTop', offset: -5 }} tickFormatter={(v) => `${v.toFixed(0)}%`} domain={[0, 'auto']} />
-                        <YAxis dataKey="businessType" type="category" width={150} tick={{ fontSize: 12, textAnchor: 'start' }} />
-                        <Tooltip
-                            contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
-                            formatter={(value: number, name: string) => {
-                                if (name.includes('达成率')) {
-                                    return `${value.toFixed(1)}%`;
-                                }
-                                return formatKpiValue(value, 'annual_premium_target');
-                            }}
-                        />
-                        <Legend onClick={handleLegendClick} wrapperStyle={{ paddingBottom: '20px' }} />
-
-                        {seriesVisibility.initialTarget && <Bar xAxisId="left" dataKey="initialTarget" name="年初目标" fill="hsl(var(--chart-3))" />}
-                        {seriesVisibility.adjustedTarget && <Bar xAxisId="left" dataKey="adjustedTarget" name="微调目标" fill="hsl(var(--chart-2))" />}
-                        {seriesVisibility.achievedValue && <Bar xAxisId="left" dataKey="achievedValue" name="已达成" fill="hsl(var(--chart-1))" />}
-                        
-                        {seriesVisibility.initialAchievementRate && <Line xAxisId="right" type="monotone" dataKey="initialAchievementRate" name="年初目标达成率" stroke="hsl(var(--chart-4))" strokeWidth={2} />}
-                        {seriesVisibility.adjustedAchievementRate && <Line xAxisId="right" type="monotone" dataKey="adjustedAchievementRate" name="微调目标达成率" stroke="hsl(var(--chart-5))" strokeWidth={2} />}
-
-                    </ComposedChart>
-                </ResponsiveContainer>
-            </div>
-        </div>
-    );
-};
 
 const getRowData = (bt: string, editableTargets: PremiumTarget, initialVersion: TargetVersion | undefined, ytdData: { overall: number, byBusiness: Map<string, number> }, sumOfSubTargets: number) => {
     const isOverall = bt === '车险整体';
@@ -412,26 +318,6 @@ export default function TargetsPageContent() {
         }, 0);
     }, [editableTargets]);
 
-    const chartData = useMemo(() => {
-        return sortedBusinessTypes.map(bt => {
-            const adjustedTarget = editableTargets[bt] || 0;
-            const initialTarget = initialVersion?.targets[bt] || 0;
-            const achievedValue = ytdData.byBusiness.get(bt) || 0;
-            const adjustedAchievementRate = safeDivide(achievedValue, adjustedTarget) * 100;
-            const initialAchievementRate = safeDivide(achievedValue, initialTarget) * 100;
-
-            return {
-                businessType: bt,
-                adjustedTarget,
-                initialTarget,
-                achievedValue,
-                adjustedAchievementRate,
-                initialAchievementRate,
-            };
-        });
-    }, [sortedBusinessTypes, editableTargets, initialVersion, ytdData]);
-
-
     const hasDataToConfigure = sortedBusinessTypes.length > 0;
 
     return (
@@ -461,67 +347,58 @@ export default function TargetsPageContent() {
                     ) : (
                         <div className="space-y-8">
                             <div>
-                                <Tabs defaultValue="table" className="w-full">
-                                    <div className="flex justify-between items-center mb-4">
-                                        <h3 className="text-lg font-semibold">目标编辑与分解</h3>
-                                        <TabsList>
-                                            <TabsTrigger value="table"><List className="mr-2 h-4 w-4" />数据表</TabsTrigger>
-                                            <TabsTrigger value="chart"><BarChart2 className="mr-2 h-4 w-4" />动态图</TabsTrigger>
-                                        </TabsList>
+                                <div className="flex justify-between items-center mb-4">
+                                    <h3 className="text-lg font-semibold">目标编辑与分解</h3>
+                                </div>
+                                <div className="relative border rounded-md">
+                                    <div className="w-full">
+                                        <FixedHeaderTable 
+                                            handleTargetChange={handleTargetChange}
+                                            handleKeyDown={handleKeyDown}
+                                            editableTargets={editableTargets}
+                                            initialVersion={initialVersion}
+                                            ytdData={ytdData}
+                                            sumOfSubTargets={sumOfSubTargets}
+                                        />
+                                        <ScrollArea className="h-[450px] w-full whitespace-nowrap">
+                                            <Table className="min-w-full">
+                                                <TableBody>
+                                                    {sortedBusinessTypes.map((bt, index) => {
+                                                        const rowData = getRowData(bt, editableTargets, initialVersion, ytdData, sumOfSubTargets);
+                                                        return (
+                                                            <TableRow key={bt}>
+                                                                <TableCell className="sticky left-0 bg-background z-10 font-semibold w-[200px]">{bt}</TableCell>
+                                                                <TableCell className="sticky left-[200px] bg-background z-10 text-right w-[150px]">
+                                                                    <Input
+                                                                        id={`target-input-${bt}`} type="number" value={rowData.adjustedTarget || ''}
+                                                                        onChange={(e) => handleTargetChange(bt, e.target.value)}
+                                                                        onKeyDown={(e) => handleKeyDown(e, index)}
+                                                                        className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
+                                                                    />
+                                                                </TableCell>
+                                                                <TableCell className="sticky left-[350px] bg-background z-10 text-right w-[150px]">{formatKpiValue(rowData.initialTarget, 'annual_premium_target')}</TableCell>
+                                                                <TableCell className="text-right w-[150px]">{formatKpiValue(rowData.achievedValue, 'premium_written')}</TableCell>
+                                                                <TableCell className={cn("text-right font-semibold w-[150px]", rowData.adjustedGap > 0 ? "text-destructive" : "text-emerald-500")}>
+                                                                    {formatKpiValue(rowData.adjustedGap, 'premium_gap')}
+                                                                </TableCell>
+                                                                <TableCell className={cn("text-right font-semibold w-[150px]", rowData.initialGap > 0 ? "text-destructive" : "text-emerald-500")}>
+                                                                    {formatKpiValue(rowData.initialGap, 'initial_premium_gap')}
+                                                                </TableCell>
+                                                                <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.adjustedAchievementRate)}}>
+                                                                    {formatKpiValue(rowData.adjustedAchievementRate, 'premium_achievement_rate_ytd')}
+                                                                </TableCell>
+                                                                <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.initialAchievementRate)}}>
+                                                                    {formatKpiValue(rowData.initialAchievementRate, 'initial_premium_achievement_rate_ytd')}
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        )
+                                                    })}
+                                                </TableBody>
+                                            </Table>
+                                            <ScrollBar orientation="horizontal" />
+                                        </ScrollArea>
                                     </div>
-                                    <TabsContent value="table" className="relative border rounded-md">
-                                        <div className="w-full">
-                                            <FixedHeaderTable 
-                                                handleTargetChange={handleTargetChange}
-                                                handleKeyDown={handleKeyDown}
-                                                editableTargets={editableTargets}
-                                                initialVersion={initialVersion}
-                                                ytdData={ytdData}
-                                                sumOfSubTargets={sumOfSubTargets}
-                                            />
-                                            <ScrollArea className="h-[450px] w-full whitespace-nowrap">
-                                                <Table className="min-w-full">
-                                                    <TableBody>
-                                                        {sortedBusinessTypes.map((bt, index) => {
-                                                            const rowData = getRowData(bt, editableTargets, initialVersion, ytdData, sumOfSubTargets);
-                                                            return (
-                                                                <TableRow key={bt}>
-                                                                    <TableCell className="sticky left-0 bg-background z-10 font-semibold w-[200px]">{bt}</TableCell>
-                                                                    <TableCell className="sticky left-[200px] bg-background z-10 text-right w-[150px]">
-                                                                        <Input
-                                                                            id={`target-input-${bt}`} type="number" value={rowData.adjustedTarget || ''}
-                                                                            onChange={(e) => handleTargetChange(bt, e.target.value)}
-                                                                            onKeyDown={(e) => handleKeyDown(e, index)}
-                                                                            className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
-                                                                        />
-                                                                    </TableCell>
-                                                                    <TableCell className="sticky left-[350px] bg-background z-10 text-right w-[150px]">{formatKpiValue(rowData.initialTarget, 'annual_premium_target')}</TableCell>
-                                                                    <TableCell className="text-right w-[150px]">{formatKpiValue(rowData.achievedValue, 'premium_written')}</TableCell>
-                                                                    <TableCell className={cn("text-right font-semibold w-[150px]", rowData.adjustedGap > 0 ? "text-destructive" : "text-emerald-500")}>
-                                                                        {formatKpiValue(rowData.adjustedGap, 'premium_gap')}
-                                                                    </TableCell>
-                                                                    <TableCell className={cn("text-right font-semibold w-[150px]", rowData.initialGap > 0 ? "text-destructive" : "text-emerald-500")}>
-                                                                        {formatKpiValue(rowData.initialGap, 'initial_premium_gap')}
-                                                                    </TableCell>
-                                                                    <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.adjustedAchievementRate)}}>
-                                                                        {formatKpiValue(rowData.adjustedAchievementRate, 'premium_achievement_rate_ytd')}
-                                                                    </TableCell>
-                                                                    <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.initialAchievementRate)}}>
-                                                                        {formatKpiValue(rowData.initialAchievementRate, 'initial_premium_achievement_rate_ytd')}
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            )
-                                                        })}
-                                                    </TableBody>
-                                                </Table>
-                                                <ScrollBar orientation="horizontal" />
-                                            </ScrollArea>
-                                        </div>
-                                    </TabsContent>
-                                    <TabsContent value="chart">
-                                         <TargetChart data={chartData} />
-                                    </TabsContent>
-                                </Tabs>
+                                </div>
                             </div>
                            
                             <div className="flex justify-between items-center pt-4 border-t gap-4">
