@@ -145,6 +145,7 @@ graph TD
 - **F-REQ-06: 详细数据表 (Detailed Data Table)**: 见 [[docs/data-table.md]]
 - **F-REQ-07: AI辅助分析 (AI Analysis Helper)**: 升维为“**结构化诊断专家**”，通过“**5Why**”分析法，对恶化的核心指标进行**层层下钻**的根源分析，最终生成一份结构化的、可视的专业诊断报告。见 [[docs/ai-helper.md]]
 - **F-REQ-14: 专题分析 (Thematic Analysis)**: 将分析的维度从“单一KPI的好坏”提升到“特定业务主题的健康度诊断”。见 [[docs/thematic-analysis.md]]
+- **F-REQ-15: 经营预演 (Forecast Sandbox)**: (新增) 在“目标管理”页面下新增一个战略决策沙盘。该功能以最新业务快照为基准，允许用户通过配置“目标日期”、“总保费预测逻辑”和“保费分解逻辑”等假设，来动态推演未来任意日期的全套核心经营指标。
 
 ### 7.4. 图表子模块
 - **F-REQ-08: 图表 - 趋势分析**: 见 [[docs/chart-trend.md]]

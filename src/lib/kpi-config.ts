@@ -83,7 +83,7 @@ export const KPI_GRID_LAYOUT: (KpiKey | null)[] = [
   'variable_cost_ratio', 'premium_earned_ratio', 'claim_frequency', 'policy_count',
 
   // --- 第四行: 赔付与定价诊断 (赔付率的构成) ---
-  'claim_count', 'avg_premium_per_policy', 'avg_loss_per_case', 'avg_expense_per_policy',
+  'avg_loss_per_case', 'avg_premium_per_policy', 'avg_expense_per_policy', 'claim_count',
 ];
 
 export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)

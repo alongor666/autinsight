@@ -219,3 +219,18 @@ export interface PremiumTargetState {
   activeVersionId: string | null;
   initialVersionId: string | null; // ID of the locked "initial" version
 }
+
+// =================================================================
+// Types for Forecast Section
+// =================================================================
+export type PremiumForecastLogic = 'continue_progress' | 'daily_platform' | 'achieve_initial' | 'achieve_adjusted';
+export type PremiumBreakdownLogic = 'ytd_share' | 'pop_share' | 'adjusted_target_share' | 'initial_target_share';
+
+export interface ForecastAssumptions {
+  targetDate: Date;
+  premiumForecastLogic: PremiumForecastLogic;
+  dailyPlatformPremium: number;
+  premiumBreakdownLogic: PremiumBreakdownLogic;
+}
+
+export type ForecastResult = DashboardData | null;

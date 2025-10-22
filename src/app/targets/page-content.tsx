@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { getDynamicColorByPremiumProgress } from '@/lib/colors';
+import ForecastSection from './forecast/forecast-section';
 
 const getRowData = (bt: string, editableTargets: PremiumTarget, initialVersion: TargetVersion | undefined, ytdData: { overall: number, byBusiness: Map<string, number> }, sumOfSubTargets: number) => {
     const isOverall = bt === '车险整体';
@@ -112,8 +113,9 @@ const FixedHeaderTable = ({
 
 
 export default function TargetsPageContent() {
-    const { businessTypes, premiumTargetState, setPremiumTargetState, processedData, currentPeriodId, setActiveView } = useDashboard();
+    const { businessTypes, premiumTargetState, setPremiumTargetState, processedData } = useDashboard();
     const { toast } = useToast();
+    const router = useRouter();
 
     const [activeVersionId, setActiveVersionId] = useState<string | null>(premiumTargetState.activeVersionId);
     const [editableTargets, setEditableTargets] = useState<PremiumTarget>({});
@@ -166,7 +168,7 @@ export default function TargetsPageContent() {
         );
         setPremiumTargetState({ ...premiumTargetState, versions: newVersions });
         toast({ title: "目标已更新", description: `版本 "${versions.find(v=>v.id === activeVersionId)?.name?.replace(/ \(未保存\)$/, '')}" 已被更新。`});
-        setActiveView('kpi');
+        router.push('/kpi');
     };
     
     const handleSaveAsNewVersion = () => {
@@ -321,8 +323,7 @@ export default function TargetsPageContent() {
     const hasDataToConfigure = sortedBusinessTypes.length > 0;
 
     return (
-        <div {...getRootProps({ className: 'space-y-6 outline-none' })}>
-            <input {...getInputProps()} />
+        <div className="space-y-6">
             <Card className="max-w-7xl mx-auto">
                 <CardHeader>
                     <div className="flex justify-between items-center">
@@ -473,6 +474,7 @@ export default function TargetsPageContent() {
                     )}
                 </CardContent>
             </Card>
+            <ForecastSection />
         </div>
     );
 }
