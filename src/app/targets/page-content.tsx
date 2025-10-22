@@ -51,7 +51,7 @@ const TargetChart = ({ data }: { data: any[] }) => {
             const first = sortedData[0].adjustedTarget;
             const second = sortedData[1].adjustedTarget;
             if (first > second * 2) {
-                return [0, second * 2.1];
+                return [0, Math.ceil(second * 2.1 / 1000) * 1000];
             }
         }
         return [0, 'dataMax'];
@@ -90,7 +90,7 @@ const TargetChart = ({ data }: { data: any[] }) => {
                         margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
                     >
                         <XAxis type="number" xAxisId="left" orientation="bottom" stroke="hsl(var(--foreground))" label={{ value: '金额 (万元)', position: 'insideBottom', offset: -10 }} tickFormatter={(v) => formatKpiValue(v, 'annual_premium_target', true)} domain={xAxisDomain as any} />
-                        <XAxis type="number" xAxisId="right" orientation="top" stroke="hsl(var(--foreground))" label={{ value: '达成率 (%)', position: 'insideTop', offset: -5 }} tickFormatter={(v) => `${v.toFixed(0)}%`} />
+                        <XAxis type="number" xAxisId="right" orientation="top" stroke="hsl(var(--foreground))" label={{ value: '达成率 (%)', position: 'insideTop', offset: -5 }} tickFormatter={(v) => `${v.toFixed(0)}%`} domain={[0, 'auto']} />
                         <YAxis dataKey="businessType" type="category" width={150} tick={{ fontSize: 12, textAnchor: 'start' }} />
                         <Tooltip
                             contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
