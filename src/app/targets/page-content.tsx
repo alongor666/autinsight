@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import Papa from 'papaparse';
 import { useDropzone } from 'react-dropzone';
 import { useDashboard } from '@/hooks/use-dashboard';
-import type { PremiumTarget, TargetVersion, PremiumTargetState, KpiValues } from '@/lib/types';
+import type { PremiumTarget, TargetVersion, PremiumTargetState } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Loader2, UploadCloud, FileText, Save, ArrowLeft, Download, AlertCircle, PlusCircle, Copy, Check, Lock } from 'lucide-react';
 import Link from 'next/link';
-import { formatKpiValue, calculateTimeProgress, safeDivide, calculateKpis } from '@/lib/data';
+import { formatKpiValue, safeDivide } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
@@ -23,6 +23,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { getDynamicColorByPremiumProgress } from '@/lib/colors';
 import ForecastSection from './forecast/forecast-section';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 
 const getRowData = (bt: string, editableTargets: PremiumTarget, initialVersion: TargetVersion | undefined, ytdData: { overall: number, byBusiness: Map<string, number> }, sumOfSubTargets: number) => {
     const isOverall = bt === '车险整体';
@@ -111,8 +113,7 @@ const FixedHeaderTable = ({
     );
 };
 
-
-export default function TargetsPageContent() {
+const TargetSettingContent = () => {
     const { businessTypes, premiumTargetState, setPremiumTargetState, processedData } = useDashboard();
     const { toast } = useToast();
     const router = useRouter();
@@ -324,157 +325,172 @@ export default function TargetsPageContent() {
 
     return (
         <div className="space-y-6">
-            <Card className="max-w-7xl mx-auto">
-                <CardHeader>
-                    <div className="flex justify-between items-center">
-                        <CardTitle>年度保费目标管理</CardTitle>
-                    </div>
-                    <CardDescription>
-                        在此处设置、切换和版本化管理各业务类型的年度保费目标。这些目标将用于计算“保费时间进度达成率”。
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {!hasDataToConfigure ? (
-                         <div className="text-center p-8 border-2 border-dashed rounded-lg">
-                             <h3 className="text-lg font-semibold mb-2">未发现业务类型或目标</h3>
-                             <p className="text-muted-foreground mb-4">请先上传您的主业务数据，或通过CSV文件导入保费目标。</p>
-                             <Button asChild>
-                                 <Link href="/upload">
-                                     <UploadCloud className="mr-2 h-4 w-4" />
-                                     上传主数据
-                                 </Link>
-                             </Button>
-                         </div>
-                    ) : (
-                        <div className="space-y-8">
-                            <div>
-                                <div className="flex justify-between items-center mb-4">
-                                    <h3 className="text-lg font-semibold">目标编辑与分解</h3>
-                                </div>
-                                <div className="relative border rounded-md">
-                                    <div className="w-full">
-                                        <FixedHeaderTable 
-                                            handleTargetChange={handleTargetChange}
-                                            handleKeyDown={handleKeyDown}
-                                            editableTargets={editableTargets}
-                                            initialVersion={initialVersion}
-                                            ytdData={ytdData}
-                                            sumOfSubTargets={sumOfSubTargets}
-                                        />
-                                        <ScrollArea className="h-[450px] w-full whitespace-nowrap">
-                                            <Table className="min-w-full">
-                                                <TableBody>
-                                                    {sortedBusinessTypes.map((bt, index) => {
-                                                        const rowData = getRowData(bt, editableTargets, initialVersion, ytdData, sumOfSubTargets);
-                                                        return (
-                                                            <TableRow key={bt}>
-                                                                <TableCell className="sticky left-0 bg-background z-10 font-semibold w-[200px]">{bt}</TableCell>
-                                                                <TableCell className="sticky left-[200px] bg-background z-10 text-right w-[150px]">
-                                                                    <Input
-                                                                        id={`target-input-${bt}`} type="number" value={rowData.adjustedTarget || ''}
-                                                                        onChange={(e) => handleTargetChange(bt, e.target.value)}
-                                                                        onKeyDown={(e) => handleKeyDown(e, index)}
-                                                                        className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
-                                                                    />
-                                                                </TableCell>
-                                                                <TableCell className="sticky left-[350px] bg-background z-10 text-right w-[150px]">{formatKpiValue(rowData.initialTarget, 'annual_premium_target')}</TableCell>
-                                                                <TableCell className="text-right w-[150px]">{formatKpiValue(rowData.achievedValue, 'premium_written')}</TableCell>
-                                                                <TableCell className={cn("text-right font-semibold w-[150px]", rowData.adjustedGap > 0 ? "text-destructive" : "text-emerald-500")}>
-                                                                    {formatKpiValue(rowData.adjustedGap, 'premium_gap')}
-                                                                </TableCell>
-                                                                <TableCell className={cn("text-right font-semibold w-[150px]", rowData.initialGap > 0 ? "text-destructive" : "text-emerald-500")}>
-                                                                    {formatKpiValue(rowData.initialGap, 'initial_premium_gap')}
-                                                                </TableCell>
-                                                                <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.adjustedAchievementRate)}}>
-                                                                    {formatKpiValue(rowData.adjustedAchievementRate, 'premium_achievement_rate_ytd')}
-                                                                </TableCell>
-                                                                <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.initialAchievementRate)}}>
-                                                                    {formatKpiValue(rowData.initialAchievementRate, 'initial_premium_achievement_rate_ytd')}
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        )
-                                                    })}
-                                                </TableBody>
-                                            </Table>
-                                            <ScrollBar orientation="horizontal" />
-                                        </ScrollArea>
-                                    </div>
-                                </div>
+            {!hasDataToConfigure ? (
+                <div className="text-center p-8 border-2 border-dashed rounded-lg">
+                    <h3 className="text-lg font-semibold mb-2">未发现业务类型或目标</h3>
+                    <p className="text-muted-foreground mb-4">请先上传您的主业务数据，或通过CSV文件导入保费目标。</p>
+                    <Button asChild>
+                        <Link href="/upload">
+                            <UploadCloud className="mr-2 h-4 w-4" />
+                            上传主数据
+                        </Link>
+                    </Button>
+                </div>
+            ) : (
+                <div className="space-y-8">
+                    <div>
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-semibold">目标编辑与分解</h3>
+                        </div>
+                        <div className="relative border rounded-md">
+                            <div className="w-full">
+                                <FixedHeaderTable 
+                                    handleTargetChange={handleTargetChange}
+                                    handleKeyDown={handleKeyDown}
+                                    editableTargets={editableTargets}
+                                    initialVersion={initialVersion}
+                                    ytdData={ytdData}
+                                    sumOfSubTargets={sumOfSubTargets}
+                                />
+                                <ScrollArea className="h-[450px] w-full whitespace-nowrap">
+                                    <Table className="min-w-full">
+                                        <TableBody>
+                                            {sortedBusinessTypes.map((bt, index) => {
+                                                const rowData = getRowData(bt, editableTargets, initialVersion, ytdData, sumOfSubTargets);
+                                                return (
+                                                    <TableRow key={bt}>
+                                                        <TableCell className="sticky left-0 bg-background z-10 font-semibold w-[200px]">{bt}</TableCell>
+                                                        <TableCell className="sticky left-[200px] bg-background z-10 text-right w-[150px]">
+                                                            <Input
+                                                                id={`target-input-${bt}`} type="number" value={rowData.adjustedTarget || ''}
+                                                                onChange={(e) => handleTargetChange(bt, e.target.value)}
+                                                                onKeyDown={(e) => handleKeyDown(e, index)}
+                                                                className="w-36 ml-auto text-right" placeholder="输入目标" step="50"
+                                                            />
+                                                        </TableCell>
+                                                        <TableCell className="sticky left-[350px] bg-background z-10 text-right w-[150px]">{formatKpiValue(rowData.initialTarget, 'annual_premium_target')}</TableCell>
+                                                        <TableCell className="text-right w-[150px]">{formatKpiValue(rowData.achievedValue, 'premium_written')}</TableCell>
+                                                        <TableCell className={cn("text-right font-semibold w-[150px]", rowData.adjustedGap > 0 ? "text-destructive" : "text-emerald-500")}>
+                                                            {formatKpiValue(rowData.adjustedGap, 'premium_gap')}
+                                                        </TableCell>
+                                                        <TableCell className={cn("text-right font-semibold w-[150px]", rowData.initialGap > 0 ? "text-destructive" : "text-emerald-500")}>
+                                                            {formatKpiValue(rowData.initialGap, 'initial_premium_gap')}
+                                                        </TableCell>
+                                                        <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.adjustedAchievementRate)}}>
+                                                            {formatKpiValue(rowData.adjustedAchievementRate, 'premium_achievement_rate_ytd')}
+                                                        </TableCell>
+                                                        <TableCell className="text-right font-semibold w-[150px]" style={{color: getDynamicColorByPremiumProgress(rowData.initialAchievementRate)}}>
+                                                            {formatKpiValue(rowData.initialAchievementRate, 'initial_premium_achievement_rate_ytd')}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )
+                                            })}
+                                        </TableBody>
+                                    </Table>
+                                    <ScrollBar orientation="horizontal" />
+                                </ScrollArea>
                             </div>
-                           
-                            <div className="flex justify-between items-center pt-4 border-t gap-4">
-                                <div className="space-y-2">
-                                    <h3 className="text-base font-semibold">目标版本控制</h3>
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                        <Select value={activeVersionId || ''} onValueChange={(id) => {
-                                            setActiveVersionId(id);
-                                            const newName = versions.find(v => v.id === activeVersionId)?.name?.replace(/ \(未保存\)$/, '');
-                                            const activeV = versions.find(v => v.id === id);
-                                            if(activeV) {
-                                                const updatedVersions = versions.map(v => v.id === activeVersionId ? {...v, name: `${newName}`} : v);
-                                                setPremiumTargetState({...premiumTargetState, versions: updatedVersions});
-                                            }
-                                        }}>
-                                            <SelectTrigger className="w-full md:w-[300px]">
-                                                <SelectValue placeholder="选择一个目标版本..." />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {versions.map(v => (
-                                                    <SelectItem key={v.id} value={v.id}>
-                                                        <div className="flex items-center gap-2">
-                                                            {v.id === initialVersionId && <Lock className="h-3 w-3 text-muted-foreground" />}
-                                                            <span>{v.name} ({new Date(v.createdAt).toLocaleDateString()})</span>
-                                                        </div>
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <Dialog>
-                                            <DialogTrigger asChild>
-                                                <Button variant="outline"><UploadCloud /> 导入</Button>
-                                            </DialogTrigger>
-                                            <DialogContent>
-                                                <DialogHeader>
-                                                    <DialogTitle>导入新目标版本</DialogTitle>
-                                                    <DialogDescription>从CSV文件导入目标，将创建一个新的目标版本。文件需包含 'business_type' 和 'target' 两列。</DialogDescription>
-                                                </DialogHeader>
-                                                <div {...getRootProps({className: 'p-10 border-2 border-dashed rounded-lg text-center cursor-pointer hover:border-primary'})}>
-                                                    <input {...getInputProps()} />
-                                                    <p>拖放CSV文件到此处，或点击选择文件</p>
+                        </div>
+                    </div>
+                   
+                    <div className="flex justify-between items-center pt-4 border-t gap-4">
+                        <div className="space-y-2">
+                            <h3 className="text-base font-semibold">目标版本控制</h3>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <Select value={activeVersionId || ''} onValueChange={(id) => {
+                                    setActiveVersionId(id);
+                                    const newName = versions.find(v => v.id === activeVersionId)?.name?.replace(/ \(未保存\)$/, '');
+                                    const activeV = versions.find(v => v.id === id);
+                                    if(activeV) {
+                                        const updatedVersions = versions.map(v => v.id === activeVersionId ? {...v, name: `${newName}`} : v);
+                                        setPremiumTargetState({...premiumTargetState, versions: updatedVersions});
+                                    }
+                                }}>
+                                    <SelectTrigger className="w-full md:w-[300px]">
+                                        <SelectValue placeholder="选择一个目标版本..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {versions.map(v => (
+                                            <SelectItem key={v.id} value={v.id}>
+                                                <div className="flex items-center gap-2">
+                                                    {v.id === initialVersionId && <Lock className="h-3 w-3 text-muted-foreground" />}
+                                                    <span>{v.name} ({new Date(v.createdAt).toLocaleDateString()})</span>
                                                 </div>
-                                            </DialogContent>
-                                        </Dialog>
-                                        <Button variant="outline" onClick={handleDownloadTemplate}><Download/> 导出</Button>
-                                        <Button variant="outline" onClick={handleCopyAsNewVersion} title="复制当前版本">
-                                            {isCopied ? <Check className="text-green-500" /> : <Copy />} 复制
-                                        </Button>
-                                         <Dialog>
-                                            <DialogTrigger asChild>
-                                                <Button variant="outline"><PlusCircle/> 另存为...</Button>
-                                            </DialogTrigger>
-                                            <DialogContent>
-                                                <DialogHeader><DialogTitle>保存为新目标版本</DialogTitle></DialogHeader>
-                                                <Input value={newVersionName} onChange={e => setNewVersionName(e.target.value)} placeholder="新版本名称，例如：2025年Q1冲刺版" />
-                                                <DialogFooter>
-                                                    <Button onClick={handleSaveAsNewVersion} disabled={!newVersionName.trim()}>确认保存</Button>
-                                                </DialogFooter>
-                                            </DialogContent>
-                                        </Dialog>
-                                        <Button variant="outline" onClick={handleSetAsInitial} disabled={!!initialVersionId && activeVersionId === initialVersionId}>
-                                            <Lock /> 设为年初目标
-                                        </Button>
-                                    </div>
-                                </div>
-                                <Button onClick={handleUpdateCurrentVersion} size="lg">
-                                    <Save />
-                                    应用当前目标
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <Dialog>
+                                    <DialogTrigger asChild>
+                                        <Button variant="outline"><UploadCloud /> 导入</Button>
+                                    </DialogTrigger>
+                                    <DialogContent>
+                                        <DialogHeader>
+                                            <DialogTitle>导入新目标版本</DialogTitle>
+                                            <DialogDescription>从CSV文件导入目标，将创建一个新的目标版本。文件需包含 'business_type' 和 'target' 两列。</DialogDescription>
+                                        </DialogHeader>
+                                        <div {...getRootProps({className: 'p-10 border-2 border-dashed rounded-lg text-center cursor-pointer hover:border-primary'})}>
+                                            <input {...getInputProps()} />
+                                            <p>拖放CSV文件到此处，或点击选择文件</p>
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+                                <Button variant="outline" onClick={handleDownloadTemplate}><Download/> 导出</Button>
+                                <Button variant="outline" onClick={handleCopyAsNewVersion} title="复制当前版本">
+                                    {isCopied ? <Check className="text-green-500" /> : <Copy />} 复制
+                                </Button>
+                                 <Dialog>
+                                    <DialogTrigger asChild>
+                                        <Button variant="outline"><PlusCircle/> 另存为...</Button>
+                                    </DialogTrigger>
+                                    <DialogContent>
+                                        <DialogHeader><DialogTitle>保存为新目标版本</DialogTitle></DialogHeader>
+                                        <Input value={newVersionName} onChange={e => setNewVersionName(e.target.value)} placeholder="新版本名称，例如：2025年Q1冲刺版" />
+                                        <DialogFooter>
+                                            <Button onClick={handleSaveAsNewVersion} disabled={!newVersionName.trim()}>确认保存</Button>
+                                        </DialogFooter>
+                                    </DialogContent>
+                                </Dialog>
+                                <Button variant="outline" onClick={handleSetAsInitial} disabled={!!initialVersionId && activeVersionId === initialVersionId}>
+                                    <Lock /> 设为年初目标
                                 </Button>
                             </div>
                         </div>
-                    )}
-                </CardContent>
-            </Card>
-            <ForecastSection />
+                        <Button onClick={handleUpdateCurrentVersion} size="lg">
+                            <Save />
+                            应用当前目标
+                        </Button>
+                    </div>
+                </div>
+            )}
         </div>
+    );
+};
+
+
+export default function TargetsPageContent() {
+    return (
+        <Card className="max-w-7xl mx-auto">
+            <CardHeader>
+                <CardTitle>年度保费目标管理</CardTitle>
+                <CardDescription>
+                    在此处设置、切换和版本化管理各业务类型的年度保费目标，或进行未来经营成果的模拟预演。
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Tabs defaultValue="settings" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="settings">目标设定</TabsTrigger>
+                        <TabsTrigger value="forecast">经营预演</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="settings" className="pt-6">
+                        <TargetSettingContent />
+                    </TabsContent>
+                    <TabsContent value="forecast" className="pt-6">
+                        <ForecastSection />
+                    </TabsContent>
+                </Tabs>
+            </CardContent>
+        </Card>
     );
 }

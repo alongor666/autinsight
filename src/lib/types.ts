@@ -227,7 +227,7 @@ export type PremiumForecastLogic = 'continue_progress' | 'daily_platform' | 'ach
 export type PremiumBreakdownLogic = 'ytd_share' | 'pop_share' | 'adjusted_target_share' | 'initial_target_share';
 
 export interface ForecastAssumptions {
-  targetDate: Date;
+  targetDate: Date | undefined;
   premiumForecastLogic: PremiumForecastLogic;
   dailyPlatformPremium: number;
   premiumBreakdownLogic: PremiumBreakdownLogic;

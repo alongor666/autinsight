@@ -11,7 +11,7 @@ function useForecast(assumptions: ForecastAssumptions): ForecastResult {
     const { processedData, premiumTargetState } = useDashboard();
 
     const forecastResult = useMemo<ForecastResult>(() => {
-        if (!processedData || !processedData.summary) {
+        if (!processedData || !processedData.summary || !assumptions.targetDate) {
             return null;
         }
 
@@ -27,6 +27,10 @@ function useForecast(assumptions: ForecastAssumptions): ForecastResult {
         const forecastDays = differenceInDays(targetDate, baseDate);
         const baseDayOfYear = getDayOfYear(baseDate);
         const targetDayOfYear = getDayOfYear(targetDate);
+        const baseYear = baseDate.getFullYear();
+        const isLeap = (baseYear % 4 === 0 && baseYear % 100 !== 0) || (baseYear % 400 === 0);
+        const totalDaysInYear = isLeap ? 366 : 365;
+
 
         // 2. Determine total forecast premium
         let forecastTotalPremium = 0;
@@ -42,7 +46,8 @@ function useForecast(assumptions: ForecastAssumptions): ForecastResult {
         switch (premiumForecastLogic) {
             case 'continue_progress': {
                 const dailyAchievementRate = baseSummary.kpis.premium_achievement_rate_ytd / baseDayOfYear;
-                forecastTotalPremium = (dailyAchievementRate * targetDayOfYear) / 100 * baseTotalAdjustedTarget;
+                const targetAchievementRate = dailyAchievementRate * targetDayOfYear;
+                forecastTotalPremium = (targetAchievementRate / 100) * baseTotalAdjustedTarget;
                 break;
             }
             case 'daily_platform':
@@ -75,28 +80,26 @@ function useForecast(assumptions: ForecastAssumptions): ForecastResult {
         const forecastByBusinessType: ProcessedBusinessData[] = baseSummary.byBusinessType.map(bt => {
             // LOCK-IN core ratios
             const baseKpis = bt.kpis;
-            const baseEarnedRatio = baseKpis.premium_earned_ratio;
             const baseExpenseRatio = baseKpis.expense_ratio;
             const baseLossRatio = baseKpis.loss_ratio;
             const baseAvgLossPerCase = baseKpis.avg_loss_per_case;
             const baseClaimFrequency = baseKpis.claim_frequency;
             const baseAvgPremiumPerPolicy = baseKpis.avg_premium_per_policy;
 
-            // FORECAST new absolute values
-            const newPremium = (breakdownWeights.get(bt.businessType) || 0) * totalNewPremium;
-            const forecastPremiumWritten = baseKpis.premium_written + newPremium;
-
-            // New logic for earned premium
-            const dailyEarnedRate = (baseKpis.premium_earned / baseDayOfYear);
-            const forecastPremiumEarned = dailyEarnedRate * targetDayOfYear;
-            
+            // FORECAST new absolute values based on保费
+            const newPremiumForBt = (breakdownWeights.get(bt.businessType) || 0) * totalNewPremium;
+            const forecastPremiumWritten = baseKpis.premium_written + newPremiumForBt;
             const forecastPolicyCount = forecastPremiumWritten * 10000 / baseAvgPremiumPerPolicy;
             
-            const forecastExpenseAmount = forecastPremiumWritten * (baseExpenseRatio / 100);
-            
-            const forecastTotalLossAmount = forecastPremiumEarned * (baseLossRatio / 100);
+            // New logic for earned premium (日均满期率)
+            const dailyEarnedRate = (baseKpis.premium_earned / baseDayOfYear);
+            const forecastPremiumEarned = dailyEarnedRate * targetDayOfYear;
 
+            // Forecast expenses and losses based on locked-in rates
+            const forecastExpenseAmountRaw = forecastPremiumWritten * (baseExpenseRatio / 100) * 10000;
+            const forecastTotalLossAmount = forecastPremiumEarned * (baseLossRatio / 100);
             const forecastClaimCount = (forecastPolicyCount * (forecastPremiumEarned / forecastPremiumWritten)) * (baseClaimFrequency / 100);
+
 
             // Re-constitute a RawBusinessData-like object for recalculation
             const forecastRawData: RawBusinessData = {
@@ -109,9 +112,9 @@ function useForecast(assumptions: ForecastAssumptions): ForecastResult {
                 claim_count: forecastClaimCount,
                 avg_loss_per_case: baseAvgLossPerCase,
                 total_loss_amount: forecastTotalLossAmount,
-                expense_ratio: baseExpenseRatio,
+                expense_ratio: baseExpenseRatio, // This is a locked rate, but calculateKpis expects it
                 avg_commercial_index: baseKpis.avg_commercial_index,
-                expense_amount_raw: forecastExpenseAmount * 10000 // This seems off, expense_amount_raw is what expense_ratio is based on
+                expense_amount_raw: forecastExpenseAmountRaw
             };
 
              const forecastKpis = calculateKpis(forecastRawData, forecastTotalPremium, activeTargets, initialTargets);
@@ -128,7 +131,15 @@ function useForecast(assumptions: ForecastAssumptions): ForecastResult {
             business_type: fbt.businessType,
             period_id: `FORECAST-${targetDate.toISOString()}`,
             period_label: `预演至 ${targetDate.toLocaleDateString()}`,
-            expense_amount_raw: fbt.kpis.expense_amount,
+            // Pass the calculated raw values to the aggregation function
+            premium_written: fbt.kpis.premium_written,
+            premium_earned: fbt.kpis.premium_earned,
+            total_loss_amount: fbt.kpis.total_loss_amount,
+            claim_count: fbt.kpis.claim_count,
+            expense_amount_raw: fbt.kpis.expense_amount * 10000,
+            avg_premium_per_policy: fbt.kpis.avg_premium_per_policy,
+            avg_commercial_index: fbt.kpis.avg_commercial_index,
+            expense_ratio: fbt.kpis.expense_ratio,
         } as RawBusinessData)));
 
         const forecastSummaryKpis = calculateKpis(forecastSummaryRaw, forecastTotalPremium, activeTargets, initialTargets);
