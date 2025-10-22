@@ -591,18 +591,18 @@ export const getEndDateFromPeriodId = (periodId: string): string => {
       const firstDayOfYear = new Date(Date.UTC(year, 0, 1));
       const dayOfWeek = firstDayOfYear.getUTCDay(); // 0 for Sunday, 1 for Monday, ..., 6 for Saturday
 
-      const daysUntilFirstSaturday = (6 - dayOfWeek + 7) % 7;
-      const firstWeekEndDate = new Date(Date.UTC(year, 0, 1 + daysUntilFirstSaturday));
+      // The first ISO week of a year may start in the previous year. 
+      // The logic here is simplified to align with common business week definitions rather than strict ISO 8601.
+      // This logic assumes week 1 contains the first day of the year.
+      const date = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
+      date.setUTCDate(date.getUTCDate() - date.getUTCDay() + 7); // Go to the end of that week (Sunday)
       
-      if (week === 1) {
-          return firstWeekEndDate.toISOString().split('T')[0];
+      // Ensure we don't jump to the next year if the last week spills over.
+      if (date.getUTCFullYear() > year) {
+          return new Date(Date.UTC(year, 11, 31)).toISOString().split('T')[0];
       }
-      
-      // Create a new date object for calculation to avoid mutation
-      const finalEndDate = new Date(firstWeekEndDate.getTime());
-      finalEndDate.setUTCDate(finalEndDate.getUTCDate() + (week - 1) * 7);
 
-      return finalEndDate.toISOString().split('T')[0];
+      return date.toISOString().split('T')[0];
   } catch (e) {
       console.error(`Error parsing periodId: ${periodId}`, e);
       return "N/A";
@@ -655,7 +655,3 @@ export const loadPremiumTargets = (): PremiumTargetState => {
         initialVersionId: initialVersionId, // Lock the initial version
     };
 };
-
-    
-
-    

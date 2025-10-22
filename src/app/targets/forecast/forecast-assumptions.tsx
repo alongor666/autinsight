@@ -8,13 +8,35 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
-import { format } from 'date-fns';
+import { format, endOfMonth, isBefore, startOfToday, isSameDay } from 'date-fns';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { ForecastAssumptions, PremiumForecastLogic, PremiumBreakdownLogic } from '@/lib/types';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const MAX_FORECAST_DATE = new Date(2026, 11, 31);
+
+const generateFutureMonthEnds = () => {
+    const dates: Date[] = [];
+    let currentDate = startOfToday();
+    
+    while (isBefore(currentDate, MAX_FORECAST_DATE)) {
+        const monthEnd = endOfMonth(currentDate);
+        if (isBefore(startOfToday(), monthEnd) || isSameDay(startOfToday(), monthEnd)) {
+             if (isBefore(monthEnd, MAX_FORECAST_DATE) || isSameDay(monthEnd, MAX_FORECAST_DATE)) {
+                dates.push(monthEnd);
+             }
+        }
+        currentDate.setMonth(currentDate.getMonth() + 1);
+    }
+    return dates;
+};
+const futureMonthEnds = generateFutureMonthEnds();
+
+const isSelectableDate = (date: Date) => {
+    return futureMonthEnds.some(d => isSameDay(d, date));
+}
 
 interface ForecastAssumptionsProps {
     assumptions: ForecastAssumptions;
@@ -24,8 +46,11 @@ interface ForecastAssumptionsProps {
 export default function ForecastAssumptionsComponent({ assumptions, onAssumptionsChange }: ForecastAssumptionsProps) {
     const { targetDate, premiumForecastLogic, dailyPlatformPremium, premiumBreakdownLogic } = assumptions;
 
+    const [popoverOpen, setPopoverOpen] = React.useState(false);
+
     const handleDateChange = (date: Date | undefined) => {
         onAssumptionsChange({ ...assumptions, targetDate: date });
+        setPopoverOpen(false);
     }
 
     const handlePremiumForecastLogicChange = (logic: PremiumForecastLogic) => {
@@ -39,6 +64,8 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
     const handlePremiumBreakdownLogicChange = (logic: PremiumBreakdownLogic) => {
         onAssumptionsChange({ ...assumptions, premiumBreakdownLogic: logic });
     }
+    
+    const today = startOfToday();
 
     return (
         <Card>
@@ -48,8 +75,8 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
             </CardHeader>
             <CardContent className="space-y-6">
                 <div className="space-y-2">
-                    <Label htmlFor="forecast-date">1. 设定预演目标日期</Label>
-                    <Popover>
+                    <Label htmlFor="forecast-date">1. 设定预演目标日期 (考核节点)</Label>
+                    <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
                         <PopoverTrigger asChild>
                             <Button
                                 id="forecast-date"
@@ -60,17 +87,35 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                                 )}
                             >
                                 <CalendarIcon className="mr-2 h-4 w-4" />
-                                {targetDate ? format(targetDate, "PPP") : <span>选择一个日期</span>}
+                                {targetDate ? format(targetDate, "PPP") : <span>选择一个月末日期</span>}
                             </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
+                        <PopoverContent className="w-auto p-0" align="start">
                             <Calendar
                                 mode="single"
                                 selected={targetDate}
                                 onSelect={handleDateChange}
-                                disabled={(d) => d > MAX_FORECAST_DATE || d < new Date()}
+                                disabled={(date) => !isSelectableDate(date)}
                                 initialFocus
                             />
+                            <div className="p-2 border-t">
+                                <h4 className="text-sm font-medium mb-2 px-2">快捷选择</h4>
+                                <ScrollArea className="h-40">
+                                    <div className="grid grid-cols-2 gap-2 pr-2">
+                                        {futureMonthEnds.map(date => (
+                                            <Button
+                                                key={date.toISOString()}
+                                                variant="ghost"
+                                                size="sm"
+                                                className={cn("w-full justify-start", isSameDay(date, targetDate || new Date(0)) && "bg-accent text-accent-foreground")}
+                                                onClick={() => handleDateChange(date)}
+                                            >
+                                                {format(date, 'yyyy-MM-dd')}
+                                            </Button>
+                                        ))}
+                                    </div>
+                                </ScrollArea>
+                            </div>
                         </PopoverContent>
                     </Popover>
                 </div>
