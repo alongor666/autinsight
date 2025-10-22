@@ -5,7 +5,7 @@ import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } fro
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
 import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions, ForecastAssumptions } from '@/lib/types';
-import { extractFilterOptions, processDashboardData, processTrendData } from '@/lib/data';
+import { extractFilterOptions, processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
 const TREND_DATA_WINDOW = 15;
@@ -37,7 +37,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     targetState: PremiumTargetState,
     params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView }
   ) => {
-    if (!rawData) {
+    if (!rawData || rawData.length === 0) {
         setState(s => ({ ...s, status: 'initial', premiumTargetState: targetState, activeView: params.view || 'kpi' }));
         return;
     }
@@ -62,17 +62,42 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const setRawData = useCallback((data: RawBusinessData[], fileName: string) => {
+    try {
+        const dataToStore = { data, fileName, uploadedAt: new Date().toISOString() };
+        localStorage.setItem('insurDashData', JSON.stringify(dataToStore));
+        toast({
+            title: "数据已保存",
+            description: `${fileName} 已成功保存到浏览器中。`,
+        });
+        const targetState = loadPremiumTargets();
+        initialize(data, targetState, { view: 'kpi' });
+    } catch (error) {
+        console.error("Failed to save to localStorage", error);
+        let description = '无法将数据保存到浏览器。';
+        if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+            description = '存储空间已满。您的CSV文件可能太大了。';
+        }
+        toast({
+            variant: "destructive",
+            title: "保存失败",
+            description,
+        });
+    }
+  }, [toast, initialize]);
+
 
   const reset = useCallback(() => {
     localStorage.removeItem('insurDashData');
     localStorage.removeItem('insurDashPremiumTargets');
     localStorage.removeItem('forecastAssumptions');
-    window.location.href = '/';
+    setState(s => ({...s, status: 'initial', rawData: null, processedData: null, activeView: 'upload'}));
     toast({
         title: "数据已清除",
         description: "所有本地存储的仪表盘数据已被移除。",
     });
-  }, [toast]);
+     router.push('/?view=upload');
+  }, [toast, router]);
 
   const setPeriod = useCallback((periodId: string) => {
     setState(s => ({ ...s, status: 'loading', currentPeriodId: periodId }));
@@ -91,15 +116,9 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   }, []);
 
   const setActiveView = useCallback((view: ActiveView) => {
-    // If we're switching to 'targets' or 'forecast' view, we don't need to reload data.
-    if (view === state.activeView) return;
-    
-    if ((view === 'targets' || view === 'forecast') && state.status !== 'loading') {
-        setState(s => ({ ...s, activeView: view }));
-    } else {
-        setState(s => ({ ...s, status: 'loading', activeView: view }));
-    }
-  }, [state.activeView, state.status]);
+      if (view === state.activeView) return;
+      setState(s => ({ ...s, activeView: view }));
+  }, [state.activeView]);
 
   const setForecastAssumptions = useCallback((assumptions: ForecastAssumptions) => {
     try {
@@ -138,8 +157,18 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   // Effect to process data when filters change
   useEffect(() => {
     if (state.status !== 'loading' || !state.rawData || !state.currentPeriodId) {
+        if(state.status === 'loading' && state.activeView !== 'upload') { // if it was loading but we are on a non-data page, set to ready
+            setState(s => ({ ...s, status: 'ready' }));
+        }
         return;
     }
+    
+    // Do not process data for these views
+    if (['targets', 'forecast', 'upload'].includes(state.activeView)) {
+        setState(s => ({ ...s, status: 'ready' }));
+        return;
+    }
+
 
     const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, premiumTargetState } = state;
     
@@ -177,36 +206,38 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
       });
       setState(s => ({ ...s, error: `数据处理失败: ${errorMessage}`, status: 'error' }));
     }
-  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.periods, state.premiumTargetState, toast]);
+  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.periods, state.premiumTargetState, toast]);
 
 
   // Effect to sync state to URL
   useEffect(() => {
-    if (state.status !== 'ready' || !state.currentPeriodId || !state.processedData) return;
+    // Only sync URL if we are not in an error state
+    if (state.status === 'error') return;
     
     const newParams = new URLSearchParams();
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
     
-    newParams.set('p', currentPeriodId);
-    newParams.set('m', analysisMode);
+    // Only add data params if data is actually loaded
+    if (state.status === 'ready' && currentPeriodId) {
+        newParams.set('p', currentPeriodId);
+        newParams.set('m', analysisMode);
+        if (analysisMode === 'comparison' && comparePeriodId) {
+          newParams.set('cp', comparePeriodId);
+        }
+        selectedBusinessTypes.forEach(bt => newParams.append('bt', bt));
+    }
     
     if(activeView !== 'kpi') {
       newParams.set('view', activeView);
     }
     
-    if (analysisMode === 'comparison' && comparePeriodId) {
-      newParams.set('cp', comparePeriodId);
-    }
-    
-    selectedBusinessTypes.forEach(bt => newParams.append('bt', bt));
-
     const newSearch = newParams.toString();
     const currentSearch = searchParams.toString();
     
     if (newSearch !== currentSearch) {
       router.push(`${pathname}?${newSearch}`, { scroll: false });
     }
-  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.processedData, pathname, router, searchParams]);
+  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname, router, searchParams]);
 
   const contextValue = useMemo(() => {
     const actions: DashboardActions = {
@@ -217,11 +248,12 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         setActiveView,
         setForecastAssumptions,
         setPremiumTargetState,
+        setRawData,
         reset,
         initialize,
     };
     return { ...state, ...actions };
-  }, [state, reset, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setForecastAssumptions, setPremiumTargetState, initialize]);
+  }, [state, reset, setRawData, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setForecastAssumptions, setPremiumTargetState, initialize]);
 
   return (
     <DashboardContext.Provider value={contextValue}>

@@ -1,7 +1,6 @@
 // src/components/dashboard/dashboard-header.tsx
 "use client";
 
-import { useRouter } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { Button } from '@/components/ui/button';
 import { Car, FileUp, RotateCcw } from 'lucide-react';
@@ -22,19 +21,14 @@ import type { ActiveView } from '@/lib/types';
 
 export default function DashboardHeader() {
   const { reset, status, activeView, setActiveView } = useDashboard();
-  const router = useRouter();
 
   const handleTabChange = (value: string) => {
     const newView = value as ActiveView;
-    // Prevent navigating away from targets view if data is not ready,
-    // but allow navigating *to* targets view anytime.
-    if (status !== 'ready' && !['targets', 'forecast'].includes(newView)) {
+    // Allow navigating to upload/targets anytime.
+    if (status !== 'ready' && !['upload', 'targets', 'forecast'].includes(newView)) {
         return;
     }
     setActiveView(newView);
-
-    const targetPath = newView === 'kpi' ? '/' : `/?view=${newView}`;
-    router.push(targetPath, { scroll: false });
   }
 
   const getTabValue = () => {
@@ -63,7 +57,7 @@ export default function DashboardHeader() {
       <div className="flex items-center gap-2">
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="sm" disabled={status === 'initial'}>
+            <Button variant="ghost" size="sm" disabled={status === 'initial' && activeView !== 'upload'}>
               <RotateCcw className="mr-2 h-4 w-4" />
               清除数据
             </Button>
@@ -83,7 +77,7 @@ export default function DashboardHeader() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Button variant="outline" size="sm" onClick={() => router.push('/upload')}>
+        <Button variant="outline" size="sm" onClick={() => setActiveView('upload')}>
             <FileUp className="mr-2 h-4 w-4" />
             上传新文件
         </Button>

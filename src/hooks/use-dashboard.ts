@@ -1,8 +1,12 @@
 // src/hooks/use-dashboard.ts
 import { createContext, useContext } from 'react';
-import type { DashboardState, DashboardActions } from '@/lib/types';
+import type { DashboardState, DashboardActions, RawBusinessData } from '@/lib/types';
 
-export const DashboardContext = createContext<(DashboardState & DashboardActions) | null>(null);
+type ExtendedActions = DashboardActions & {
+  setRawData: (data: RawBusinessData[], fileName: string) => void;
+}
+
+export const DashboardContext = createContext<(DashboardState & ExtendedActions) | null>(null);
 
 export const useDashboard = () => {
   const context = useContext(DashboardContext);

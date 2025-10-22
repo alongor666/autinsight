@@ -4,6 +4,7 @@
 import dynamic from 'next/dynamic';
 import PageLoading from '@/components/dashboard/page-loading';
 
+// This is now the one and only entry point for the entire application.
 const DashboardClient = dynamic(
   () => import('@/components/dashboard/dashboard-client'),
   { 

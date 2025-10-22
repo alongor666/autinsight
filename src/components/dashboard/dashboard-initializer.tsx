@@ -2,18 +2,11 @@
 "use client";
 
 import { useEffect } from 'react';
-import { useSearchParams, usePathname } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
 import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState } from '@/lib/types';
 import { loadPremiumTargets } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
-
-const viewFromPathname = (pathname: string): ActiveView => {
-    if (pathname.startsWith('/targets')) return 'targets';
-    if (pathname.startsWith('/thematic')) return 'thematic';
-    if (pathname.startsWith('/multi-dimensional')) return 'multi-dimensional';
-    return 'kpi';
-}
 
 /**
  * A client-side component responsible for all client-side effects,
@@ -23,7 +16,6 @@ const viewFromPathname = (pathname: string): ActiveView => {
 export default function DashboardInitializer() {
   const { initialize, status } = useDashboard();
   const searchParams = useSearchParams();
-  const pathname = usePathname();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -44,18 +36,21 @@ export default function DashboardInitializer() {
         }
       }
       
-      const viewFromUrl = searchParams.get('view') as ActiveView;
-      const activeView: ActiveView = viewFromUrl || 'kpi';
-
-
+      const viewFromUrl = searchParams.get('view') as ActiveView || 'kpi';
+      
       const params = {
         p: searchParams.get('p') || undefined,
         cp: searchParams.get('cp') || undefined,
         m: (searchParams.get('m') as AnalysisMode) || undefined,
         bt: searchParams.getAll('bt') || undefined,
-        view: activeView,
+        view: viewFromUrl,
       };
       
+      // If there's no data, default to the upload view unless another view is specified
+      if (!rawData && !params.view) {
+        params.view = 'upload';
+      }
+
       // Initialize the provider with all data found
       initialize(rawData, loadedTargetState, params);
 
@@ -67,8 +62,8 @@ export default function DashboardInitializer() {
         title: '数据加载失败',
         description: '无法加载本地数据，它可能已损坏。请尝试重新上传。'
       })
-      // If something fails, we still initialize, but with null data.
-      initialize(null, loadPremiumTargets(), { view: 'kpi' });
+      // If something fails, initialize with upload view.
+      initialize(null, loadPremiumTargets(), { view: 'upload' });
     }
   // We ONLY want this to run once on mount.
   // eslint-disable-next-line react-hooks/exhaustive-deps

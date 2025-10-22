@@ -9,7 +9,8 @@ import KpiCardGrid from './kpi-grid';
 import ThematicAnalysis from './thematic-analysis';
 import ChartsSection from './charts/charts-section';
 import TargetsPageContent from '@/app/targets/page-content';
-import ForecastResultPage from '@/app/forecast/page'; // New import
+import ForecastResultPage from '@/app/forecast/page';
+import DataUpload from './data-upload';
 import DashboardProvider from './dashboard-provider';
 import DashboardInitializer from './dashboard-initializer';
 import PageLoading from './page-loading';
@@ -18,7 +19,7 @@ import ErrorScreen from './error-screen';
 import LoadingScreen from './loading-screen';
 
 function DashboardContent() {
-  const { status, error, activeView } = useDashboard();
+  const { status, error, activeView, rawData, setRawData } = useDashboard();
   
   const renderContent = () => {
     switch (status) {
@@ -35,18 +36,17 @@ function DashboardContent() {
                 case 'targets':
                     return <TargetsPageContent />;
                 case 'forecast':
-                    return <ForecastResultPage />; // Render forecast result page
+                    return <ForecastResultPage />;
+                case 'upload':
+                    return <DataUpload onUpload={setRawData} />;
                 default:
                     return <KpiCardGrid />;
             }
         case 'initial':
-             // Allow access to targets/forecast page, even with no data.
-             if (activeView === 'targets') {
-                return <TargetsPageContent />;
-             }
-             if (activeView === 'forecast') {
-                return <ForecastResultPage />;
-             }
+             // Allow access to these pages even with no data.
+             if (activeView === 'targets') return <TargetsPageContent />;
+             if (activeView === 'forecast') return <ForecastResultPage />;
+             if (activeView === 'upload') return <DataUpload onUpload={setRawData} />;
             return <InitialScreen />;
         case 'error':
             return <ErrorScreen error={error} />;
@@ -56,7 +56,7 @@ function DashboardContent() {
   }
 
   const isDashboardReady = status === 'ready';
-  const showFilters = isDashboardReady && !['targets', 'forecast'].includes(activeView);
+  const showFilters = isDashboardReady && !['targets', 'forecast', 'upload'].includes(activeView);
 
   return (
     <div className="flex flex-col min-h-screen bg-secondary/50">

@@ -99,7 +99,7 @@ export interface TrendData {
 }
 
 export type AnalysisMode = 'ytd' | 'pop' | 'comparison';
-export type ActiveView = 'kpi' | 'thematic' | 'multi-dimensional' | 'targets' | 'forecast';
+export type ActiveView = 'kpi' | 'thematic' | 'multi-dimensional' | 'targets' | 'forecast' | 'upload';
 
 
 export interface DashboardState {
@@ -128,6 +128,7 @@ export interface DashboardActions {
   setForecastAssumptions: (assumptions: ForecastAssumptions) => void;
   reset: () => void;
   setPremiumTargetState: (state: PremiumTargetState) => void;
+  setRawData: (data: RawBusinessData[], fileName: string) => void;
   initialize: (
     rawData: RawBusinessData[] | null,
     targetState: PremiumTargetState,

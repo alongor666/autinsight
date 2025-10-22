@@ -1,14 +1,12 @@
-
 // src/app/forecast/page.tsx
 "use client";
 
 import { useEffect } from 'react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import useForecast from '@/hooks/use-forecast';
-import type { ForecastResult } from '@/lib/types';
 import ForecastResultTable from './forecast-result-table';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, FileWarning, BarChart } from 'lucide-react';
+import { ArrowLeft, FileWarning } from 'lucide-react';
 import PageLoading from '@/components/dashboard/page-loading';
 import { ForecastAssumptionsSummary, ForecastSummaryKpis } from './forecast-result-components';
 
@@ -19,8 +17,6 @@ export default function ForecastResultPage() {
     const forecastResult = useForecast(forecastAssumptions || null);
 
     useEffect(() => {
-        // If assumptions are missing, try to load from localStorage.
-        // This handles the case where the user directly navigates to the forecast page.
         if (!forecastAssumptions) {
              try {
                 const storedAssumptions = localStorage.getItem('forecastAssumptions');
@@ -29,8 +25,6 @@ export default function ForecastResultPage() {
                      if (parsed.targetDate) {
                         parsed.targetDate = new Date(parsed.targetDate);
                     }
-                    // This will trigger a re-render and re-calculation in useForecast
-                    // but it happens quickly.
                     setActiveView('forecast'); 
                 }
             } catch (e) {
@@ -39,7 +33,7 @@ export default function ForecastResultPage() {
         }
     }, [forecastAssumptions, setActiveView]);
     
-    if (status === 'loading') {
+    if (status === 'loading' && !forecastResult) {
         return <PageLoading />;
     }
 

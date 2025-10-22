@@ -9,6 +9,7 @@ import { UploadCloud, FileText, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { RawBusinessData } from '@/lib/types';
 import Link from 'next/link';
+import { useDashboard } from '@/hooks/use-dashboard';
 
 interface DataUploadProps {
   onUpload: (data: RawBusinessData[], fileName: string) => void;
@@ -24,6 +25,7 @@ const requiredFields = [
 ];
 
 export default function DataUpload({ onUpload }: DataUploadProps) {
+  const { setActiveView } = useDashboard();
   const [fileName, setFileName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +81,9 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
   });
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-background">
+    <div className="flex flex-col items-center justify-center min-h-[70vh] p-4 bg-background">
         <div className="w-full max-w-3xl text-center">
-            <Link href="/" className="inline-block">
-                <h1 className="text-4xl font-bold text-primary mb-2">车险25保单成本概况</h1>
-            </Link>
+            <h1 className="text-3xl font-bold text-primary mb-2">上传您的业务数据</h1>
             <p className="text-muted-foreground mb-8">纯前端、用户数据驱动的革新性车险经营分析仪表盘</p>
             
             <div
@@ -130,7 +130,7 @@ export default function DataUpload({ onUpload }: DataUploadProps) {
                 </code>
                  <p className="text-sm text-muted-foreground mt-4">`period_id` 示例: `2024-W26` (年-W周)</p>
             </div>
-             <Button variant="link" asChild className="mt-8">
+             <Button variant="link" asChild className="mt-8" onClick={() => setActiveView('kpi')}>
                 <Link href="/">返回仪表盘</Link>
             </Button>
         </div>
