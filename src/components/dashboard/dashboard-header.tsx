@@ -28,12 +28,18 @@ export default function DashboardHeader() {
     const newView = value as ActiveView;
     // Prevent navigating away from targets view if data is not ready,
     // but allow navigating *to* targets view anytime.
-    if (status !== 'ready' && newView !== 'targets') {
+    if (status !== 'ready' && !['targets', 'forecast'].includes(newView)) {
         return;
     }
     setActiveView(newView);
-    // Update URL without full page reload
-    router.push(`/?view=${newView}`, { scroll: false });
+
+    const targetPath = newView === 'kpi' ? '/' : `/?view=${newView}`;
+    router.push(targetPath, { scroll: false });
+  }
+
+  const getTabValue = () => {
+    if (activeView === 'forecast') return 'targets'; // Keep 'targets' tab active for forecast page
+    return activeView;
   }
 
   return (
@@ -44,12 +50,12 @@ export default function DashboardHeader() {
       </div>
       
       <div className="absolute left-1/2 -translate-x-1/2">
-          <Tabs value={activeView} onValueChange={handleTabChange} className="w-full">
+          <Tabs value={getTabValue()} onValueChange={handleTabChange} className="w-full">
               <TabsList>
                   <TabsTrigger value="kpi" disabled={status !== 'ready'}>KPI看板</TabsTrigger>
                   <TabsTrigger value="thematic" disabled={status !== 'ready'}>专题分析</TabsTrigger>
                   <TabsTrigger value="multi-dimensional" disabled={status !== 'ready'}>多维分析</TabsTrigger>
-                  <TabsTrigger value="targets">目标管理</TabsTrigger>
+                  <TabsTrigger value="targets">目标与预演</TabsTrigger>
               </TabsList>
           </Tabs>
       </div>

@@ -99,7 +99,7 @@ export interface TrendData {
 }
 
 export type AnalysisMode = 'ytd' | 'pop' | 'comparison';
-export type ActiveView = 'kpi' | 'thematic' | 'multi-dimensional' | 'targets';
+export type ActiveView = 'kpi' | 'thematic' | 'multi-dimensional' | 'targets' | 'forecast';
 
 
 export interface DashboardState {
@@ -226,11 +226,35 @@ export interface PremiumTargetState {
 export type PremiumForecastLogic = 'continue_progress' | 'daily_platform' | 'achieve_initial' | 'achieve_adjusted';
 export type PremiumBreakdownLogic = 'ytd_share' | 'pop_share' | 'adjusted_target_share' | 'initial_target_share';
 
+export type EarnedPremiumForecastLogic = 'current_rate' | 'daily_rate' | 'user_defined';
+export type ExpenseForecastLogic = 'current_rate' | 'user_defined';
+export type LossForecastLogic = 'current_rate' | 'user_defined';
+
 export interface ForecastAssumptions {
+  // Step 1: Premium Written
   targetDate: Date | undefined;
   premiumForecastLogic: PremiumForecastLogic;
   dailyPlatformPremium: number;
   premiumBreakdownLogic: PremiumBreakdownLogic;
+  // Step 2: Earned Premium
+  earnedPremiumForecastLogic: EarnedPremiumForecastLogic;
+  userDefinedEarnedPremiumRatio: number | null;
+  // Step 3: Expense
+  expenseForecastLogic: ExpenseForecastLogic;
+  userDefinedExpenseRatio: number | null;
+  // Step 4: Loss
+  lossForecastLogic: LossForecastLogic;
+  userDefinedLossRatio: number | null;
 }
 
-export type ForecastResult = DashboardData | null;
+
+export type ForecastResult = PeriodSummary & {
+  byBusinessType: (ProcessedBusinessData & {
+    forecastedKpis: KpiValues
+  })[];
+};
+
+export interface ForecastData {
+    summary: ForecastResult;
+    byBusinessType: ForecastResult['byBusinessType'];
+}

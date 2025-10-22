@@ -12,13 +12,12 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Loader2, UploadCloud, FileText, Save, ArrowLeft, Download, AlertCircle, PlusCircle, Copy, Check, Lock } from 'lucide-react';
+import { UploadCloud, FileText, Save, Download, AlertCircle, Copy, Check, Lock, Wand, Info } from 'lucide-react';
 import Link from 'next/link';
 import { formatKpiValue, safeDivide } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { getDynamicColorByPremiumProgress } from '@/lib/colors';
@@ -116,8 +115,7 @@ const FixedHeaderTable = ({
 const TargetSettingContent = () => {
     const { businessTypes, premiumTargetState, setPremiumTargetState, processedData } = useDashboard();
     const { toast } = useToast();
-    const router = useRouter();
-
+    
     const [activeVersionId, setActiveVersionId] = useState<string | null>(premiumTargetState.activeVersionId);
     const [editableTargets, setEditableTargets] = useState<PremiumTarget>({});
     const [newVersionName, setNewVersionName] = useState('');
@@ -169,7 +167,6 @@ const TargetSettingContent = () => {
         );
         setPremiumTargetState({ ...premiumTargetState, versions: newVersions });
         toast({ title: "目标已更新", description: `版本 "${versions.find(v=>v.id === activeVersionId)?.name?.replace(/ \(未保存\)$/, '')}" 已被更新。`});
-        router.push('/kpi');
     };
     
     const handleSaveAsNewVersion = () => {
@@ -326,22 +323,34 @@ const TargetSettingContent = () => {
     return (
         <div className="space-y-6">
             {!hasDataToConfigure ? (
-                <div className="text-center p-8 border-2 border-dashed rounded-lg">
-                    <h3 className="text-lg font-semibold mb-2">未发现业务类型或目标</h3>
-                    <p className="text-muted-foreground mb-4">请先上传您的主业务数据，或通过CSV文件导入保费目标。</p>
-                    <Button asChild>
-                        <Link href="/upload">
-                            <UploadCloud className="mr-2 h-4 w-4" />
-                            上传主数据
-                        </Link>
-                    </Button>
+                 <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg min-h-[50vh]">
+                    <Wand className="w-16 h-16 text-muted-foreground/50 mb-4" />
+                    <h3 className="text-xl font-semibold mb-2">目标管理与预演</h3>
+                    <p className="text-muted-foreground mb-4 max-w-md">请先上传您的主业务数据，或通过CSV文件导入保费目标，以激活此模块。</p>
+                    <div className="flex gap-4">
+                        <Button asChild>
+                            <Link href="/upload">
+                                <UploadCloud /> 上传主数据
+                            </Link>
+                        </Button>
+                        <Dialog>
+                            <DialogTrigger asChild><Button variant="outline"><FileText/> 导入目标</Button></DialogTrigger>
+                            <DialogContent>
+                               <DialogHeader>
+                                    <DialogTitle>从CSV文件导入新目标版本</DialogTitle>
+                                    <DialogDescription>文件需包含 'business_type' 和 'target' 两列。这将创建一个新的目标版本，不会覆盖现有版本。</DialogDescription>
+                                </DialogHeader>
+                               <div {...getRootProps({className: 'p-10 border-2 border-dashed rounded-lg text-center cursor-pointer hover:border-primary'})}>
+                                    <input {...getInputProps()} />
+                                    <p>拖放CSV文件到此处，或点击选择文件</p>
+                                </div>
+                            </DialogContent>
+                        </Dialog>
+                    </div>
                 </div>
             ) : (
                 <div className="space-y-8">
                     <div>
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-lg font-semibold">目标编辑与分解</h3>
-                        </div>
                         <div className="relative border rounded-md">
                             <div className="w-full">
                                 <FixedHeaderTable 
@@ -397,15 +406,7 @@ const TargetSettingContent = () => {
                         <div className="space-y-2">
                             <h3 className="text-base font-semibold">目标版本控制</h3>
                             <div className="flex items-center gap-2 flex-wrap">
-                                <Select value={activeVersionId || ''} onValueChange={(id) => {
-                                    setActiveVersionId(id);
-                                    const newName = versions.find(v => v.id === activeVersionId)?.name?.replace(/ \(未保存\)$/, '');
-                                    const activeV = versions.find(v => v.id === id);
-                                    if(activeV) {
-                                        const updatedVersions = versions.map(v => v.id === activeVersionId ? {...v, name: `${newName}`} : v);
-                                        setPremiumTargetState({...premiumTargetState, versions: updatedVersions});
-                                    }
-                                }}>
+                                <Select value={activeVersionId || ''} onValueChange={(id) => setActiveVersionId(id)}>
                                     <SelectTrigger className="w-full md:w-[300px]">
                                         <SelectValue placeholder="选择一个目标版本..." />
                                     </SelectTrigger>
@@ -422,7 +423,7 @@ const TargetSettingContent = () => {
                                 </Select>
                                 <Dialog>
                                     <DialogTrigger asChild>
-                                        <Button variant="outline"><UploadCloud /> 导入</Button>
+                                        <Button variant="outline"><FileText /> 导入</Button>
                                     </DialogTrigger>
                                     <DialogContent>
                                         <DialogHeader>
@@ -441,7 +442,7 @@ const TargetSettingContent = () => {
                                 </Button>
                                  <Dialog>
                                     <DialogTrigger asChild>
-                                        <Button variant="outline"><PlusCircle/> 另存为...</Button>
+                                        <Button variant="outline">另存为...</Button>
                                     </DialogTrigger>
                                     <DialogContent>
                                         <DialogHeader><DialogTitle>保存为新目标版本</DialogTitle></DialogHeader>
@@ -469,11 +470,13 @@ const TargetSettingContent = () => {
 
 
 export default function TargetsPageContent() {
+    const { status } = useDashboard();
+    
     return (
         <Card className="max-w-7xl mx-auto">
             <CardContent className="p-0">
                 <Tabs defaultValue="settings" className="w-full">
-                    <div className="p-6">
+                    <div className="p-6 border-b">
                         <TabsList className="grid w-full grid-cols-2">
                             <TabsTrigger value="settings">目标设定</TabsTrigger>
                             <TabsTrigger value="forecast">经营预演</TabsTrigger>
@@ -483,7 +486,20 @@ export default function TargetsPageContent() {
                         <TargetSettingContent />
                     </TabsContent>
                     <TabsContent value="forecast" className="pt-0 p-6">
-                        <ForecastSection />
+                         {status === 'ready' ? (
+                            <ForecastSection />
+                        ) : (
+                             <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg min-h-[50vh]">
+                                <Info className="w-16 h-16 text-muted-foreground/50 mb-4" />
+                                <h3 className="text-xl font-semibold mb-2">无法进行预演</h3>
+                                <p className="text-muted-foreground mb-4 max-w-md">经营预演功能需要有效的业务数据作为推算基础。请先上传您的主数据文件。</p>
+                                <Button asChild>
+                                    <Link href="/upload">
+                                        <UploadCloud /> 上传主数据
+                                    </Link>
+                                </Button>
+                            </div>
+                        )}
                     </TabsContent>
                 </Tabs>
             </CardContent>
