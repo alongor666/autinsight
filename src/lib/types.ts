@@ -226,7 +226,7 @@ export interface PremiumTargetState {
 export type PremiumForecastLogic = 'continue_progress' | 'daily_platform' | 'achieve_initial' | 'achieve_adjusted';
 export type PremiumBreakdownLogic = 'ytd_share' | 'pop_share' | 'adjusted_target_share' | 'initial_target_share';
 
-export type EarnedPremiumForecastLogic = 'current_rate' | 'daily_rate' | 'user_defined';
+export type EarnedPremiumForecastLogic = 'current_rate' | 'user_defined';
 export type ExpenseForecastLogic = 'current_rate' | 'user_defined';
 export type LossForecastLogic = 'current_rate' | 'user_defined';
 
@@ -248,13 +248,7 @@ export interface ForecastAssumptions {
 }
 
 
-export type ForecastResult = PeriodSummary & {
-  byBusinessType: (ProcessedBusinessData & {
-    forecastedKpis: KpiValues
-  })[];
-};
-
-export interface ForecastData {
-    summary: ForecastResult;
-    byBusinessType: ForecastResult['byBusinessType'];
+export interface ForecastResult {
+    summary: PeriodSummary;
+    byBusinessType: ProcessedBusinessData[];
 }

@@ -1,61 +1,105 @@
 // src/app/targets/forecast/forecast-result-table.tsx
 "use client";
 
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
-import type { ForecastResult, KpiKey } from '@/lib/types';
-import { getDynamicColorByVCR } from '@/lib/colors';
+import type { ForecastResult, KpiKey, ProcessedBusinessData } from '@/lib/types';
+import { getDynamicColorByVCR, getDynamicColorByPremiumProgress } from '@/lib/colors';
+import { ArrowUpDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 const FORECAST_COLUMNS: KpiKey[] = [
-    'business_type' as KpiKey, 'premium_written', 'policy_count', 'avg_premium_per_policy',
-    'premium_earned', 'total_loss_amount', 'claim_count', 'avg_loss_per_case',
-    'expense_amount', 'loss_ratio', 'expense_ratio', 'variable_cost_ratio',
-    'marginal_contribution_ratio', 'marginal_contribution_amount'
+    'business_type' as KpiKey, 'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'expense_ratio', 
+    'loss_ratio', 'premium_written', 'marginal_contribution_amount', 'expense_amount', 'total_loss_amount'
 ];
 
 interface ForecastResultTableProps {
-    result: ForecastResult;
+    result: ForecastResult | null;
 }
 
 export default function ForecastResultTable({ result }: ForecastResultTableProps) {
+    const [sortConfig, setSortConfig] = useState<{ key: KpiKey | 'businessType'; direction: 'asc' | 'desc' }>({ key: 'premium_written', direction: 'desc' });
+
+    const requestSort = (key: KpiKey | 'businessType') => {
+        let direction: 'asc' | 'desc' = 'desc';
+        if (sortConfig.key === key && sortConfig.direction === 'desc') {
+          direction = 'asc';
+        }
+        setSortConfig({ key, direction });
+    };
+
+    const sortedData = useMemo(() => {
+        if (!result) return [];
+        const allRows = [
+            { businessType: "车险整体", ...result.summary.kpis, isSummary: true },
+            ...result.byBusinessType.map(bt => ({ businessType: bt.businessType, ...bt.kpis, isSummary: false }))
+        ];
+
+        return allRows.sort((a, b) => {
+            let aValue, bValue;
+            if (sortConfig.key === 'businessType') {
+                if (a.isSummary) return -1;
+                if (b.isSummary) return 1;
+                aValue = a.businessType;
+                bValue = b.businessType;
+            } else {
+                aValue = a[sortConfig.key as KpiKey] as number;
+                bValue = b[sortConfig.key as KpiKey] as number;
+            }
+
+            if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+            return 0;
+        });
+
+    }, [result, sortConfig]);
+
     const renderTableBody = () => {
         if (!result) {
             return (
                 <TableRow>
                     <TableCell colSpan={FORECAST_COLUMNS.length} className="h-96 text-center text-muted-foreground">
-                        请在左侧配置预演假设，以生成预测结果。
+                        请在配置页面完成预演假设，以生成预测结果。
                     </TableCell>
                 </TableRow>
             );
         }
 
-        const allRows = [
-            { businessType: "车险整体", kpis: result.summary.kpis, vcr: result.summary.kpis.variable_cost_ratio, isSummary: true },
-            ...result.byBusinessType
-        ];
-
-        return allRows.map((row) => (
-            <TableRow key={row.businessType} className={row.isSummary ? 'bg-secondary font-bold' : ''}>
+        return sortedData.map((row: any) => (
+            <TableRow key={row.businessType} className={row.isSummary ? 'bg-secondary font-bold sticky top-[49px] z-20' : ''}>
                 {FORECAST_COLUMNS.map((key) => {
-                    if (!key || (key !== 'business_type' && !KPIS[key])) return null;
+                    if (!key || (key !== 'businessType' && !KPIS[key])) return null;
                     
-                    const kpiDef = (key !== 'business_type') && KPIS[key as KpiKey];
-                    const isRatio = kpiDef && kpiDef.type === 'ratio';
-                    const colorStyle = isRatio ? { color: getDynamicColorByVCR(row.vcr) } : {};
+                    const kpiDef = (key !== 'businessType') && KPIS[key as KpiKey];
+                    let colorStyle = {};
+                    if(kpiDef) {
+                        if (['loss_ratio', 'expense_ratio', 'variable_cost_ratio'].includes(key)) {
+                             colorStyle = { color: getDynamicColorByVCR(row.variable_cost_ratio) };
+                        } else if (key === 'initial_premium_achievement_rate_ytd') {
+                            colorStyle = { color: getDynamicColorByPremiumProgress(row[key]) };
+                        } else if (key === 'marginal_contribution_ratio') {
+                            colorStyle = { color: getDynamicColorByVCR(100 - row[key]) };
+                        }
+                    }
                     
-                    const value = key === 'business_type' ? row.businessType : row.kpis[key as KpiKey];
+                    const value = row[key as keyof typeof row];
 
                     return (
                         <TableCell
                             key={key}
                             style={colorStyle}
-                            className={key !== 'business_type' ? 'text-right' : `font-semibold ${row.isSummary ? '' : 'pl-4'}`}
+                            className={cn(
+                                key !== 'businessType' ? 'text-right' : `font-semibold pl-4`,
+                                key === 'business_type' && 'sticky left-0 z-10',
+                                row.isSummary ? (key === 'business_type' ? 'bg-secondary' : 'bg-secondary/95') : 'bg-background'
+                            )}
                         >
-                            {key === 'business_type' ? value : formatKpiValue(value as number, key as KpiKey)}
+                            {key === 'businessType' ? value : formatKpiValue(value as number, key as KpiKey)}
                         </TableCell>
                     );
                 })}
@@ -66,17 +110,20 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
     return (
         <Card>
             <CardHeader>
-                <CardTitle>经营预演结果</CardTitle>
-                <CardDescription>基于您的假设，预测的经营结果将在此处实时更新</CardDescription>
+                <CardTitle>经营预演结果报告</CardTitle>
+                <CardDescription>基于您的假设，生成的截至 {result?.summary?.periodId ? format(new Date(result.summary.periodId.replace('FORECAST-', '')), 'yyyy年MM月dd日') : ''} 的经营结果预测</CardDescription>
             </CardHeader>
             <CardContent>
-                <ScrollArea className="h-[600px] w-full border rounded-md">
+                <ScrollArea className="h-[70vh] w-full border rounded-md">
                     <Table>
-                        <TableHeader className="sticky top-0 bg-background z-10">
+                        <TableHeader className="sticky top-0 bg-background z-30">
                             <TableRow>
                                 {FORECAST_COLUMNS.map(key => (
-                                    <TableHead key={key} className={key !== 'business_type' ? 'text-right' : 'font-semibold'}>
-                                        {key === 'business_type' ? '业务类型' : KPIS[key as keyof typeof KPIS]?.shortName || key}
+                                    <TableHead key={key} className={cn(key !== 'businessType' ? 'text-right' : 'font-semibold', key === 'business_type' && 'sticky left-0 z-40 bg-background')}>
+                                        <Button variant="ghost" onClick={() => requestSort(key)} className="px-2">
+                                            {key === 'business_type' ? '业务类型' : KPIS[key as keyof typeof KPIS]?.shortName || key}
+                                            <ArrowUpDown className="ml-2 h-3 w-3" />
+                                        </Button>
                                     </TableHead>
                                 ))}
                             </TableRow>

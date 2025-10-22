@@ -2,32 +2,41 @@
 "use client";
 
 import React, { useState } from 'react';
-import ForecastAssumptions from './forecast-assumptions';
-import ForecastResultTable from './forecast-result-table';
+import { useRouter } from 'next/navigation';
+import ForecastAssumptionsComponent from './forecast-assumptions';
 import type { ForecastAssumptions as ForecastAssumptionsType } from '@/lib/types';
-import useForecast from '@/hooks/use-forecast';
+import { endOfMonth } from 'date-fns';
 
 export default function ForecastSection() {
+    const router = useRouter();
     const [assumptions, setAssumptions] = useState<ForecastAssumptionsType>({
-        targetDate: undefined,
+        targetDate: endOfMonth(new Date()),
         premiumForecastLogic: 'continue_progress',
         dailyPlatformPremium: 0,
         premiumBreakdownLogic: 'ytd_share',
+        earnedPremiumForecastLogic: 'current_rate',
+        userDefinedEarnedPremiumRatio: null,
+        expenseForecastLogic: 'current_rate',
+        userDefinedExpenseRatio: null,
+        lossForecastLogic: 'current_rate',
+        userDefinedLossRatio: null,
     });
 
-    const forecastResult = useForecast(assumptions);
+    const handleSubmit = () => {
+        try {
+            localStorage.setItem('forecastAssumptions', JSON.stringify(assumptions));
+            router.push('/forecast');
+        } catch (e) {
+            console.error("Failed to save assumptions to localStorage", e);
+            // Optionally, show a toast notification to the user
+        }
+    };
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-1">
-                <ForecastAssumptions
-                    assumptions={assumptions}
-                    onAssumptionsChange={setAssumptions}
-                />
-            </div>
-            <div className="lg:col-span-2">
-                <ForecastResultTable result={forecastResult} />
-            </div>
-        </div>
+        <ForecastAssumptionsComponent
+            assumptions={assumptions}
+            onAssumptionsChange={setAssumptions}
+            onSubmit={handleSubmit}
+        />
     );
 }

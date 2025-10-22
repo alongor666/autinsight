@@ -4,29 +4,29 @@
 import { useMemo } from 'react';
 import { useDashboard } from './use-dashboard';
 import type { ForecastAssumptions, ForecastResult, KpiValues, PremiumTarget, ProcessedBusinessData, RawBusinessData, PeriodSummary } from '@/lib/types';
-import { calculateKpis, aggregateRawData, getEndDateFromPeriodId, safeDivide } from '@/lib/data';
-import { differenceInDays, getDayOfYear } from 'date-fns';
+import { calculateKpis, aggregateRawData, getEndDateFromPeriodId, safeDivide, calculateTimeProgress } from '@/lib/data';
+import { differenceInDays, getDayOfYear, parseISO } from 'date-fns';
 
-function useForecast(assumptions: ForecastAssumptions): ForecastResult {
+function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | null {
     const { processedData, premiumTargetState } = useDashboard();
 
-    const forecastResult = useMemo<ForecastResult>(() => {
+    return useMemo<ForecastResult | null>(() => {
         const baseData = processedData?.summary;
-        if (!baseData || !assumptions.targetDate) {
+        if (!baseData || !assumptions || !assumptions.targetDate) {
             return null;
         }
-        
-        const baseDate = new Date(getEndDateFromPeriodId(baseData.periodId));
-        const targetDate = assumptions.targetDate;
 
-        if (targetDate <= baseDate) {
-            return null; // Can't forecast to the past or present
-        }
+        const baseDateStr = getEndDateFromPeriodId(baseData.periodId);
+        const baseDate = parseISO(baseDateStr);
+        const targetDate = new Date(assumptions.targetDate);
+        
+        if (targetDate <= baseDate) return null;
 
         // 1. Calculate forecast period
         const forecastDays = differenceInDays(targetDate, baseDate);
         const baseDayOfYear = getDayOfYear(baseDate);
         const targetDayOfYear = getDayOfYear(targetDate);
+        const targetYear = targetDate.getFullYear();
 
         // 2. Determine total forecast premium
         let forecastTotalPremium = 0;
@@ -57,72 +57,69 @@ function useForecast(assumptions: ForecastAssumptions): ForecastResult {
                 break;
         }
 
-        // 3. Determine breakdown weights
+        // 3. Determine breakdown weights for new premium
         const totalNewPremium = forecastTotalPremium - baseData.kpis.premium_written;
         let breakdownWeights = new Map<string, number>();
 
         switch (premiumBreakdownLogic) {
             case 'ytd_share': {
                 const totalYtd = baseData.kpis.premium_written;
-                baseData.byBusinessType.forEach(bt => {
-                    breakdownWeights.set(bt.businessType, safeDivide(bt.kpis.premium_written, totalYtd));
-                });
+                baseData.byBusinessType.forEach(bt => { breakdownWeights.set(bt.businessType, safeDivide(bt.kpis.premium_written, totalYtd)); });
                 break;
             }
             case 'pop_share': {
                 if (processedData?.popSummary) {
                     const totalPop = processedData.popSummary.kpis.premium_written;
-                    processedData.popSummary.byBusinessType.forEach(bt => {
-                        breakdownWeights.set(bt.businessType, safeDivide(bt.kpis.premium_written, totalPop));
-                    });
+                    processedData.popSummary.byBusinessType.forEach(bt => { breakdownWeights.set(bt.businessType, safeDivide(bt.kpis.premium_written, totalPop)); });
                 }
-                break; // Fallback to YTD if no PoP
+                break;
             }
             case 'adjusted_target_share': {
                 const totalTarget = activeTargets['车险整体'] || 0;
-                Object.entries(activeTargets).forEach(([bt, target]) => {
-                    if (bt !== '车险整体') {
-                        breakdownWeights.set(bt, safeDivide(target, totalTarget));
-                    }
-                });
+                Object.entries(activeTargets).forEach(([bt, target]) => { if (bt !== '车险整体') breakdownWeights.set(bt, safeDivide(target, totalTarget)); });
                 break;
             }
             case 'initial_target_share': {
                 const totalTarget = initialTargets['车险整体'] || 0;
-                Object.entries(initialTargets).forEach(([bt, target]) => {
-                    if (bt !== '车险整体') {
-                        breakdownWeights.set(bt, safeDivide(target, totalTarget));
-                    }
-                });
+                Object.entries(initialTargets).forEach(([bt, target]) => { if (bt !== '车险整体') breakdownWeights.set(bt, safeDivide(target, totalTarget)); });
                 break;
             }
         }
-        if (breakdownWeights.size === 0) { // Fallback for pop_share if no pop data
+        if (breakdownWeights.size === 0) { // Fallback
             const totalYtd = baseData.kpis.premium_written;
-            baseData.byBusinessType.forEach(bt => {
-                breakdownWeights.set(bt.businessType, safeDivide(bt.kpis.premium_written, totalYtd));
-            });
+            baseData.byBusinessType.forEach(bt => { breakdownWeights.set(bt.businessType, safeDivide(bt.kpis.premium_written, totalYtd)); });
         }
 
 
         // 4. Extrapolate all metrics based on "locked-in" rates
         const forecastByBusinessType: ProcessedBusinessData[] = baseData.byBusinessType.map(bt => {
-            // LOCK-IN core ratios and averages from the base data
             const baseKpis = bt.kpis;
+            
+            // LOCK-IN core ratios and averages from the base data
             const lockedAvgPremiumPerPolicy = baseKpis.avg_premium_per_policy;
-            const lockedExpenseRatio = baseKpis.expense_ratio;
-            const lockedLossRatio = baseKpis.loss_ratio;
             const lockedClaimFrequency = baseKpis.claim_frequency;
-            const dailyEarnedRate = safeDivide(baseKpis.premium_earned, baseDayOfYear);
 
-            // FORECAST new absolute values
             const newPremiumForBt = (breakdownWeights.get(bt.businessType) || 0) * totalNewPremium;
             const forecastPremiumWritten = baseKpis.premium_written + newPremiumForBt;
+
+            // Determine final ratios based on user assumptions
+            const finalEarnedPremiumRatio = assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null
+                ? assumptions.userDefinedEarnedPremiumRatio
+                : safeDivide(baseKpis.premium_earned, baseKpis.premium_written) * 100 * (targetDayOfYear / baseDayOfYear);
+
+            const finalExpenseRatio = assumptions.expenseForecastLogic === 'user_defined' && assumptions.userDefinedExpenseRatio !== null
+                ? assumptions.userDefinedExpenseRatio
+                : baseKpis.expense_ratio;
             
-            const forecastPremiumEarned = dailyEarnedRate * targetDayOfYear;
+            const finalLossRatio = assumptions.lossForecastLogic === 'user_defined' && assumptions.userDefinedLossRatio !== null
+                ? assumptions.userDefinedLossRatio
+                : baseKpis.loss_ratio;
+
+            // FORECAST new absolute values
+            const forecastPremiumEarned = forecastPremiumWritten * (finalEarnedPremiumRatio / 100);
+            const forecastExpenseAmount = forecastPremiumWritten * (finalExpenseRatio / 100);
+            const forecastTotalLossAmount = forecastPremiumEarned * (finalLossRatio / 100);
             const forecastPolicyCount = safeDivide(forecastPremiumWritten * 10000, lockedAvgPremiumPerPolicy);
-            const forecastExpenseAmount = forecastPremiumWritten * (lockedExpenseRatio / 100);
-            const forecastTotalLossAmount = forecastPremiumEarned * (lockedLossRatio / 100);
             const forecastClaimCount = safeDivide(forecastPolicyCount * safeDivide(forecastPremiumEarned, forecastPremiumWritten) * lockedClaimFrequency, 100);
 
             // Re-constitute a RawBusinessData-like object for recalculation
@@ -131,22 +128,18 @@ function useForecast(assumptions: ForecastAssumptions): ForecastResult {
                 period_label: `预演至 ${targetDate.toLocaleDateString()}`,
                 business_type: bt.businessType,
                 premium_written: forecastPremiumWritten,
-                avg_premium_per_policy: lockedAvgPremiumPerPolicy, // Locked
+                avg_premium_per_policy: lockedAvgPremiumPerPolicy,
                 premium_earned: forecastPremiumEarned,
                 claim_count: forecastClaimCount,
                 total_loss_amount: forecastTotalLossAmount,
-                expense_ratio: lockedExpenseRatio, // Locked
-                avg_commercial_index: baseKpis.avg_commercial_index, // Locked
+                expense_ratio: finalExpenseRatio,
+                avg_commercial_index: baseKpis.avg_commercial_index,
                 expense_amount_raw: forecastExpenseAmount * 10000,
             };
 
             const forecastKpis = calculateKpis(forecastRawData, forecastTotalPremium, activeTargets, initialTargets);
 
-            return {
-                businessType: bt.businessType,
-                kpis: forecastKpis,
-                vcr: forecastKpis.variable_cost_ratio
-            };
+            return { businessType: bt.businessType, kpis: forecastKpis, vcr: forecastKpis.variable_cost_ratio };
         });
 
         const forecastSummaryRawData: RawBusinessData[] = forecastByBusinessType.map(fbt => ({
@@ -158,7 +151,6 @@ function useForecast(assumptions: ForecastAssumptions): ForecastResult {
         } as RawBusinessData));
 
         const aggregatedForecastRaw = aggregateRawData(forecastSummaryRawData);
-        
         const forecastSummaryKpis = calculateKpis(aggregatedForecastRaw, forecastTotalPremium, activeTargets, initialTargets);
         
         const forecastSummary: PeriodSummary = {
@@ -168,16 +160,9 @@ function useForecast(assumptions: ForecastAssumptions): ForecastResult {
             byBusinessType: forecastByBusinessType,
         };
 
-        return {
-            byBusinessType: forecastByBusinessType,
-            summary: forecastSummary,
-            compareSummary: baseData, 
-            popSummary: null,
-        };
+        return { summary: forecastSummary, byBusinessType: forecastByBusinessType };
 
     }, [assumptions, processedData, premiumTargetState]);
-
-    return forecastResult;
 }
 
 export default useForecast;
