@@ -2,21 +2,28 @@
 "use client";
 
 import { useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, usePathname } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
 import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState } from '@/lib/types';
 import { loadPremiumTargets } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
+const viewFromPathname = (pathname: string): ActiveView => {
+    if (pathname.startsWith('/targets')) return 'targets';
+    if (pathname.startsWith('/thematic')) return 'thematic';
+    if (pathname.startsWith('/multi-dimensional')) return 'multi-dimensional';
+    return 'kpi';
+}
 
 /**
  * A client-side component responsible for all client-side effects,
  * like loading data from localStorage and syncing URL params.
  * It acts as a bridge between the browser environment and the pure DashboardContext.
  */
-export default function DashboardInitializer({ initialView }: { initialView?: ActiveView }) {
+export default function DashboardInitializer() {
   const { initialize, status } = useDashboard();
   const searchParams = useSearchParams();
+  const pathname = usePathname();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -38,7 +45,7 @@ export default function DashboardInitializer({ initialView }: { initialView?: Ac
       }
       
       const viewFromUrl = searchParams.get('view') as ActiveView;
-      const activeView: ActiveView = initialView || viewFromUrl || 'kpi';
+      const activeView: ActiveView = viewFromUrl || 'kpi';
 
 
       const params = {
@@ -61,7 +68,7 @@ export default function DashboardInitializer({ initialView }: { initialView?: Ac
         description: '无法加载本地数据，它可能已损坏。请尝试重新上传。'
       })
       // If something fails, we still initialize, but with null data.
-      initialize(null, loadPremiumTargets(), { view: initialView || 'kpi' });
+      initialize(null, loadPremiumTargets(), { view: 'kpi' });
     }
   // We ONLY want this to run once on mount.
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -91,12 +91,14 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   const setActiveView = useCallback((view: ActiveView) => {
     // If we're switching to 'targets' view, we don't need to reload data.
+    if (view === state.activeView) return;
+    
     if (view === 'targets' && state.status !== 'loading') {
         setState(s => ({ ...s, activeView: view }));
     } else {
         setState(s => ({ ...s, status: 'loading', activeView: view }));
     }
-  }, [state.status]);
+  }, [state.activeView, state.status]);
   
   const setPremiumTargetState = useCallback((targetState: PremiumTargetState) => {
     try {
@@ -182,7 +184,6 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     selectedBusinessTypes.forEach(bt => newParams.append('bt', bt));
 
     const newSearch = newParams.toString();
-    // This is the key fix: use `searchParams.toString()` to get the *current* URL state.
     const currentSearch = searchParams.toString();
     
     if (newSearch !== currentSearch) {

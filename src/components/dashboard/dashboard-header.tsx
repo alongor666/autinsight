@@ -1,10 +1,10 @@
 // src/components/dashboard/dashboard-header.tsx
 "use client";
 
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { Button } from '@/components/ui/button';
-import { Car, FileUp, RotateCcw, Target } from 'lucide-react';
+import { Car, FileUp, RotateCcw } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,18 +17,23 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { ActiveView } from '@/lib/types';
 
 
 export default function DashboardHeader() {
   const { reset, status, activeView, setActiveView } = useDashboard();
+  const router = useRouter();
 
   const handleTabChange = (value: string) => {
+    const newView = value as ActiveView;
     // Prevent navigating away from targets view if data is not ready,
     // but allow navigating *to* targets view anytime.
-    if (status !== 'ready' && value !== 'targets') {
+    if (status !== 'ready' && newView !== 'targets') {
         return;
     }
-    setActiveView(value as any);
+    setActiveView(newView);
+    // Update URL without full page reload
+    router.push(`/?view=${newView}`, { scroll: false });
   }
 
   return (
@@ -72,11 +77,9 @@ export default function DashboardHeader() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Button variant="outline" size="sm" asChild>
-          <Link href="/upload">
+        <Button variant="outline" size="sm" onClick={() => router.push('/upload')}>
             <FileUp className="mr-2 h-4 w-4" />
             上传新文件
-          </Link>
         </Button>
       </div>
     </header>

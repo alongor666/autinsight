@@ -1,4 +1,3 @@
-
 // src/components/dashboard/global-filters.tsx
 "use client";
 
@@ -12,10 +11,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
-import { ChevronsUpDown, Pin, PinOff, Filter } from 'lucide-react';
+import { ChevronsUpDown } from 'lucide-react';
 import type { AnalysisMode } from '@/lib/types';
-import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
 export default function GlobalFilters() {
@@ -35,9 +32,6 @@ export default function GlobalFilters() {
   const [isOpen, setIsOpen] = useState(false);
   const [tempSelection, setTempSelection] = useState<string[]>(selectedBusinessTypes);
   const [searchQuery, setSearchQuery] = useState("");
-
-  const [isPinned, setIsPinned] = useState(false);
-  const [isMouseOver, setIsMouseOver] = useState(false);
 
   useEffect(() => {
     // When popover opens, sync temp state with global state.
@@ -76,32 +70,12 @@ export default function GlobalFilters() {
   const handleCancel = () => {
     setIsOpen(false);
   };
-  
-  const isVisible = isPinned || isMouseOver;
 
   if (!currentPeriodId) return null;
 
   return (
-    <div 
-      className="sticky top-16 z-30 bg-background/90 backdrop-blur-sm -mx-8 px-8 border-b transition-all duration-300 ease-in-out"
-      onMouseEnter={() => setIsMouseOver(true)}
-      onMouseLeave={() => setIsMouseOver(false)}
-    >
-      <div className="relative h-14">
-          {/* Collapsed Hint View */}
-          <div className={cn(
-              "absolute inset-0 flex items-center justify-center transition-opacity duration-300",
-              isVisible ? "opacity-0 pointer-events-none" : "opacity-100"
-          )}>
-              <Filter className="w-4 h-4 mr-2 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground font-medium">全局筛选配置</span>
-          </div>
-
-          {/* Expanded Filters View */}
-          <div className={cn(
-              "absolute inset-0 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-center transition-opacity duration-300",
-              isVisible ? "opacity-100" : "opacity-0 pointer-events-none"
-          )}>
+    <div className="sticky top-16 z-30 bg-background/90 backdrop-blur-sm -mx-8 px-8 border-b py-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-center">
             <div className="space-y-1">
               <Label className="text-xs">当前周期</Label>
               <Select value={currentPeriodId} onValueChange={setPeriod} disabled={periods.length === 0}>
@@ -204,28 +178,6 @@ export default function GlobalFilters() {
                 </RadioGroup>
             </div>
           </div>
-          
-          <TooltipProvider>
-            <Tooltip>
-                <TooltipTrigger asChild>
-                    <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className={cn(
-                            "absolute top-1/2 -right-1 -translate-y-1/2 h-7 w-7 text-muted-foreground transition-opacity",
-                            (isMouseOver || isPinned) ? 'opacity-100' : 'opacity-0'
-                        )}
-                        onClick={() => setIsPinned(!isPinned)}
-                    >
-                        {isPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
-                    </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                    <p>{isPinned ? '取消固定筛选器' : '固定筛选器'}</p>
-                </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-      </div>
     </div>
   );
 }

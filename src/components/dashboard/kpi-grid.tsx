@@ -6,7 +6,7 @@ import { useDashboard } from '@/hooks/use-dashboard';
 import KpiCard from './kpi-card';
 import AiAnalysisModal from './ai-analysis-modal';
 import { KPI_GRID_LAYOUT, KPIS } from '@/lib/kpi-config';
-import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
+import type { KpiKey } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ChartTableView from './charts/chart-table-view';
 import { Card, CardContent } from '../ui/card';
