@@ -30,7 +30,12 @@ const formatValueForDisplay = (value: number | undefined | null, kpiId: KpiKey):
         return value.toFixed(2) + '%';
     }
     
-    return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(value);
+    // For amounts, format as integer
+    if (kpi.type === 'amount' || kpi.type === 'average' || kpi.type === 'count') {
+        return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(value);
+    }
+    
+    return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(value);
 };
 
 
@@ -140,6 +145,20 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     )
 }
 
+const CustomBarLabel = (props: any) => {
+    const { x, y, width, height, value, payload } = props;
+    
+    // Position the label inside the bar, to the left
+    return (
+        <g>
+            <text x={x + 10} y={y + height / 2} dy={5} fill="hsl(var(--foreground))" textAnchor="start" className="text-xs font-semibold">
+                {payload.businessType}
+            </text>
+        </g>
+    );
+};
+
+
 const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
     const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
@@ -182,15 +201,12 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
             </div>
              <div style={{ height: `${chartHeight}px` }}>
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 60, left: 30, bottom: 5 }}>
+                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 60, left: 20, bottom: 5 }}>
                         <XAxis type="number" hide />
                         <YAxis 
                             type="category" 
                             dataKey="businessType" 
-                            width={150}
-                            tick={{ fontSize: 12, textAnchor: 'start' }}
-                            axisLine={false} 
-                            tickLine={false}
+                            hide={true}
                         />
                         <Tooltip
                             cursor={{ fill: 'hsl(var(--muted))' }}
@@ -200,6 +216,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                             {chartData.map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
                             ))}
+                             <LabelList dataKey="businessType" content={<CustomBarLabel />} position="insideLeft" />
                             <LabelList 
                                 dataKey={`kpis.${selectedKpi}`}
                                 position="right" 
