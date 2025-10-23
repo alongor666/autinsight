@@ -4,17 +4,17 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { Calendar as CalendarIcon, CheckCircle, BarChart, RefreshCcw, Edit } from 'lucide-react';
-import { Calendar } from '@/components/ui/calendar';
-import { format, endOfMonth, isBefore, startOfToday, isSameDay } from 'date-fns';
+import { BarChart, RefreshCcw, Edit, CheckCircle } from 'lucide-react';
+import { format, endOfMonth, isBefore, startOfToday, isSameDay, parseISO } from 'date-fns';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { ForecastAssumptions, PremiumForecastLogic, PremiumBreakdownLogic, EarnedPremiumForecastLogic, ExpenseForecastLogic, LossForecastLogic } from '@/lib/types';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { useDashboard } from '@/hooks/use-dashboard';
+import { formatKpiValue } from '@/lib/data';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const MAX_FORECAST_DATE = new Date(2026, 11, 31);
 
@@ -35,10 +35,6 @@ const generateFutureMonthEnds = () => {
 };
 const futureMonthEnds = generateFutureMonthEnds();
 
-const isSelectableDate = (date: Date) => {
-    return futureMonthEnds.some(d => isSameDay(d, date));
-}
-
 interface ForecastAssumptionsProps {
     assumptions: ForecastAssumptions;
     onAssumptionsChange: (assumptions: ForecastAssumptions) => void;
@@ -46,7 +42,7 @@ interface ForecastAssumptionsProps {
     onReset: () => void;
 }
 
-const StepHeader = ({ title, isCompleted, children }: { title: string, isCompleted: boolean, children: React.ReactNode }) => (
+const StepHeader = ({ step, title, isCompleted, children }: { step: string, title: string, isCompleted: boolean, children: React.ReactNode }) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center">
             {isCompleted ? (
@@ -61,14 +57,15 @@ const StepHeader = ({ title, isCompleted, children }: { title: string, isComplet
 );
 
 export default function ForecastAssumptionsComponent({ assumptions, onAssumptionsChange, onSubmit, onReset }: ForecastAssumptionsProps) {
-    const [popoverOpen, setPopoverOpen] = useState(false);
+    const { processedData } = useDashboard();
     
     const isStep1Completed = assumptions.targetDate !== undefined && (assumptions.premiumForecastLogic !== 'daily_platform' || (assumptions.dailyPlatformPremium || 0) > 0);
     const isStep2Completed = assumptions.earnedPremiumForecastLogic !== undefined && (assumptions.earnedPremiumForecastLogic === 'current_rate' || (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null && assumptions.userDefinedEarnedPremiumRatio > 0));
     const isStep3Completed = assumptions.expenseForecastLogic !== undefined && (assumptions.expenseForecastLogic === 'current_rate' || (assumptions.expenseForecastLogic === 'user_defined' && assumptions.userDefinedExpenseRatio !== null && assumptions.userDefinedExpenseRatio > 0));
-    const isStep4Completed = assumptions.lossForecastLogic !== undefined && (assumptions.lossForecastLogic === 'current_rate' || (assumptions.lossForecastLogic === 'user_defined' && assumptions.userDefinedLossRatio !== null && assumptions.userDefinedLossRatio > 0));
+    const isStep4Completed = assumptions.lossForecastLogic !== undefined && (assumptions.lossForecastLogic === 'current_rate' || (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedLossRatio !== null && assumptions.userDefinedLossRatio > 0));
     const allStepsCompleted = isStep1Completed && isStep2Completed && isStep3Completed && isStep4Completed;
 
+    const currentEarnedRatio = processedData?.summary.kpis.premium_earned_ratio;
 
     return (
         <Card>
@@ -91,7 +88,7 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                 <Accordion type="multiple" defaultValue={["step1"]} className="w-full space-y-2">
                     <AccordionItem value="step1">
                         <AccordionTrigger>
-                            <StepHeader title="第1步：设定签单保费目标" isCompleted={isStep1Completed}>
+                            <StepHeader step="1" title="第1步：设定签单保费目标" isCompleted={isStep1Completed}>
                                 <span className="font-semibold">{assumptions.targetDate ? format(assumptions.targetDate, "yyyy-MM-dd") : '未设定'}</span>
                             </StepHeader>
                         </AccordionTrigger>
@@ -99,23 +96,25 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                              <div className="px-1 py-4 grid grid-cols-1 md:grid-cols-3 gap-6">
                                 <div className="space-y-2">
                                     <Label htmlFor="forecast-date">1.1. 设定预演目标日期 (考核节点)</Label>
-                                    <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-                                        <PopoverTrigger asChild>
-                                            <Button id="forecast-date" variant={"outline"} className={cn("w-full justify-start text-left font-normal", !assumptions.targetDate && "text-muted-foreground")}>
-                                                <CalendarIcon className="mr-2 h-4 w-4" />
-                                                {assumptions.targetDate ? format(assumptions.targetDate, "PPP") : <span>选择一个月末日期</span>}
-                                            </Button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-auto p-0" align="start">
-                                             <div className="p-2 border-b">
-                                                <h4 className="text-sm font-medium mb-2 px-2">快捷选择</h4>
-                                                <ScrollArea className="h-40"><div className="grid grid-cols-2 gap-2 pr-2">
-                                                    {futureMonthEnds.map(date => (<Button key={date.toISOString()} variant="ghost" size="sm" className={cn("w-full justify-start", isSameDay(date, assumptions.targetDate || new Date(0)) && "bg-accent text-accent-foreground")} onClick={() => {onAssumptionsChange({ ...assumptions, targetDate: date }); setPopoverOpen(false);}}>{format(date, 'yyyy-MM-dd')}</Button>))}
-                                                </div></ScrollArea>
-                                            </div>
-                                            <Calendar mode="single" selected={assumptions.targetDate} onSelect={(d) => onAssumptionsChange({ ...assumptions, targetDate: d })} disabled={(date) => !isSelectableDate(date)} initialFocus />
-                                        </PopoverContent>
-                                    </Popover>
+                                    <Select 
+                                        value={assumptions.targetDate ? assumptions.targetDate.toISOString() : ""}
+                                        onValueChange={(value) => {
+                                            if (value) {
+                                                onAssumptionsChange({ ...assumptions, targetDate: parseISO(value) })
+                                            }
+                                        }}
+                                    >
+                                        <SelectTrigger id="forecast-date" className={cn("w-full justify-start text-left font-normal", !assumptions.targetDate && "text-muted-foreground")}>
+                                            <SelectValue placeholder="选择一个月末日期" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {futureMonthEnds.map(date => (
+                                                <SelectItem key={date.toISOString()} value={date.toISOString()}>
+                                                    {format(date, 'yyyy-MM-dd')}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
                                 </div>
                                 <div className="space-y-3">
                                     <Label>1.2. 设定总保费达成逻辑</Label>
@@ -141,13 +140,21 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                     
                      <AccordionItem value="step2">
                          <AccordionTrigger>
-                            <StepHeader title="第2步：设定满期保费预演逻辑" isCompleted={isStep2Completed}>
-                                <span className="font-semibold">{assumptions.earnedPremiumForecastLogic === 'current_rate' ? '按当前日均满期率' : assumptions.earnedPremiumForecastLogic === 'user_defined' ? `自定义 ${assumptions.userDefinedEarnedPremiumRatio || '??'}%` : '未选择'}</span>
+                            <StepHeader step="2" title="第2步：设定满期保费预演逻辑" isCompleted={isStep2Completed}>
+                                <span className="font-semibold">{assumptions.earnedPremiumForecastLogic === 'current_rate' ? `按当前满期率 (${formatKpiValue(currentEarnedRatio, 'premium_earned_ratio')})` : assumptions.earnedPremiumForecastLogic === 'user_defined' ? `自定义 ${assumptions.userDefinedEarnedPremiumRatio || '??'}%` : '未选择'}</span>
                             </StepHeader>
                         </AccordionTrigger>
                         <AccordionContent>
                             <RadioGroup value={assumptions.earnedPremiumForecastLogic} onValueChange={v => onAssumptionsChange({ ...assumptions, earnedPremiumForecastLogic: v as EarnedPremiumForecastLogic })} className="space-y-2 px-4 py-4">
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="current_rate" id="current_rate_earned" /><Label htmlFor="current_rate_earned" className="font-normal cursor-pointer">按当前日均满期率</Label></div>
+                                <div className="flex items-center space-x-2">
+                                    <RadioGroupItem value="current_rate" id="current_rate_earned" />
+                                    <Label htmlFor="current_rate_earned" className="font-normal cursor-pointer">
+                                        按当前日均满期率
+                                        {currentEarnedRatio !== undefined && (
+                                            <span className="text-muted-foreground ml-2">({formatKpiValue(currentEarnedRatio, 'premium_earned_ratio')})</span>
+                                        )}
+                                    </Label>
+                                </div>
                                 <div className="flex items-center space-x-2"><RadioGroupItem value="user_defined" id="user_defined_earned" /><Label htmlFor="user_defined_earned" className="font-normal flex-1 cursor-pointer">自定义满期率</Label><Input type="number" className="h-8 w-32" placeholder="%" value={assumptions.userDefinedEarnedPremiumRatio || ''} onChange={e => onAssumptionsChange({ ...assumptions, userDefinedEarnedPremiumRatio: parseFloat(e.target.value) || null })} onClick={() => onAssumptionsChange({ ...assumptions, earnedPremiumForecastLogic: 'user_defined' })} /></div>
                             </RadioGroup>
                         </AccordionContent>
@@ -155,7 +162,7 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
 
                      <AccordionItem value="step3">
                          <AccordionTrigger>
-                             <StepHeader title="第3步：设定费用预演逻辑" isCompleted={isStep3Completed}>
+                             <StepHeader step="3" title="第3步：设定费用预演逻辑" isCompleted={isStep3Completed}>
                                  <span className="font-semibold">{assumptions.expenseForecastLogic === 'current_rate' ? '按当前费用率' : assumptions.expenseForecastLogic === 'user_defined' ? `自定义 ${assumptions.userDefinedExpenseRatio || '??'}%` : '未选择'}</span>
                              </StepHeader>
                          </AccordionTrigger>
@@ -169,7 +176,7 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                     
                     <AccordionItem value="step4" className="border-b-0">
                          <AccordionTrigger>
-                            <StepHeader title="第4步：设定赔付预演逻辑" isCompleted={isStep4Completed}>
+                            <StepHeader step="4" title="第4步：设定赔付预演逻辑" isCompleted={isStep4Completed}>
                                  <span className="font-semibold">{assumptions.lossForecastLogic === 'current_rate' ? '按当前赔付率' : assumptions.lossForecastLogic === 'user_defined' ? `自定义 ${assumptions.userDefinedLossRatio || '??'}%` : '未选择'}</span>
                             </StepHeader>
                         </AccordionTrigger>
