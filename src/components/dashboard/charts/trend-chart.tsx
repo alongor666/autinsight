@@ -61,7 +61,6 @@ const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
 
 export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartProps) {
   const { trendData, fullYearTrendData, analysisMode } = useDashboard();
-  const [activeTrendTab, setActiveTrendTab] = useState('recent');
   
   const dataKey = analysisMode === 'pop' ? 'pop_kpis' : 'ytd_kpis';
 
@@ -113,8 +112,8 @@ export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartPr
         <Tabs defaultValue="chart_12_weeks" className="w-full">
             <div className="flex justify-between items-center mb-4">
                  <TabsList>
-                    <TabsTrigger value="chart_12_weeks" onClick={() => setActiveTrendTab('recent')}>最近12周</TabsTrigger>
-                    <TabsTrigger value="chart_full_year" onClick={() => setActiveTrendTab('fullYear')}>全年各周</TabsTrigger>
+                    <TabsTrigger value="chart_12_weeks">最近12周</TabsTrigger>
+                    <TabsTrigger value="chart_full_year">全年各周</TabsTrigger>
                  </TabsList>
                  <TabsList>
                     <TabsTrigger value="chart_12_weeks">动态图</TabsTrigger>
