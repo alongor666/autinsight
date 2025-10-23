@@ -103,19 +103,19 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
 
             // Determine final ratios based on user assumptions
             let finalEarnedPremiumRatio = 0;
-            if (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null) {
-                finalEarnedPremiumRatio = assumptions.userDefinedEarnedPremiumRatio;
+            if (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedByBiz && assumptions.userDefinedEarnedByBiz[bt.businessType] !== undefined) {
+                finalEarnedPremiumRatio = assumptions.userDefinedEarnedByBiz[bt.businessType];
             } else { // 'current_rate'
                 const dailyEarnedRate = safeDivide(baseKpis.premium_earned_ratio, baseDayOfYear);
                 finalEarnedPremiumRatio = dailyEarnedRate * targetDayOfYear;
             }
 
-            const finalExpenseRatio = assumptions.expenseForecastLogic === 'user_defined' && assumptions.userDefinedExpenseRatio !== null
-                ? assumptions.userDefinedExpenseRatio
+            const finalExpenseRatio = (assumptions.expenseForecastLogic === 'user_defined' && assumptions.userDefinedExpenseByBiz && assumptions.userDefinedExpenseByBiz[bt.businessType] !== undefined)
+                ? assumptions.userDefinedExpenseByBiz[bt.businessType]
                 : baseKpis.expense_ratio;
             
-            const finalLossRatio = assumptions.lossForecastLogic === 'user_defined' && assumptions.userDefinedLossRatio !== null
-                ? assumptions.userDefinedLossRatio
+            const finalLossRatio = (assumptions.lossForecastLogic === 'user_defined' && assumptions.userDefinedLossByBiz && assumptions.userDefinedLossByBiz[bt.businessType] !== undefined)
+                ? assumptions.userDefinedLossByBiz[bt.businessType]
                 : baseKpis.loss_ratio;
 
             // FORECAST new absolute values

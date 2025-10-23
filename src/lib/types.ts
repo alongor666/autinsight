@@ -241,13 +241,13 @@ export interface ForecastAssumptions {
   premiumBreakdownLogic: PremiumBreakdownLogic;
   // Step 2: Earned Premium
   earnedPremiumForecastLogic: EarnedPremiumForecastLogic;
-  userDefinedEarnedPremiumRatio: number | null;
+  userDefinedEarnedByBiz: { [businessType: string]: number };
   // Step 3: Expense
   expenseForecastLogic: ExpenseForecastLogic;
-  userDefinedExpenseRatio: number | null;
+  userDefinedExpenseByBiz: { [businessType: string]: number };
   // Step 4: Loss
   lossForecastLogic: LossForecastLogic;
-  userDefinedLossRatio: number | null;
+  userDefinedLossByBiz: { [businessType: string]: number };
 }
 
 

@@ -23,16 +23,16 @@ export const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: Forec
             initial_target_share: '按年初目标占比',
         },
         earnedPremiumForecastLogic: {
-            current_rate: '按当前日均满期率',
-            user_defined: `自定义满期率 (${assumptions.userDefinedEarnedPremiumRatio}%)`,
+            current_rate: '按当前满期率',
+            user_defined: '自定义分业务满期率',
         },
         expenseForecastLogic: {
             current_rate: '按当前费用率',
-            user_defined: `自定义费用率 (${assumptions.userDefinedExpenseRatio}%)`,
+            user_defined: '自定义分业务费用率',
         },
         lossForecastLogic: {
             current_rate: '按当前赔付率',
-            user_defined: `自定义赔付率 (${assumptions.userDefinedLossRatio}%)`,
+            user_defined: '自定义分业务赔付率',
         }
     };
 
@@ -56,15 +56,15 @@ export const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: Forec
                     </div>
                      <div className="space-y-1">
                         <p className="font-semibold text-muted-foreground">满期保费预测</p>
-                        <p className="font-bold">{logicMap.earnedPremiumForecastLogic[assumptions.earnedPremiumForecastLogic]}</p>
+                        <p className="font-bold">{assumptions.earnedPremiumForecastLogic ? logicMap.earnedPremiumForecastLogic[assumptions.earnedPremiumForecastLogic] : '未设定'}</p>
                     </div>
                      <div className="space-y-1">
                         <p className="font-semibold text-muted-foreground">费用预测</p>
-                        <p className="font-bold">{logicMap.expenseForecastLogic[assumptions.expenseForecastLogic]}</p>
+                        <p className="font-bold">{assumptions.expenseForecastLogic ? logicMap.expenseForecastLogic[assumptions.expenseForecastLogic] : '未设定'}</p>
                     </div>
                      <div className="space-y-1">
                         <p className="font-semibold text-muted-foreground">赔付预测</p>
-                        <p className="font-bold">{logicMap.lossForecastLogic[assumptions.lossForecastLogic]}</p>
+                        <p className="font-bold">{assumptions.lossForecastLogic ? logicMap.lossForecastLogic[assumptions.lossForecastLogic] : '未设定'}</p>
                     </div>
                 </div>
             </CardContent>

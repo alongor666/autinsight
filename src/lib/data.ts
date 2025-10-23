@@ -21,8 +21,11 @@ export const calculateKpis = (
   
   const expense_amount = p.expense_amount_raw / 10000; // From Yuan to Wan Yuan
   
-  // Authoritative calculation for expense_ratio
-  const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
+  // Authoritative calculation for expense_ratio - ALWAYS recalculate for aggregates
+  let expense_ratio = p.expense_ratio;
+  if (data.business_type === '车险整体') {
+      expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
+  }
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
   const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
@@ -208,7 +211,7 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
   const totalWeightedIndex = data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0);
   const avg_commercial_index = safeDivide(totalWeightedIndex, totals.premium_written);
   
-  // expense_ratio is NOT calculated here. It will be authoritatively calculated in `calculateKpis`.
+  // Do NOT calculate expense_ratio here. It will be authoritatively calculated in `calculateKpis`.
   const expense_ratio = 0;
 
   return {
