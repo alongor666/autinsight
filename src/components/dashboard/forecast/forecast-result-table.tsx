@@ -13,8 +13,8 @@ import { ArrowUpDown, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-const FORECAST_COLUMNS: KpiKey[] = [
-    'business_type' as KpiKey, 'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'loss_ratio', 
+const FORECAST_COLUMNS: (KpiKey | 'business_type')[] = [
+    'business_type', 'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'loss_ratio', 
     'expense_ratio', 'premium_written', 'marginal_contribution_amount', 'expense_amount', 'total_loss_amount'
 ];
 
@@ -69,9 +69,9 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
         return sortedData.map((row: ProcessedBusinessData) => (
             <TableRow key={row.businessType}>
                 {FORECAST_COLUMNS.map((key) => {
-                    if (!key || (key !== 'business_type' && !KPIS[key])) return null;
+                    if (key !== 'business_type' && !KPIS[key]) return null;
                     
-                    const kpiDef = (key !== 'businessType') && KPIS[key as KpiKey];
+                    const kpiDef = (key !== 'business_type') ? KPIS[key as KpiKey] : null;
                     let colorStyle = {};
                     if(kpiDef) {
                         if (['loss_ratio', 'expense_ratio', 'variable_cost_ratio'].includes(key)) {
@@ -85,18 +85,18 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
                         }
                     }
                     
-                    const value = key === 'businessType' ? row.businessType : row.kpis[key as keyof typeof row.kpis];
+                    const value = key === 'business_type' ? row.businessType : row.kpis[key as keyof typeof row.kpis];
 
                     return (
                         <TableCell
                             key={key}
                             style={colorStyle}
                             className={cn(
-                                key !== 'businessType' ? 'text-right' : `font-semibold pl-4`,
+                                key !== 'business_type' ? 'text-right' : `font-semibold pl-4`,
                                 key === 'business_type' && 'sticky left-0 z-10 bg-background',
                             )}
                         >
-                            {key === 'businessType' ? String(value) : formatKpiValue(value as number, key as KpiKey)}
+                            {key === 'business_type' ? String(value) : formatKpiValue(value as number, key as KpiKey)}
                         </TableCell>
                     );
                 })}
@@ -119,7 +119,7 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
                         <TableHeader className="sticky top-0 bg-background z-20">
                             <TableRow>
                                 {FORECAST_COLUMNS.map(key => (
-                                    <TableHead key={key} className={cn(key !== 'businessType' ? 'text-right' : 'font-semibold', key === 'business_type' && 'sticky left-0 z-30 bg-background')}>
+                                    <TableHead key={key} className={cn(key !== 'business_type' ? 'text-right' : 'font-semibold', key === 'business_type' && 'sticky left-0 z-30 bg-background')}>
                                         <Button variant="ghost" onClick={() => requestSort(key as KpiKey | 'businessType')} className="px-2">
                                             {key === 'business_type' ? '业务类型' : KPIS[key as keyof typeof KPIS]?.shortName || key}
                                             <ArrowUpDown className="ml-2 h-3 w-3" />
