@@ -121,9 +121,8 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             // FORECAST new absolute values
             const forecastPremiumEarned = forecastPremiumWritten * (finalEarnedPremiumRatio / 100);
             
-            // ** CORE FIX **: Calculate the correct forecastExpenseAmountRaw in '元'
-            const forecastExpenseAmountInWanyuan = forecastPremiumWritten * (finalExpenseRatio / 100);
-            const forecastExpenseAmountRaw = forecastExpenseAmountInWanyuan * 10000; // Convert '万元' to '元'
+            // ** CORE FIX **: Calculate the correct forecastExpenseAmountRaw in '万元'
+            const forecastExpenseAmountRaw = forecastPremiumWritten * (finalExpenseRatio / 100);
 
             const forecastTotalLossAmount = forecastPremiumEarned * (finalLossRatio / 100);
             const forecastPolicyCount = safeDivide(forecastPremiumWritten * 10000, lockedAvgPremiumPerPolicy);
