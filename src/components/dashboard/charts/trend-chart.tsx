@@ -70,6 +70,8 @@ const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
 
         return <circle cx={cx} cy={cy} r={3} fill={stroke} />;
     };
+    
+    const yAxisDomain = isRatioOrAverage ? ['dataMin', (dataMax: number) => dataMax * 1.01] : [0, (dataMax: number) => dataMax * 1.01];
 
     return (
         <div className="h-[400px]">
@@ -80,7 +82,7 @@ const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
                         tickFormatter={(v) => formatKpiValue(v, kpi, true)}
                         tick={{ fontSize: 12 }}
                         axisLine={false}
-                        domain={[0, (dataMax: number) => dataMax * 1.01]}
+                        domain={yAxisDomain}
                     />
                     <Tooltip content={<CustomTooltip primaryKpi={kpi} showExtraKpis={false} />} />
                     <Legend />
