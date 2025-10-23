@@ -21,15 +21,18 @@ export const calculateKpis = (
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
   const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
-  // **费用额计算**: 优先使用 raw 字段，并转换为“万元”
-  const expense_amount = p.expense_amount_raw ? p.expense_amount_raw / 10000 : p.premium_written * (p.expense_ratio / 100);
+  
+  // **核心修复**: 统一费用率计算逻辑，使其成为唯一权威
+  const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
+  const expense_amount = p.expense_amount_raw / 10000;
+  
   const loss_ratio = safeDivide(p.total_loss_amount, p.premium_earned) * 100;
   const avg_loss_per_case = safeDivide(p.total_loss_amount * 10000, p.claim_count);
   
   const effectivePoliciesForFreq = policy_count * (premium_earned_ratio / 100);
   const claim_frequency = safeDivide(p.claim_count, effectivePoliciesForFreq) * 100;
   
-  const variable_cost_ratio = loss_ratio + p.expense_ratio;
+  const variable_cost_ratio = loss_ratio + expense_ratio;
   const marginal_contribution_ratio = 100 - variable_cost_ratio;
   const marginal_contribution_amount = p.premium_earned * (marginal_contribution_ratio / 100);
   const avg_marginal_contribution_per_policy = safeDivide(marginal_contribution_amount * 10000, policy_count);
@@ -64,7 +67,7 @@ export const calculateKpis = (
     avg_premium_per_policy: p.avg_premium_per_policy,
     policy_count,
     premium_earned_ratio,
-    expense_ratio: p.expense_ratio,
+    expense_ratio,
     loss_ratio,
     avg_loss_per_case,
     claim_frequency,
@@ -206,9 +209,6 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
   const total_policy_count = data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0);
   const avg_premium_per_policy = safeDivide(total.premium_written * 10000, total_policy_count);
   
-  // **核心修复**: 聚合费用率必须基于总费用(元)和总保费(元)重新计算
-  const expense_ratio = safeDivide(total.expense_amount_raw, total.premium_written * 10000) * 100;
-  
   const totalWeightedIndex = data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0);
   const avg_commercial_index = safeDivide(totalWeightedIndex, total.premium_written);
 
@@ -222,9 +222,9 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     claim_count: total.claim_count,
     expense_amount_raw: total.expense_amount_raw,
     avg_premium_per_policy,
-    expense_ratio,
     avg_commercial_index,
-    // These are calculated later, so default values are fine.
+    // These are placeholders. They will be correctly calculated in `calculateKpis`
+    expense_ratio: 0,
     claim_frequency: 0, 
     loss_ratio: 0, 
     variable_cost_ratio: 0, 
@@ -237,7 +237,8 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
     for (const key in current) {
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
-        // Only subtract absolute values. Ratios/Averages will be recalculated.
+        
+        // **CORE FIX**: Now correctly diffs raw expense amount as well.
         if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count' || kpiKey === 'expense_amount_raw')) {
              popKpis[kpiKey] = (current[kpiKey] || 0) - (previous ? (previous[kpiKey] || 0) : 0);
         } else {
@@ -247,6 +248,7 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
     }
     // PoP policy count MUST be calculated by subtracting, as avg_premium can change.
     popKpis.policy_count = (current.policy_count || 0) - (previous ? (previous.policy_count || 0) : 0);
+    // Also diff the calculated expense_amount (in 万)
     popKpis.expense_amount = (current.expense_amount || 0) - (previous ? (previous.expense_amount || 0) : 0);
 
     return popKpis;
