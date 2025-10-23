@@ -84,7 +84,7 @@ graph TD
 - `total_loss_amount` (已报告赔款)
 - `expense_ratio` (费用率)
 - `avg_commercial_index` (商业险平均自主系数)
-- `expense_amount_raw` (原始费用额)
+- `expense_amount_raw` (原始费用额, **单位: 元**)
 
 **注意**: 应用将提供提示，指导用户上传符合预期格式的 CSV 文件，并在解析时进行必要的类型转换和数据清理。
 
@@ -145,7 +145,7 @@ graph TD
 - **F-REQ-06: 详细数据表 (Detailed Data Table)**: 见 [[docs/data-table.md]]
 - **F-REQ-07: AI辅助分析 (AI Analysis Helper)**: 升维为“**结构化诊断专家**”，通过“**5Why**”分析法，对恶化的核心指标进行**层层下钻**的根源分析，最终生成一份结构化的、可视的专业诊断报告。见 [[docs/ai-helper.md]]
 - **F-REQ-14: 专题分析 (Thematic Analysis)**: 将分析的维度从“单一KPI的好坏”提升到“特定业务主题的健康度诊断”。见 [[docs/thematic-analysis.md]]
-- **F-REQ-15: 经营预演 (Forecast Sandbox)**: (新增) 在“目标管理”页面下新增一个战略决策沙盘。该功能以最新业务快照为基准，允许用户通过配置“目标日期”、“总保费预测逻辑”和“保费分解逻辑”等假设，来动态推演未来任意日期的全套核心经营指标。
+- **F-REQ-15: 经营预演 (Forecast Sandbox)**: (已重构) 在“目标管理”页面下，提供一个分四步走的、可高度配置的战略决策沙盘。用户可通过设定签单保费、满期保费、费用和赔付的预演假设，动态推演未来任意考核节点（未来月份的最后一天）的全套核心经营指标，并在一个独立的、可排序的专属报告页面中查看结果。
 
 ### 7.4. 图表子模块
 - **F-REQ-08: 图表 - 趋势分析**: 见 [[docs/chart-trend.md]]
@@ -171,11 +171,11 @@ graph TD
 | **满期保费** | premium_earned | (数据源) | 万元 | 越高越好 |
 | **已报告赔款** | total_loss_amount | (数据源) | 万元 | 越低越好 |
 | **已报件数** | claim_count | (数据源) | 件 | 越低越好 |
-| **费用额** | expense_amount | `premium_written * (expense_ratio / 100)` | 万元 | 越低越好 |
+| **费用额** | expense_amount | **优先使用** `expense_amount_raw / 10000`，若无则使用 `premium_written * (expense_ratio / 100)` | 万元 | 越低越好 |
 | **单均保费** | avg_premium_per_policy | `(premium_written * 10000) / policy_count` | 元 | 越高越好 |
 | **保单件数** | policy_count | `(premium_written * 10000) / avg_premium_per_policy` | 件 | 越高越好 |
 | **满期率** | premium_earned_ratio | `(premium_earned / premium_written) * 100` | % | 越高越好 |
-| **费用率** | expense_ratio | `(Sum(business_data.expense_amount_raw) / premium_written) * 100` | % | 越低越好 |
+| **费用率** | expense_ratio | **聚合时**: `(Sum(expense_amount_raw) / Sum(premium_written * 10000)) * 100`。**单条**: (数据源) | % | 越低越好 |
 | **满期赔付率** | loss_ratio | `(total_loss_amount / premium_earned) * 100` | % | 越低越好 |
 | **案均赔款** | avg_loss_per_case | `(total_loss_amount * 10000) / claim_count` | 元 | 越低越好 |
 | **满期出险率** | claim_frequency | `(claim_count / (policy_count * (premium_earned_ratio / 100))) * 100` | % | 越低越好 |

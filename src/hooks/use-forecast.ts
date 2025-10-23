@@ -120,7 +120,10 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
 
             // FORECAST new absolute values
             const forecastPremiumEarned = forecastPremiumWritten * (finalEarnedPremiumRatio / 100);
+            
+            // **核心修复**: 使用预测的签单保费和最终费用率计算预测费用额
             const forecastExpenseAmount = forecastPremiumWritten * (finalExpenseRatio / 100);
+            
             const forecastTotalLossAmount = forecastPremiumEarned * (finalLossRatio / 100);
             const forecastPolicyCount = safeDivide(forecastPremiumWritten * 10000, lockedAvgPremiumPerPolicy);
             const forecastClaimCount = safeDivide(forecastPolicyCount * safeDivide(forecastPremiumEarned, forecastPremiumWritten) * lockedClaimFrequency, 100);
@@ -135,9 +138,10 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
                 premium_earned: forecastPremiumEarned,
                 claim_count: forecastClaimCount,
                 total_loss_amount: forecastTotalLossAmount,
-                expense_ratio: finalExpenseRatio, // Pass the final ratio, not the raw one
+                expense_ratio: finalExpenseRatio,
                 avg_commercial_index: baseKpis.avg_commercial_index,
-                expense_amount_raw: forecastExpenseAmount, // Use the calculated amount (in 10k units)
+                // **核心修复**: 传入预测的费用额（以“元”为单位）
+                expense_amount_raw: forecastExpenseAmount * 10000, 
             };
 
             const forecastKpis = calculateKpis(forecastRawData, forecastTotalPremium, activeTargets, initialTargets);
@@ -150,7 +154,7 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             business_type: fbt.businessType,
             period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`,
             period_label: `预演至 ${targetDate.toLocaleDateString()}`,
-            expense_amount_raw: fbt.kpis.expense_amount, // Use the correct 'expense_amount'
+            expense_amount_raw: fbt.kpis.expense_amount * 10000, // 从万元转回元
         } as unknown as RawBusinessData));
 
         const aggregatedForecastRaw = aggregateRawData(forecastSummaryRawData);
