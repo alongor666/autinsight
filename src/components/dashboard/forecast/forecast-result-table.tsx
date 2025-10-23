@@ -27,10 +27,16 @@ const formatValueForDisplay = (value: number | undefined | null, kpiId: KpiKey):
     if (!kpi) return String(value);
 
     const isRatio = kpi.type === 'ratio';
-    return new Intl.NumberFormat('zh-CN', {
-        maximumFractionDigits: isRatio ? 2 : 0,
-        minimumFractionDigits: isRatio ? 2 : 0,
-    }).format(value) + (isRatio ? '%' : '');
+    const isRate = kpi.unit === '%';
+
+    let options: Intl.NumberFormatOptions = {};
+    if (isRate) {
+        return value.toFixed(2) + '%';
+    }
+    
+    options.maximumFractionDigits = 0;
+    
+    return new Intl.NumberFormat('zh-CN', options).format(value);
 };
 
 
@@ -133,15 +139,37 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
 const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
     const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
-    const sortedData = useMemo(() => {
-        return [...data].sort((a, b) => (b.kpis[selectedKpi] as number) - (a.kpis[selectedKpi] as number));
+    const chartData = useMemo(() => {
+        const sorted = [...data].sort((a, b) => (b.kpis[selectedKpi] as number) - (a.kpis[selectedKpi] as number));
+        
+        if (sorted.length < 2) {
+            return sorted.map(d => ({ ...d, displayValue: d.kpis[selectedKpi] }));
+        }
+
+        const maxValue = sorted[0].kpis[selectedKpi] as number;
+        const secondMaxValue = sorted[1].kpis[selectedKpi] as number;
+        const cap = secondMaxValue * 2.2;
+
+        return sorted.map(d => {
+            const originalValue = d.kpis[selectedKpi] as number;
+            const displayValue = maxValue > cap && originalValue === maxValue ? cap : originalValue;
+            return {
+                ...d,
+                displayValue,
+            };
+        });
+
     }, [data, selectedKpi]);
 
-    const chartHeight = sortedData.length * 35 + 50;
+    const chartHeight = chartData.length * 35 + 50;
 
     return (
         <div className="space-y-4">
-             <div className="flex justify-end">
+             <div className="flex justify-between items-center">
+                <TabsList>
+                    <TabsTrigger value="table"><Table2 className="mr-2 h-4 w-4"/> 数据表</TabsTrigger>
+                    <TabsTrigger value="chart"><BarChartHorizontal className="mr-2 h-4 w-4"/> 条形图</TabsTrigger>
+                </TabsList>
                 <Select value={selectedKpi} onValueChange={(v) => setSelectedKpi(v as KpiKey)}>
                     <SelectTrigger className="w-48"><SelectValue placeholder="选择指标" /></SelectTrigger>
                     <SelectContent>{CHARTABLE_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}</SelectContent>
@@ -149,23 +177,22 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
             </div>
              <div style={{ height: `${chartHeight}px` }}>
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart layout="vertical" data={sortedData} margin={{ top: 5, right: 60, left: 10, bottom: 5 }}>
+                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 60, left: 10, bottom: 5 }}>
                         <XAxis type="number" hide />
                         <YAxis 
                             type="category" 
                             dataKey="businessType" 
                             width={150}
-                            tick={{ fontSize: 12, textAnchor: 'middle' }}
+                            tick={{ fontSize: 12, textAnchor: 'start' }}
                             axisLine={false} 
                             tickLine={false}
-                            className="text-center"
                         />
                         <Tooltip
                             cursor={{ fill: 'hsl(var(--muted))' }}
-                            formatter={(value: number) => [formatValueForDisplay(value, selectedKpi), KPIS[selectedKpi].name]}
+                            formatter={(value: number, name: string, props: any) => [formatValueForDisplay(props.payload.kpis[selectedKpi], selectedKpi), KPIS[selectedKpi].name]}
                         />
-                        <Bar dataKey={`kpis.${selectedKpi}`} radius={[0, 4, 4, 0]}>
-                            {sortedData.map((entry, index) => (
+                        <Bar dataKey='displayValue' radius={[0, 4, 4, 0]}>
+                            {chartData.map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
                             ))}
                             <LabelList 
@@ -194,7 +221,12 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
         const rows = result.byBusinessType.map(row => {
             return FORECAST_COLUMNS.map(key => {
                  const value = key === 'business_type' ? row.businessType : row.kpis[key as KpiKey];
-                 return typeof value === 'number' ? value.toFixed(2) : value;
+                 if (typeof value === 'number') {
+                     const kpi = KPIS[key as KpiKey];
+                     if (kpi && kpi.unit === '%') return value.toFixed(2);
+                     return Math.round(value);
+                 }
+                 return value;
             }).join('\t');
         }).join('\n');
         
@@ -235,13 +267,13 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="table" className="w-full">
-                    <div className="flex justify-end">
-                        <TabsList>
-                            <TabsTrigger value="table"><Table2 className="mr-2 h-4 w-4"/> 数据表</TabsTrigger>
-                            <TabsTrigger value="chart"><BarChartHorizontal className="mr-2 h-4 w-4"/> 条形图</TabsTrigger>
-                        </TabsList>
-                    </div>
-                    <TabsContent value="table" className="mt-4">
+                     <TabsContent value="table" className="mt-4">
+                         <div className="flex justify-end mb-4">
+                            <TabsList>
+                                <TabsTrigger value="table"><Table2 className="mr-2 h-4 w-4"/> 数据表</TabsTrigger>
+                                <TabsTrigger value="chart"><BarChartHorizontal className="mr-2 h-4 w-4"/> 条形图</TabsTrigger>
+                            </TabsList>
+                        </div>
                         <TableView data={result.byBusinessType} onCopy={handleCopyToClipboard} />
                     </TabsContent>
                     <TabsContent value="chart" className="mt-4">
