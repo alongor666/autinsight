@@ -77,12 +77,12 @@ graph TD
 - `period_id` (周期ID，例如 '2024-W26')
 - `period_label` (周期标签，例如 '2025年第26周')
 - `business_type` (业务类型，例如 '非营业客车新车')
-- `premium_written` (签单保费)
-- `avg_premium_per_policy` (单均保费)
-- `premium_earned` (满期保费)
-- `claim_count` (已报件数)
-- `total_loss_amount` (已报告赔款)
-- `expense_ratio` (费用率)
+- `premium_written` (签单保费, **单位: 万元**)
+- `avg_premium_per_policy` (单均保费, **单位: 元**)
+- `premium_earned` (满期保费, **单位: 万元**)
+- `claim_count` (已报件数, **单位: 件**)
+- `total_loss_amount` (已报告赔款, **单位: 万元**)
+- `expense_ratio` (费用率, **单位: %**, *注意: 此字段仅供参考，系统将重新计算*)
 - `avg_commercial_index` (商业险平均自主系数)
 - `expense_amount_raw` (原始费用额, **单位: 元**)
 
@@ -165,41 +165,42 @@ graph TD
 ## 9. 附录：核心指标字典 (KPI Dictionary)
 此字典定义所有核心业务指标的计算逻辑、单位和趋势判断。
 
-| 指标名称 | 英文ID | 定义/计算逻辑 (基于用户上传并解析后的数据) | 单位 | 升降趋势 |
+| 指标名称 | 英文ID | **权威定义/计算逻辑 (系统内唯一真理)** | 单位 | 升降趋势 |
 | :--- | :--- | :--- | :--- | :--- |
-| **签单保费** | premium_written | (数据源) | 万元 | 越高越好 |
-| **满期保费** | premium_earned | (数据源) | 万元 | 越高越好 |
-| **已报告赔款** | total_loss_amount | (数据源) | 万元 | 越低越好 |
-| **已报件数** | claim_count | (数据源) | 件 | 越低越好 |
-| **费用额** | expense_amount | **`expense_amount_raw / 10000`** | 万元 | 越低越好 |
-| **单均保费** | avg_premium_per_policy | `(premium_written * 10000) / policy_count` | 元 | 越高越好 |
-| **保单件数** | policy_count | `(premium_written * 10000) / avg_premium_per_policy` | 件 | 越高越好 |
-| **满期率** | premium_earned_ratio | `(premium_earned / premium_written) * 100` | % | 越高越好 |
-| **费用率** | expense_ratio | `(Sum(expense_amount_raw) / Sum(premium_written * 10000)) * 100` | % | 越低越好 |
-| **满期赔付率** | loss_ratio | `(total_loss_amount / premium_earned) * 100` | % | 越低越好 |
-| **案均赔款** | avg_loss_per_case | `(total_loss_amount * 10000) / claim_count` | 元 | 越低越好 |
-| **满期出险率** | claim_frequency | `(claim_count / (policy_count * (premium_earned_ratio / 100))) * 100` | % | 越低越好 |
-| **变动成本率** | variable_cost_ratio | `loss_ratio + expense_ratio` | % | 越低越好 |
-| **满期边贡率** | marginal_contribution_ratio | `100 - variable_cost_ratio` | % | 越高越好 |
-| **满期边贡额** | marginal_contribution_amount | `premium_earned * (marginal_contribution_ratio / 100)` | 万元 | 越高越好 |
-| **保费占比** | premium_share | `(当前业务范围premium_written / 全部业务premium_written) * 100` | % | 越高越好 |
-| **商业险平均自主系数** | avg_commercial_index | (数据源) | - | 越低越好 |
-| **保费时间进度达成率** | premium_time_progress_achievement_rate | **YTD模式**: `(年度保费达成率 / 年度时间进度) × 100` <br> **PoP模式**: `(当周签单保费 / (年度目标/52)) × 100` | % | 越高越好 |
-| **件数时间进度达成率** | policy_count_time_progress_achievement_rate | 计算逻辑同上，将保费替换为件数。 | % | 越高越好 |
-| ---- | ---- | **以下为计算上述核心进度指标的派生过程因子：** | | |
+| **签单保费** | premium_written | `(数据源)` | 万元 | 越高越好 |
+| **满期保费** | premium_earned | `(数据源)` | 万元 | 越高越好 |
+| **已报告赔款** | total_loss_amount | `(数据源)` | 万元 | 越低越好 |
+| **已报件数** | claim_count | `(数据源)` | 件 | 越低越好 |
+| **费用额** | expense_amount | **`(原始费用额_expense_amount_raw (元) / 10000)`** | **万元** | 越低越好 |
+| **费用率** | expense_ratio | **`(费用额 (万元) / 签单保费 (万元)) * 100`** | **%** | 越低越好 |
+| **单均保费** | avg_premium_per_policy | `(签单保费 (万元) * 10000) / 保单件数` | 元 | 越高越好 |
+| **保单件数** | policy_count | `(签单保费 (万元) * 10000) / 单均保费 (元)` | 件 | 越高越好 |
+| **单均费用** | avg_expense_per_policy | **`(费用额 (万元) * 10000) / 保单件数`** | **元** | 越低越好 |
+| **满期率** | premium_earned_ratio | `(满期保费 / 签单保费) * 100` | % | 越高越好 |
+| **满期赔付率** | loss_ratio | `(已报告赔款 / 满期保费) * 100` | % | 越低越好 |
+| **案均赔款** | avg_loss_per_case | `(已报告赔款 (万元) * 10000) / 已报件数` | 元 | 越低越好 |
+| **满期出险率** | claim_frequency | `(已报件数 / (保单件数 * 满期率)) * 100` | % | 越低越好 |
+| **变动成本率** | variable_cost_ratio | `满期赔付率 + 费用率` | % | 越低越好 |
+| **满期边贡率** | marginal_contribution_ratio | `100 - 变动成本率` | % | 越高越好 |
+| **满期边贡额** | marginal_contribution_amount | `满期保费 * (满期边贡率 / 100)` | 万元 | 越高越好 |
+| **单均边贡额**| avg_marginal_contribution_per_policy| `(满期边贡额(万元) * 10000) / 保单件数(件)` | 元 | 越高越好 |
+| **保费占比** | premium_share | `(当前业务范围保费 / 全部业务总保费) * 100` | % | 越高越好 |
+| **商业险平均自主系数** | avg_commercial_index | `(数据源)` | - | 越低越好 |
+| ---- | ---- | **以下为计算进度指标的派生过程因子：** | | |
+| **保费时间进度达成率** | premium_time_progress_achievement_rate | YTD模式: `(年度保费达成率 / 年度时间进度) × 100` | % | 越高越好 |
 | **年度保费目标** | annual_premium_target | (来自用户在`/targets`页面的设置) | 万元 | - |
-| **年度保费达成率** | premium_achievement_rate_ytd | `(YTD签单保费 / annual_premium_target) * 100` | % | 越高越好 |
-| **保费缺口** | premium_gap | YTD模式下: `(年度保费目标) - YTD签单保费` <br> PoP模式下: `(年度保费目标 * 时间进度%) - YTD签单保费` | 万元 | 越低越好 |
-| **年度时间进度** | time_progress | `(当前周期结束日对应的年内天数 / 365) * 100`，基于精确的周结束日计算。 | % | - |
+| **年度保费达成率** | premium_achievement_rate_ytd | `(YTD签单保费 / 年度保费目标) * 100` | % | 越高越好 |
+| **保费缺口** | premium_gap | YTD模式下: `年度保费目标 - YTD签单保费` | 万元 | 越低越好 |
+| **年度时间进度** | time_progress | `(当前周期结束日对应的年内天数 / 365) * 100` | % | - |
 
 ---
 
 ## 10. AI协作准则与要求
 1.  **互动语言**: 所有互动必须使用中文。
 2.  **角色定位**: 全球顶级的架构师、程序员、AI Prompt与Context工程师。
-3.  **任务执行**: 我必须严格按照上述要求完成所有任务。
+3.  **核心工作流**: **我必须严格遵循“先沟通澄清需求，再更新文档，最后实现代码”的核心工作流程。**
 4.  **知识获取**: 当现有知识不足时，我需要主动在顶尖、高质量的技术社区与论坛中，搜索并采纳最有效的方法。
-5.  **核心工作流**: 我将始终遵循“先思考，再规划，待您确认后，最后行动”的工作流程。
+5.  **任务执行**: 我必须严格按照上述要求完成所有任务。
 
 ---
 

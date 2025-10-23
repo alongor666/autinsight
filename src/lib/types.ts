@@ -2,7 +2,7 @@
 
 export type KpiKey = 
   | 'premium_written' | 'premium_earned' | 'total_loss_amount' | 'claim_count' 
-  /* | 'expense_amount' */ | 'avg_premium_per_policy' | 'policy_count' 
+  | 'expense_amount' | 'avg_premium_per_policy' | 'policy_count' 
   | 'premium_earned_ratio' | 'expense_ratio' | 'loss_ratio' | 'avg_loss_per_case' 
   | 'claim_frequency' | 'variable_cost_ratio' | 'marginal_contribution_ratio' 
   | 'marginal_contribution_amount' | 'premium_share' | 'avg_commercial_index'
@@ -51,16 +51,11 @@ export interface RawBusinessData {
   premium_written: number;
   avg_premium_per_policy: number;
   premium_earned: number;
-  // claim_frequency is no longer expected from raw data, it will be calculated
   claim_count: number;
-  avg_loss_per_case: number; // This is also calculated, but keeping it for now if source provides it
   total_loss_amount: number;
-  // loss_ratio is also calculated
-  expense_ratio: number;
-  // variable_cost_ratio is calculated
+  expense_ratio: number; // User-uploaded, for reference only. System will recalculate.
   avg_commercial_index: number;
-  expense_amount_raw: number;
-  totals_for_period?: string; // JSON string
+  expense_amount_raw: number; // The only source for expense, in Yuan.
 }
 
 export type KpiValues = {
