@@ -407,7 +407,11 @@ export const processTrendData = (
     let trendPeriods;
     if (count === 'all') {
         const year = endPeriodId.split('-W')[0];
-        trendPeriods = periods.filter(p => p.id.startsWith(year) && p.id !== `${year}-W01`).reverse();
+        // Get all periods for the year, and add the last period of the previous year for PoP calculation
+        const yearPeriods = periods.filter(p => p.id.startsWith(year));
+        const lastPeriodOfPrevYear = periods.find(p => p.id < `${year}-W01`);
+        const allRelevantPeriods = lastPeriodOfPrevYear ? [lastPeriodOfPrevYear, ...yearPeriods] : yearPeriods;
+        trendPeriods = allRelevantPeriods.reverse(); // from oldest to newest
     } else {
         trendPeriods = periods.slice(endIdx, endIdx + count + 1).reverse();
     }
@@ -418,7 +422,7 @@ export const processTrendData = (
         getProcessedPeriodData(allRawData, period.id, businessTypeFilter, selectedBusinessTypes, premiumTargetState)
     );
 
-    return ytdData.slice(1).map((currentYtd, index) => {
+    const trendResult = ytdData.slice(1).map((currentYtd, index) => {
         const previousYtd = ytdData[index];
         if (!previousYtd) return null;
         const popSummary = calculateAbsolutePop(currentYtd, previousYtd, premiumTargetState);
@@ -434,6 +438,13 @@ export const processTrendData = (
             vcr: popSummary.kpis.variable_cost_ratio, 
         };
     }).filter(Boolean) as TrendData[];
+
+    if (count === 'all') {
+        // For full year, remove the first week if it exists as we can't calculate PoP for it within the year view.
+        return trendResult.filter(d => !d.periodId.endsWith('-W01'));
+    }
+    
+    return trendResult;
 };
 
 
