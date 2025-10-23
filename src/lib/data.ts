@@ -19,11 +19,12 @@ export const calculateKpis = (
   const annualPremiumTarget = premiumTarget[data.business_type] || 0;
   const initialAnnualPremiumTarget = initialPremiumTarget[data.business_type] || 0;
   
+  // --- CORE FIX: Expense KPIs are now the single source of truth ---
+  const expense_amount = p.expense_amount_raw / 10000; // From Yuan to Wan Yuan
+  const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
+  
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
   const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
-  
-  const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
-  const expense_amount = p.expense_amount_raw / 10000;
   
   const loss_ratio = safeDivide(p.total_loss_amount, p.premium_earned) * 100;
   const avg_loss_per_case = safeDivide(p.total_loss_amount * 10000, p.claim_count);
@@ -39,19 +40,15 @@ export const calculateKpis = (
   const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
   const avg_expense_per_policy = safeDivide(expense_amount * 10000, policy_count);
 
-  // For YTD mode (Mode A)
   const time_progress = calculateTimeProgress(p.period_id);
   
-  // Adjusted Target KPIs
   const premium_achievement_rate_ytd = safeDivide(p.premium_written, annualPremiumTarget) * 100;
   const premium_time_progress_achievement_rate = safeDivide(premium_achievement_rate_ytd, time_progress) * 100;
   const premium_gap = annualPremiumTarget - p.premium_written;
 
-  // Initial Target KPIs
   const initial_premium_achievement_rate_ytd = safeDivide(p.premium_written, initialAnnualPremiumTarget) * 100;
   const initial_premium_gap = initialAnnualPremiumTarget - p.premium_written;
 
-  // Use the business line's own avg_premium_per_policy for this calculation, as it's self-contained.
   const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, p.avg_premium_per_policy);
   const policy_count_achievement_rate_ytd = safeDivide(policy_count, annual_policy_count_target) * 100;
   const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
@@ -88,8 +85,8 @@ export const calculateKpis = (
     initial_annual_premium_target: initialAnnualPremiumTarget,
     initial_premium_achievement_rate_ytd,
     initial_premium_gap,
-    latest_week_policy_count: 0, // This is a placeholder, calculated in PoP
-    latest_week_avg_premium: 0, // This is a placeholder, calculated in PoP
+    latest_week_policy_count: 0,
+    latest_week_avg_premium: 0,
     expense_amount_raw: p.expense_amount_raw,
   };
 };
@@ -113,13 +110,15 @@ const recalculateAllKpisFromPopTotals = (
     const annualPremiumTarget = premiumTargets[businessType] || 0;
     const initialAnnualPremiumTarget = initialPremiumTargets[businessType] || 0;
     
+    // --- CORE FIX: Recalculate PoP ratios from their base absolute values ---
+    const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
     const avg_premium_per_policy = safeDivide(p.premium_written * 10000, p.policy_count);
     const avg_loss_per_case = safeDivide(p.total_loss_amount * 10000, p.claim_count);
     const avg_expense_per_policy = safeDivide(p.expense_amount * 10000, p.policy_count);
     
     const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
     const loss_ratio = safeDivide(p.total_loss_amount, p.premium_earned) * 100;
-    const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
+    
     const effectivePoliciesForFreq = p.policy_count * (premium_earned_ratio / 100);
     const claim_frequency = safeDivide(p.claim_count, effectivePoliciesForFreq) * 100;
 
@@ -131,17 +130,14 @@ const recalculateAllKpisFromPopTotals = (
     
     const time_progress = calculateTimeProgress(periodId);
 
-    // For PoP mode (Mode B)
     const weeklyPlan = safeDivide(annualPremiumTarget, 52);
     const premium_time_progress_achievement_rate = safeDivide(p.premium_written, weeklyPlan) * 100;
     const premium_achievement_rate_ytd = safeDivide(ytdTotals.premium_written, annualPremiumTarget) * 100;
     const premium_gap = (annualPremiumTarget * (time_progress / 100)) - ytdTotals.premium_written;
 
-    // Initial Target PoP
     const initial_premium_achievement_rate_ytd = safeDivide(ytdTotals.premium_written, initialAnnualPremiumTarget) * 100;
     const initial_premium_gap = (initialAnnualPremiumTarget * (time_progress / 100)) - ytdTotals.premium_written;
 
-    // CRITICAL FIX: Use the recalculated avg_premium_per_policy for this PoP scope, not the YTD one.
     const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, avg_premium_per_policy);
     const weeklyPolicyPlan = safeDivide(annual_policy_count_target, 52);
     const policy_count_time_progress_achievement_rate = safeDivide(p.policy_count, weeklyPolicyPlan) * 100;
@@ -196,7 +192,8 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     return { ...zeroData, period_id: '', period_label: '汇总', business_type: '车险整体'} as RawBusinessData;
   }
 
-  const total = data.reduce((acc, item) => {
+  // --- CORE FIX: Purify this function to only aggregate raw, absolute values ---
+  const totals = data.reduce((acc, item) => {
     acc.premium_written += (item.premium_written || 0);
     acc.premium_earned += (item.premium_earned || 0);
     acc.total_loss_amount += (item.total_loss_amount || 0);
@@ -205,28 +202,25 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     return acc;
   }, { premium_written: 0, premium_earned: 0, total_loss_amount: 0, claim_count: 0, expense_amount_raw: 0 });
 
+  // Weighted average for avg_premium_per_policy
   const total_policy_count = data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0);
-  const avg_premium_per_policy = safeDivide(total.premium_written * 10000, total_policy_count);
+  const avg_premium_per_policy = safeDivide(totals.premium_written * 10000, total_policy_count);
   
+  // Weighted average for avg_commercial_index
   const totalWeightedIndex = data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0);
-  const avg_commercial_index = safeDivide(totalWeightedIndex, total.premium_written);
-  
-  // **CORE FIX**: Now correctly calculates the aggregated expense_ratio.
-  const expense_ratio = safeDivide(total.expense_amount_raw, total.premium_written * 10000) * 100;
+  const avg_commercial_index = safeDivide(totalWeightedIndex, totals.premium_written);
 
+  // Return a RawBusinessData-like object. Ratios are NOT calculated here.
+  // They will be calculated authoritatively in `calculateKpis`.
   return {
     period_id: data[0].period_id,
     period_label: data[0].period_label,
     business_type: '车险整体',
-    premium_written: total.premium_written,
-    premium_earned: total.premium_earned,
-    total_loss_amount: total.total_loss_amount,
-    claim_count: total.claim_count,
-    expense_amount_raw: total.expense_amount_raw,
+    ...totals,
     avg_premium_per_policy,
     avg_commercial_index,
-    expense_ratio,
-    // These are just placeholders as they are not used in aggregate before calculateKpis
+    // --- Pass placeholder values for fields that are calculated later ---
+    expense_ratio: 0, 
     claim_frequency: 0, 
     loss_ratio: 0, 
     variable_cost_ratio: 0, 
@@ -240,6 +234,7 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
         
+        // --- CORE FIX: Also calculate diff for expense_amount_raw ---
         if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count' || kpiKey === 'expense_amount_raw')) {
              popKpis[kpiKey] = (current[kpiKey] || 0) - (previous ? (previous[kpiKey] || 0) : 0);
         } else {
@@ -247,6 +242,7 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
             popKpis[kpiKey] = current[kpiKey];
         }
     }
+    // Manually calculate diff for calculated absolute values
     popKpis.policy_count = (current.policy_count || 0) - (previous ? (previous.policy_count || 0) : 0);
     popKpis.expense_amount = (current.expense_amount || 0) - (previous ? (previous.expense_amount || 0) : 0);
 
@@ -390,7 +386,6 @@ export const processDashboardData = (
     
     const prev2PeriodId = periods[currentIdx + 2]?.id;
 
-    // Boundary condition: If there's not enough data for PoP comparison, return an empty summary for comparison
     if (!prev2PeriodId) {
        const emptyKpis = Object.fromEntries(Object.keys(currentPopSummary.kpis).map(k => [k, 0])) as KpiValues;
        const emptySummary = { ...currentPopSummary, kpis: emptyKpis, byBusinessType: [] };
@@ -434,12 +429,12 @@ export const processTrendData = (
 
     return ytdData.slice(1).map((currentYtd, index) => {
         const previousYtd = ytdData[index];
-        if (!previousYtd) return null; // Add a guard for safety
+        if (!previousYtd) return null;
         const popSummary = calculateAbsolutePop(currentYtd, previousYtd, premiumTargetState);
         
         return {
             periodId: currentYtd.periodId,
-            periodLabel: currentYtd.periodId.replace(/20\\d{2}-W/, 'W'),
+            periodLabel: currentYtd.periodId.replace(/20\d{2}-W/, 'W'),
             endDate: getEndDateFromPeriodId(currentYtd.periodId),
             ytd_kpis: currentYtd.kpis,
             pop_kpis: popSummary.kpis,
@@ -595,11 +590,9 @@ export const getEndDateFromPeriodId = (periodId: string): string => {
       const firstDayOfYear = new Date(Date.UTC(year, 0, 1));
       const dayOfWeek = firstDayOfYear.getUTCDay(); // 0 for Sunday, 1 for Monday, ..., 6 for Saturday
 
-      // This logic calculates the date of the Sunday of the given week.
       const date = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
       date.setUTCDate(date.getUTCDate() - date.getUTCDay() + 7);
       
-      // If the calculated date rolls over to the next year, cap it at Dec 31 of the target year.
       if (date.getUTCFullYear() > year) {
           return new Date(Date.UTC(year, 11, 31)).toISOString().split('T')[0];
       }
