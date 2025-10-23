@@ -11,6 +11,7 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
   total_loss_amount: { id: 'total_loss_amount', name: '已报告赔款', shortName: '已报告赔款', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '已发生的赔款总额。' },
   claim_count: { id: 'claim_count', name: '赔案件数', shortName: '赔案件数', unit: '件', type: 'count', positiveChangeIs: 'decrease', description: '已报案的案件数量。' },
   expense_amount: { id: 'expense_amount', name: '费用额', shortName: '费用额', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '签单保费乘以费用率。' },
+  expense_amount_raw: { id: 'expense_amount_raw', name: '原始费用额', shortName: '原始费用额', unit: '元', type: 'amount', positiveChangeIs: 'decrease', description: '从源数据获取的以“元”为单位的费用总额。' },
   avg_premium_per_policy: { id: 'avg_premium_per_policy', name: '单均保费', shortName: '单均保费', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '每张保单的平均保费。' },
   policy_count: { id: 'policy_count', name: '保单件数', shortName: '保单件数', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '承保的保单总数量。' },
   premium_earned_ratio: { id: 'premium_earned_ratio', name: '满期率', shortName: '满期率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '满期保费占签单保费的比例。' },

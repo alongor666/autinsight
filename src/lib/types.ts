@@ -7,7 +7,7 @@ export type KpiKey =
   | 'claim_frequency' | 'variable_cost_ratio' | 'marginal_contribution_ratio' 
   | 'marginal_contribution_amount' | 'premium_share' | 'avg_commercial_index'
   | 'avg_expense_per_policy'
-  
+  | 'expense_amount_raw'
   // 新增单均边贡额
   | 'avg_marginal_contribution_per_policy'
 

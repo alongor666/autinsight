@@ -88,6 +88,7 @@ export const calculateKpis = (
     initial_premium_gap,
     latest_week_policy_count: 0, // This is a placeholder, calculated in PoP
     latest_week_avg_premium: 0, // This is a placeholder, calculated in PoP
+    expense_amount_raw: p.expense_amount_raw,
   };
 };
 
@@ -116,7 +117,8 @@ const recalculateAllKpisFromPopTotals = (
     
     const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
     const loss_ratio = safeDivide(p.total_loss_amount, p.premium_earned) * 100;
-    const expense_ratio = safeDivide(p.expense_amount, p.premium_written) * 100;
+    // **核心修复**：当周费用率必须基于当周发生额重新计算
+    const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
     const effectivePoliciesForFreq = p.policy_count * (premium_earned_ratio / 100);
     const claim_frequency = safeDivide(p.claim_count, effectivePoliciesForFreq) * 100;
 
@@ -204,7 +206,8 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
 
   const total_policy_count = data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0);
   const avg_premium_per_policy = safeDivide(total.premium_written * 10000, total_policy_count);
-  const expense_ratio = safeDivide(total.expense_amount_raw, total.premium_written) * 100;
+  // **核心修复**: 聚合费用率必须基于总费用(元)和总保费(元)重新计算
+  const expense_ratio = safeDivide(total.expense_amount_raw, total.premium_written * 10000) * 100;
   
   // Correctly calculate weighted average for avg_commercial_index
   const totalWeightedIndex = data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0);
@@ -236,7 +239,7 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
         // Only subtract absolute values. Ratios/Averages will be recalculated.
-        if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count')) {
+        if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count' || kpiKey === 'expense_amount_raw')) {
              popKpis[kpiKey] = (current[kpiKey] || 0) - (previous ? (previous[kpiKey] || 0) : 0);
         } else {
             // Carry over YTD value for non-absolute kpis, they will be recalculated.
