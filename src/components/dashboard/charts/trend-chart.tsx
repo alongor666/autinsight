@@ -72,11 +72,11 @@ const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
     };
     
     const yAxisDomain = useMemo(() => {
-        if (isRatioOrAverage) {
-            return ['dataMin', (dataMax: number) => dataMax * 1.01];
-        }
+        // Scrapping the poison: Ratio and Index types are no longer selectable.
+        // Logic for amount and count should always start from 0.
+        // Averages might not start from 0 if it obscures the trend, but for now we enforce 0.
         return [0, 'dataMax'];
-    }, [isRatioOrAverage]);
+    }, []);
 
 
     return (

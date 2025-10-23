@@ -1,3 +1,4 @@
+
 // src/components/dashboard/charts/charts-section.tsx
 "use client";
 
@@ -52,7 +53,7 @@ export default function ChartsSection() {
                 return (
                      <Select value={trendKpi} onValueChange={(v) => setTrendKpi(v as KpiKey)}>
                         <SelectTrigger className="w-48"><SelectValue placeholder="选择指标" /></SelectTrigger>
-                        <SelectContent>{Object.values(KPIS).filter(k=>k.id !== 'avg_commercial_index').map(k => <SelectItem key={k.id} value={k.id}>{k.name}</SelectItem>)}</SelectContent>
+                        <SelectContent>{Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count' || k.type === 'average').map(k => <SelectItem key={k.id} value={k.id}>{k.name}</SelectItem>)}</SelectContent>
                     </Select>
                 );
             case 'contribution':
