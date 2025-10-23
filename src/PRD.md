@@ -171,11 +171,11 @@ graph TD
 | **满期保费** | premium_earned | (数据源) | 万元 | 越高越好 |
 | **已报告赔款** | total_loss_amount | (数据源) | 万元 | 越低越好 |
 | **已报件数** | claim_count | (数据源) | 件 | 越低越好 |
-| **费用额** | expense_amount | **优先使用** `expense_amount_raw / 10000`，若无则使用 `premium_written * (expense_ratio / 100)` | 万元 | 越低越好 |
+| **费用额** | expense_amount | **`expense_amount_raw / 10000`** | 万元 | 越低越好 |
 | **单均保费** | avg_premium_per_policy | `(premium_written * 10000) / policy_count` | 元 | 越高越好 |
 | **保单件数** | policy_count | `(premium_written * 10000) / avg_premium_per_policy` | 件 | 越高越好 |
 | **满期率** | premium_earned_ratio | `(premium_earned / premium_written) * 100` | % | 越高越好 |
-| **费用率** | expense_ratio | **聚合时**: `(Sum(expense_amount_raw) / Sum(premium_written * 10000)) * 100`。**单条**: (数据源) | % | 越低越好 |
+| **费用率** | expense_ratio | `(Sum(expense_amount_raw) / Sum(premium_written * 10000)) * 100` | % | 越低越好 |
 | **满期赔付率** | loss_ratio | `(total_loss_amount / premium_earned) * 100` | % | 越低越好 |
 | **案均赔款** | avg_loss_per_case | `(total_loss_amount * 10000) / claim_count` | 元 | 越低越好 |
 | **满期出险率** | claim_frequency | `(claim_count / (policy_count * (premium_earned_ratio / 100))) * 100` | % | 越低越好 |

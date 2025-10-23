@@ -85,7 +85,7 @@ export const calculateKpis = (
     initial_premium_gap,
     latest_week_policy_count: 0,
     latest_week_avg_premium: 0,
-    expense_amount_raw: p.expense_amount_raw,
+    expense_amount_raw: p.expense_amount_raw, // This now correctly passes the raw value in 元
   };
 };
 
@@ -404,22 +404,19 @@ export const processTrendData = (
         const year = endPeriodId.split('-W')[0];
         // Get all periods for the year, and add the last period of the previous year for PoP calculation
         const yearPeriods = periods.filter(p => p.id.startsWith(year));
-        const lastPeriodOfPrevYearIndex = periods.findIndex(p => p.id < `${year}-W01`);
         
-        const allRelevantPeriods = lastPeriodOfPrevYearIndex !== -1 ? 
-            periods.slice(lastPeriodOfPrevYearIndex, yearPeriods.length + lastPeriodOfPrevYearIndex + 1) : 
-            yearPeriods;
-
-        trendPeriods = allRelevantPeriods.filter(p => p.id.startsWith(year) || p.id.startsWith(String(parseInt(year, 10) - 1))).reverse();
-
-        if (trendPeriods.length > 0 && !trendPeriods[0].id.startsWith(String(parseInt(year, 10) - 1))) {
-            const firstWeek = trendPeriods[0];
-            const firstWeekIdx = periods.findIndex(p => p.id === firstWeek.id);
-            const prevWeek = periods[firstWeekIdx + 1];
-            if(prevWeek) {
-                trendPeriods.unshift(prevWeek);
-            }
+        let allRelevantPeriods;
+        // Find the index of the first period of the year
+        const firstPeriodOfYearIndex = periods.findIndex(p => p.id === yearPeriods[yearPeriods.length - 1].id);
+        
+        // If there's a period before the first one of the year, include it
+        const periodBeforeFirst = periods[firstPeriodOfYearIndex + 1];
+        if (periodBeforeFirst) {
+            allRelevantPeriods = periods.slice(endIdx, firstPeriodOfYearIndex + 2).reverse();
+        } else {
+             allRelevantPeriods = periods.slice(endIdx, firstPeriodOfYearIndex + 1).reverse();
         }
+        trendPeriods = allRelevantPeriods;
     } else {
         trendPeriods = periods.slice(endIdx, endIdx + count + 1).reverse();
     }
