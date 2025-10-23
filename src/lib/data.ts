@@ -19,10 +19,9 @@ export const calculateKpis = (
   const annualPremiumTarget = premiumTarget[data.business_type] || 0;
   const initialAnnualPremiumTarget = initialPremiumTarget[data.business_type] || 0;
   
-  // --- FINAL FIX: `expense_amount` is ALWAYS derived from raw amount. ---
   const expense_amount = p.expense_amount_raw / 10000; // From Yuan to Wan Yuan
-
-  // --- FINAL FIX: `expense_ratio` is ALWAYS recalculated from the most basic inputs. ---
+  
+  // Authoritative calculation for expense_ratio
   const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
@@ -194,7 +193,6 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     return { ...zeroData, period_id: '', period_label: '汇总', business_type: '车险整体'} as RawBusinessData;
   }
 
-  // --- FINAL FIX: Purify this function to only aggregate raw, absolute values ---
   const totals = data.reduce((acc, item) => {
     acc.premium_written += (item.premium_written || 0);
     acc.premium_earned += (item.premium_earned || 0);
@@ -204,16 +202,15 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     return acc;
   }, { premium_written: 0, premium_earned: 0, total_loss_amount: 0, claim_count: 0, expense_amount_raw: 0 });
 
-  // Weighted average for avg_premium_per_policy
   const total_policy_count = data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0);
   const avg_premium_per_policy = safeDivide(totals.premium_written * 10000, total_policy_count);
   
-  // Weighted average for avg_commercial_index
   const totalWeightedIndex = data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0);
   const avg_commercial_index = safeDivide(totalWeightedIndex, totals.premium_written);
+  
+  // expense_ratio is NOT calculated here. It will be authoritatively calculated in `calculateKpis`.
+  const expense_ratio = 0;
 
-  // Return a RawBusinessData-like object. Ratios are NOT calculated here.
-  // They will be calculated authoritatively in `calculateKpis`.
   return {
     period_id: data[0].period_id,
     period_label: data[0].period_label,
@@ -221,7 +218,7 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     ...totals,
     avg_premium_per_policy,
     avg_commercial_index,
-    expense_ratio: 0, // Pass placeholder, it will be authoritatively recalculated
+    expense_ratio,
   };
 };
 
@@ -231,15 +228,12 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
         
-        // --- FINAL FIX: Also calculate diff for expense_amount_raw ---
         if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count' || kpiKey === 'expense_amount_raw')) {
              popKpis[kpiKey] = (current[kpiKey] || 0) - (previous ? (previous[kpiKey] || 0) : 0);
         } else {
-            // Carry over YTD value for non-absolute kpis, they will be recalculated.
             popKpis[kpiKey] = current[kpiKey];
         }
     }
-    // Manually calculate diff for calculated absolute values
     popKpis.policy_count = (current.policy_count || 0) - (previous ? (previous.policy_count || 0) : 0);
     popKpis.expense_amount = (current.expense_amount || 0) - (previous ? (previous.expense_amount || 0) : 0);
 

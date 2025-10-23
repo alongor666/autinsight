@@ -13,13 +13,10 @@ const getDefaultAssumptions = (): ForecastAssumptionsType => ({
     dailyPlatformPremium: 0,
     premiumBreakdownLogic: 'ytd_share',
     earnedPremiumForecastLogic: undefined,
-    userDefinedEarnedPremiumRatio: null,
-    userDefinedEarnedPremiumByBiz: {},
+    userDefinedEarnedByBiz: {},
     expenseForecastLogic: undefined,
-    userDefinedExpenseRatio: null,
     userDefinedExpenseByBiz: {},
     lossForecastLogic: undefined,
-    userDefinedLossRatio: null,
     userDefinedLossByBiz: {},
 });
 
