@@ -146,48 +146,12 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     )
 }
 
-const CustomBarLabel = (props: any) => {
-    const { x, y, width, height, value, index } = props;
-    // CRITICAL FIX: The data payload is directly on the props, not nested in `payload`
-    const businessType = props.businessType; 
-    
-    if (!businessType) return null;
-
-    // Position the label inside the bar, to the left
-    return (
-        <g>
-            <text x={x + 10} y={y + height / 2} dy={5} fill="hsl(var(--foreground))" textAnchor="start" className="text-xs font-semibold">
-                {businessType}
-            </text>
-        </g>
-    );
-};
-
-
 const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
     const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
     const chartData = useMemo(() => {
         if (!data || data.length === 0) return [];
-        const sorted = [...data].sort((a, b) => (b.kpis[selectedKpi] as number) - (a.kpis[selectedKpi] as number));
-        
-        if (sorted.length < 2) {
-            return sorted.map(d => ({ ...d, displayValue: d.kpis[selectedKpi] }));
-        }
-
-        const maxValue = sorted[0].kpis[selectedKpi] as number;
-        const secondMaxValue = sorted[1].kpis[selectedKpi] as number;
-        const cap = secondMaxValue > 0 ? secondMaxValue * 2.2 : maxValue;
-
-        return sorted.map(d => {
-            const originalValue = d.kpis[selectedKpi] as number;
-            const displayValue = maxValue > cap && originalValue === maxValue ? cap : originalValue;
-            return {
-                ...d,
-                displayValue,
-            };
-        });
-
+        return [...data].sort((a, b) => (b.kpis[selectedKpi] as number) - (a.kpis[selectedKpi] as number));
     }, [data, selectedKpi]);
 
     const chartHeight = chartData.length * 35 + 50;
@@ -206,22 +170,24 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
             </div>
              <div style={{ height: `${chartHeight}px` }}>
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 60, left: 20, bottom: 5 }}>
+                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 60, left: 10, bottom: 5 }}>
                         <XAxis type="number" hide />
                         <YAxis 
                             type="category" 
                             dataKey="businessType" 
-                            hide={true}
+                            width={120}
+                            tick={{ fontSize: 12, textAnchor: 'start' }} 
+                            axisLine={false} 
+                            tickLine={false}
                         />
                         <Tooltip
                             cursor={{ fill: 'hsl(var(--muted))' }}
                             formatter={(value: number, name: string, props: any) => [formatValueForDisplay(props.payload.kpis[selectedKpi], selectedKpi), KPIS[selectedKpi].name]}
                         />
-                        <Bar dataKey='displayValue' radius={[0, 4, 4, 0]}>
+                        <Bar dataKey={`kpis.${selectedKpi}`} radius={[0, 4, 4, 0]}>
                             {chartData.map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
                             ))}
-                             <LabelList dataKey="businessType" content={<CustomBarLabel />} />
                             <LabelList 
                                 dataKey={`kpis.${selectedKpi}`}
                                 position="right" 
