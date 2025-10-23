@@ -52,15 +52,19 @@ export default function DataTable() {
   const headers = useMemo(() => {
     const headerSet = new Set<KpiKey | 'businessType'>(['businessType']);
     
-    KPI_GRID_LAYOUT.forEach(key => headerSet.add(key));
+    KPI_GRID_LAYOUT.forEach(key => {
+        if(key) headerSet.add(key)
+    });
     
     // Ensure the dynamic KPI from the summary is also included if not already present
     if (processedData?.summary.dynamicKpiId) {
         headerSet.add(processedData.summary.dynamicKpiId);
     }
     
-    // **KEY ENHANCEMENT**: Always include avg_premium_per_policy
+    // **KEY ENHANCEMENT**: Always include avg_premium_per_policy and expense_amount
     headerSet.add('avg_premium_per_policy');
+    headerSet.add('expense_amount');
+
 
     return Array.from(headerSet);
   }, [processedData?.summary.dynamicKpiId]);
@@ -82,7 +86,7 @@ export default function DataTable() {
                       return (
                         <TableHead key={key} className={key !== 'businessType' ? 'text-right' : 'sticky left-0 bg-background'}>
                             <Button variant="ghost" onClick={() => requestSort(key)} className="px-2">
-                                {key === 'businessType' ? '业务类型' : KPIS[key as KpiKey].shortName || KPIS[key as KpiKey].name}
+                                {key === 'businessType' ? '业务类型' : KPIS[key as KpiKey]?.shortName || KPIS[key as KpiKey]?.name}
                                 <ArrowUpDown className="ml-2 h-3 w-3" />
                             </Button>
                         </TableHead>
