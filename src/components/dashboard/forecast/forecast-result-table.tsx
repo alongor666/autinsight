@@ -2,13 +2,13 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { KPIS, FORECAST_COLUMNS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
+import { KPIS, FORECAST_COLUMNS } from '@/lib/kpi-config';
 import type { ForecastResult, KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
-import { ArrowUpDown, Users, Copy, Check, BarChartHorizontal, Table2, AlertCircle } from 'lucide-react';
+import { ArrowUpDown, Users, Copy, Check, BarChartHorizontal, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -30,7 +30,7 @@ const formatValueForDisplay = (value: number | undefined | null, kpiId: KpiKey):
         return value.toFixed(2) + '%';
     }
     
-    if (kpi.type === 'amount' || kpi.type === 'average' || kpi.type === 'count') {
+    if (kpi.type === 'amount') {
         options.maximumFractionDigits = 0;
     } else {
         options.maximumFractionDigits = 2;
@@ -69,8 +69,8 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     }, [data, sortConfig]);
     
     const headers = useMemo(() => {
-        const headerSet = new Set<(KpiKey | 'business_type')>();
-        headerSet.add('business_type');
+        const headerSet = new Set<(KpiKey | 'businessType')>();
+        headerSet.add('businessType');
         FORECAST_COLUMNS.forEach(key => {
             if(key !== 'businessType') headerSet.add(key)
         });
@@ -150,10 +150,9 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
 const CustomBarLabel = (props: any) => {
     const { x, y, width, height, value } = props;
     
-    // Position the label to the left of the bar's origin (x).
-    // 'textAnchor="end"' aligns the right edge of the text to the x-coordinate.
-    // A negative offset creates a gap.
-    const labelX = x - 10; 
+    // Position the label to the right of the bar's origin (x).
+    // 'textAnchor="start"' aligns the left edge of the text to the x-coordinate.
+    const labelX = x - 10;
     const labelY = y + height / 2;
 
     return (
@@ -194,7 +193,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
 
     }, [data, selectedKpi]);
 
-    const chartHeight = chartData.length * 40 + 50;
+    const chartHeight = chartData.length * 40 + 30;
 
     return (
         <div className="space-y-4">
@@ -210,7 +209,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
             </div>
              <div style={{ height: `${chartHeight}px` }}>
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 50, left: 120, bottom: 20 }} barCategoryGap="20%">
+                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 50, left: 20, bottom: 20 }} barCategoryGap="20%">
                         <XAxis type="number" hide />
                          <YAxis 
                             type="category" 

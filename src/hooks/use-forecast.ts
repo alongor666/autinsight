@@ -121,7 +121,6 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             // FORECAST new absolute values
             const forecastPremiumEarned = forecastPremiumWritten * (finalEarnedPremiumRatio / 100);
             
-            // ** CORE FIX **: Calculate the correct forecastExpenseAmountRaw in '万元'
             const forecastExpenseAmountRaw = forecastPremiumWritten * (finalExpenseRatio / 100);
 
             const forecastTotalLossAmount = forecastPremiumEarned * (finalLossRatio / 100);
@@ -138,26 +137,46 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
                 premium_earned: forecastPremiumEarned,
                 claim_count: forecastClaimCount,
                 total_loss_amount: forecastTotalLossAmount,
-                expense_ratio: 0, // This is a placeholder, true value is calculated inside calculateKpis
+                expense_ratio: 0, // Placeholder
                 avg_commercial_index: baseKpis.avg_commercial_index,
                 expense_amount_raw: forecastExpenseAmountRaw, 
             };
 
             const forecastKpis = calculateKpis(forecastRawData, forecastTotalPremium, activeTargets, initialTargets);
+            
+            // --- CORE FIX for `premium_time_progress_achievement_rate` ---
+            const forecastPeriodPremium = forecastPremiumWritten - baseKpis.premium_written;
+            const forecastPeriodDays = differenceInDays(targetDate, baseDate);
+            const totalYearDays = (new Date(targetDate.getFullYear(), 11, 31).getTime() - new Date(targetDate.getFullYear(), 0, 1).getTime()) / (1000 * 60 * 60 * 24) + 1;
+            const forecastPeriodTarget = safeDivide(baseTotalAdjustedTarget, totalYearDays) * forecastPeriodDays;
+            forecastKpis.premium_time_progress_achievement_rate = safeDivide(forecastPeriodPremium, forecastPeriodTarget) * 100;
+            // --- End Fix ---
+
 
             return { businessType: bt.businessType, kpis: forecastKpis, vcr: forecastKpis.variable_cost_ratio };
         });
 
-        const forecastSummaryRawData: RawBusinessData[] = forecastByBusinessType.map(fbt => ({
-            ...fbt.kpis,
-            business_type: fbt.businessType,
-            period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`,
-            period_label: `预演至 ${targetDate.toLocaleDateString()}`,
-        } as unknown as RawBusinessData));
+        const forecastSummaryRawData: RawBusinessData[] = forecastByBusinessType.map(fbt => {
+            const raw: Partial<RawBusinessData> = {
+                ...fbt.kpis,
+                business_type: fbt.businessType,
+                period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`,
+                period_label: `预演至 ${targetDate.toLocaleDateString()}`,
+            };
+            return raw as RawBusinessData;
+        });
 
         const aggregatedForecastRaw = aggregateRawData(forecastSummaryRawData);
         const forecastSummaryKpis = calculateKpis(aggregatedForecastRaw, forecastTotalPremium, activeTargets, initialTargets);
         
+        // --- CORE FIX for `premium_time_progress_achievement_rate` for SUMMARY ---
+        const forecastPeriodPremiumTotal = forecastSummaryKpis.premium_written - baseData.kpis.premium_written;
+        const forecastPeriodDaysTotal = differenceInDays(targetDate, baseDate);
+        const totalYearDaysTotal = (new Date(targetDate.getFullYear(), 11, 31).getTime() - new Date(targetDate.getFullYear(), 0, 1).getTime()) / (1000 * 60 * 60 * 24) + 1;
+        const forecastPeriodTargetTotal = safeDivide(baseTotalAdjustedTarget, totalYearDaysTotal) * forecastPeriodDaysTotal;
+        forecastSummaryKpis.premium_time_progress_achievement_rate = safeDivide(forecastPeriodPremiumTotal, forecastPeriodTargetTotal) * 100;
+        // --- End Fix ---
+
         const forecastSummary: PeriodSummary = {
             periodId: `FORECAST-${targetDate.toISOString().split('T')[0]}`,
             kpis: forecastSummaryKpis,
