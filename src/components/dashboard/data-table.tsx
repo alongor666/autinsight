@@ -64,6 +64,9 @@ export default function DataTable() {
     // **KEY ENHANCEMENT**: Always include avg_premium_per_policy
     headerSet.add('avg_premium_per_policy');
 
+    // Make sure we don't show the raw expense amount
+    headerSet.delete('expense_amount_raw');
+
 
     return Array.from(headerSet);
   }, [processedData?.summary.dynamicKpiId]);
