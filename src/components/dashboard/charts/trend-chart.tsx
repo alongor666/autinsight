@@ -22,7 +22,6 @@ interface TrendChartProps {
 const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
     const { analysisMode } = useDashboard();
     const isRatioOrAverage = KPIS[kpi].type === 'ratio' || KPIS[kpi].type === 'average' || KPIS[kpi].type === 'index';
-    const dataKey = analysisMode === 'pop' ? 'pop_kpis' : 'ytd_kpis';
     const ChartComponent = isRatioOrAverage ? LineChart : BarChart;
     
     return (
@@ -109,36 +108,52 @@ export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartPr
         </div>
       </CardHeader>
       <CardContent>
-        <Tabs defaultValue="chart_12_weeks" className="w-full">
-            <div className="flex justify-between items-center mb-4">
+        <Tabs defaultValue="12_weeks" className="w-full">
+            <div className="flex justify-start mb-4">
                  <TabsList>
-                    <TabsTrigger value="chart_12_weeks">最近12周</TabsTrigger>
-                    <TabsTrigger value="chart_full_year">全年各周</TabsTrigger>
+                    <TabsTrigger value="12_weeks">最近12周</TabsTrigger>
+                    <TabsTrigger value="full_year">全年各周</TabsTrigger>
                  </TabsList>
-                 <TabsList>
-                    <TabsTrigger value="chart_12_weeks">动态图</TabsTrigger>
-                    <TabsTrigger value="table_12_weeks">数据表</TabsTrigger>
-                </TabsList>
             </div>
-            <TabsContent value="chart_12_weeks">
-                <TrendChartComponent data={chartData12Weeks} kpi={selectedKpi} />
+            <TabsContent value="12_weeks">
+                <Tabs defaultValue="chart" className="w-full">
+                    <div className="flex justify-end">
+                        <TabsList>
+                            <TabsTrigger value="chart">动态图</TabsTrigger>
+                            <TabsTrigger value="table">数据表</TabsTrigger>
+                        </TabsList>
+                    </div>
+                    <TabsContent value="chart">
+                        <TrendChartComponent data={chartData12Weeks} kpi={selectedKpi} />
+                    </TabsContent>
+                    <TabsContent value="table">
+                        <ChartTableView 
+                            data={tableData12Weeks}
+                            columns={['businessType' as KpiKey, selectedKpi]}
+                            defaultSortKey={selectedKpi}
+                        />
+                    </TabsContent>
+                </Tabs>
             </TabsContent>
-            <TabsContent value="table_12_weeks">
-                <ChartTableView 
-                    data={tableData12Weeks}
-                    columns={['businessType' as KpiKey, selectedKpi]}
-                    defaultSortKey={selectedKpi}
-                />
-            </TabsContent>
-             <TabsContent value="chart_full_year">
-                <TrendChartComponent data={chartDataFullYear} kpi={selectedKpi} />
-            </TabsContent>
-             <TabsContent value="table_full_year">
-                 <ChartTableView 
-                    data={tableDataFullYear}
-                    columns={['businessType' as KpiKey, selectedKpi]}
-                    defaultSortKey={selectedKpi}
-                />
+             <TabsContent value="full_year">
+                <Tabs defaultValue="chart" className="w-full">
+                    <div className="flex justify-end">
+                        <TabsList>
+                            <TabsTrigger value="chart">动态图</TabsTrigger>
+                            <TabsTrigger value="table">数据表</TabsTrigger>
+                        </TabsList>
+                    </div>
+                    <TabsContent value="chart">
+                        <TrendChartComponent data={chartDataFullYear} kpi={selectedKpi} />
+                    </TabsContent>
+                    <TabsContent value="table">
+                         <ChartTableView 
+                            data={tableDataFullYear}
+                            columns={['businessType' as KpiKey, selectedKpi]}
+                            defaultSortKey={selectedKpi}
+                        />
+                    </TabsContent>
+                </Tabs>
             </TabsContent>
         </Tabs>
       </CardContent>
