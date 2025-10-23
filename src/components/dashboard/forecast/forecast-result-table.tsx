@@ -69,7 +69,7 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     }, [data, sortConfig]);
     
     const headers = useMemo(() => {
-        const headerSet = new Set<(KpiKey | 'business_type')>();
+        const headerSet = new Set<(KpiKey | 'businessType')>();
         headerSet.add('businessType');
         FORECAST_COLUMNS.forEach(key => {
             if(key !== 'businessType') headerSet.add(key)
@@ -148,14 +148,14 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
 }
 
 const CustomBarLabel = (props: any) => {
-    // Directly access props passed by Recharts' LabelList
     const { x, y, width, height, value } = props;
-    if (width < 20) return null; // Don't render label if bar is too short
+    if (width < 20) return null;
 
-    // CRITICAL FIX: Use textAnchor="start" and give a small negative offset
+    // CRITICAL FIX: Set textAnchor to "end" and provide a negative offset from the bar's start.
+    // This right-aligns the text and creates a safe gap.
     return (
         <g>
-            <text x={x - 10} y={y + height / 2} dy={4} fill="hsl(var(--muted-foreground))" textAnchor="start" className="text-xs font-semibold">
+            <text x={x - 10} y={y + height / 2} dy={4} fill="hsl(var(--muted-foreground))" textAnchor="end" className="text-xs font-semibold">
                 {value}
             </text>
         </g>
