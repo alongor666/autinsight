@@ -1,19 +1,27 @@
 // src/components/dashboard/forecast/forecast-result-page.tsx
 "use client";
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import useForecast from '@/hooks/use-forecast';
-import type { ForecastAssumptions } from '@/lib/types';
+import type { ForecastAssumptions, KpiKey } from '@/lib/types';
 import ForecastResultTable from './forecast-result-table';
 import { ForecastAssumptionsSummary, ForecastSummaryKpis } from './forecast-result-components';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, FileWarning } from 'lucide-react';
 import PageLoading from '@/components/dashboard/page-loading';
+import AiAnalysisModal from '../ai-analysis-modal';
 
 export default function ForecastResultPage() {
     const { forecastAssumptions, setActiveView, processedData } = useDashboard();
     const forecastResult = useForecast(forecastAssumptions || null);
+    const [isDiagnosisModalOpen, setIsDiagnosisModalOpen] = useState(false);
+    const [kpiForDiagnosis, setKpiForDiagnosis] = useState<KpiKey | null>(null);
+
+    const handleDiagnose = (kpiId: KpiKey) => {
+        setKpiForDiagnosis(kpiId);
+        setIsDiagnosisModalOpen(true);
+    };
 
     if (!forecastAssumptions) {
         return (
@@ -40,8 +48,18 @@ export default function ForecastResultPage() {
                 <ArrowLeft className="mr-2 h-4 w-4" /> 返回配置
             </Button>
             <ForecastAssumptionsSummary assumptions={forecastAssumptions} />
-            <ForecastSummaryKpis summaryKpis={forecastResult.summary.kpis} baseKpis={baseKpis} />
+            <ForecastSummaryKpis 
+                summaryKpis={forecastResult.summary.kpis} 
+                baseKpis={baseKpis}
+                onDiagnose={handleDiagnose}
+            />
             <ForecastResultTable result={forecastResult} />
+
+            <AiAnalysisModal 
+                isOpen={isDiagnosisModalOpen}
+                onOpenChange={setIsDiagnosisModalOpen}
+                kpiForDiagnosis={kpiForDiagnosis}
+            />
         </div>
     );
 }

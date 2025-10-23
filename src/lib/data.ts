@@ -519,28 +519,9 @@ export const formatKpiValue = (value: number | undefined | null, kpiId: KpiKey, 
 
     switch (kpi.type) {
         case 'amount':
-            if (kpi.unit === '元') {
-                 options.maximumFractionDigits = 0;
-            } else if (kpi.unit !== '件') {
-                 options.maximumFractionDigits = 2;
-            } else {
-                options.maximumFractionDigits = 0;
-            }
-
-            if (compact && Math.abs(value) >= 1000) {
-                options.notation = 'compact';
-                options.minimumFractionDigits = 1;
-                options.maximumFractionDigits = 1;
-            }
-            return new Intl.NumberFormat('zh-CN', options).format(value);
-        case 'count':
-            return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(value);
         case 'average':
-            if (kpi.unit === '元') {
-                 options.maximumFractionDigits = 0;
-            } else {
-                 options.maximumFractionDigits = 2;
-            }
+        case 'count':
+            options.maximumFractionDigits = 0;
             if (compact && Math.abs(value) >= 1000) {
                 options.notation = 'compact';
                 options.minimumFractionDigits = 1;
@@ -550,7 +531,7 @@ export const formatKpiValue = (value: number | undefined | null, kpiId: KpiKey, 
         case 'ratio':
         case 'index':
              if (kpi.unit === '%') {
-                return `${value.toFixed(1)}%`;
+                return `${value.toFixed(2)}%`;
              }
              return value.toFixed(3);
         default:
@@ -594,7 +575,7 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
     const changePrefix = diff > 0 ? '+' : '';
     let changeText = `${changePrefix}${formatKpiValue(diff, kpiId)}`;
     if (kpi.unit === '%') {
-      changeText = `${changePrefix}${diff.toFixed(1)} p.p.`
+      changeText = `${changePrefix}${diff.toFixed(2)} p.p.`
     }
     
     return {

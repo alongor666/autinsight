@@ -3,7 +3,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import KpiCard from '@/components/dashboard/kpi-card';
-import type { ForecastAssumptions, KpiValues } from '@/lib/types';
+import type { ForecastAssumptions, KpiKey, KpiValues } from '@/lib/types';
 import { SlidersHorizontal, BarChart } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -72,17 +72,17 @@ export const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: Forec
     );
 };
 
-export const ForecastSummaryKpis = ({ summaryKpis, baseKpis }: { summaryKpis: KpiValues, baseKpis: KpiValues }) => {
+export const ForecastSummaryKpis = ({ summaryKpis, baseKpis, onDiagnose }: { summaryKpis: KpiValues, baseKpis: KpiValues, onDiagnose: (kpiId: KpiKey) => void }) => {
     const kpiIds: (keyof KpiValues)[] = [
         'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'expense_ratio', 'loss_ratio',
-        'premium_written', 'marginal_contribution_amount', 'expense_amount_raw', 'total_loss_amount'
+        'premium_written', 'marginal_contribution_amount', 'expense_amount_display', 'total_loss_amount'
     ];
 
     return (
         <div className="mb-6">
             <h3 className="text-xl font-bold tracking-tight mb-4 flex items-center">
                 <BarChart className="mr-2 h-5 w-5 text-primary"/>
-                “车险整体”核心指标预测
+                车险核心指标预测
             </h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {kpiIds.map(kpiId => (
@@ -92,7 +92,7 @@ export const ForecastSummaryKpis = ({ summaryKpis, baseKpis }: { summaryKpis: Kp
                         value={summaryKpis[kpiId]}
                         previousValue={baseKpis[kpiId]} // Compare with YTD base value
                         allKpis={summaryKpis}
-                        onDiagnose={() => {}} // No diagnosis in forecast
+                        onDiagnose={onDiagnose}
                     />
                 ))}
             </div>
