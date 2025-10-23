@@ -8,7 +8,7 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { KPIS, FORECAST_COLUMNS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
 import type { ForecastResult, KpiKey, ProcessedBusinessData } from '@/lib/types';
-import { getDynamicColorByVCR, getDynamicColorByPremiumProgress } from '@/lib/colors';
+import { getDynamicColorByVCR } from '@/lib/colors';
 import { ArrowUpDown, Users, Copy, Check, BarChartHorizontal, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -25,18 +25,12 @@ const formatValueForDisplay = (value: number | undefined | null, kpiId: KpiKey):
     if (value === null || value === undefined || !isFinite(value)) return 'N/A';
     const kpi = KPIS[kpiId];
     if (!kpi) return String(value);
-
-    const isRatio = kpi.type === 'ratio';
-    const isRate = kpi.unit === '%';
-
-    let options: Intl.NumberFormatOptions = {};
-    if (isRate) {
+    
+    if (kpi.unit === '%') {
         return value.toFixed(2) + '%';
     }
     
-    options.maximumFractionDigits = 0;
-    
-    return new Intl.NumberFormat('zh-CN', options).format(value);
+    return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(value);
 };
 
 
@@ -67,17 +61,30 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
             return 0;
         });
     }, [data, sortConfig]);
+    
+    const headers = useMemo(() => {
+        const headerSet = new Set<KpiKey | 'businessType'>(['business_type']);
+        FORECAST_COLUMNS.forEach(key => {
+            if(key !== 'business_type') headerSet.add(key)
+        });
+        return Array.from(headerSet);
+    }, []);
+
 
     return (
         <div className="space-y-4">
-            <div className="flex justify-end">
+            <div className="flex justify-between items-center">
+                 <TabsList>
+                    <TabsTrigger value="table"><Table2 className="mr-2 h-4 w-4"/> 数据表</TabsTrigger>
+                    <TabsTrigger value="chart"><BarChartHorizontal className="mr-2 h-4 w-4"/> 条形图</TabsTrigger>
+                </TabsList>
                 <Button variant="outline" size="sm" onClick={onCopy}><Copy className="mr-2 h-4 w-4"/> 复制表格</Button>
             </div>
             <ScrollArea className="h-[60vh] w-full border rounded-md">
                 <Table>
                     <TableHeader className="sticky top-0 bg-background z-20">
                         <TableRow>
-                            {FORECAST_COLUMNS.map(key => (
+                            {headers.map(key => (
                                 <TableHead 
                                     key={key} 
                                     className={cn(
@@ -88,10 +95,10 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
                                 >
                                     <Button variant="ghost" onClick={() => requestSort(key)} className="w-full justify-center px-2 h-auto flex-col gap-0.5">
                                         <div className="flex items-center gap-1">
-                                            <span>{key === 'business_type' ? '业务类型' : KPIS[key as keyof typeof KPIS]?.name}</span>
+                                            <span>{key === 'business_type' ? '业务类型' : KPIS[key as KpiKey]?.name}</span>
                                             <ArrowUpDown className="h-3 w-3" />
                                         </div>
-                                        <span className="text-xs text-muted-foreground font-normal">{key !== 'business_type' && `(${KPIS[key as keyof typeof KPIS]?.unit})`}</span>
+                                        <span className="text-xs text-muted-foreground font-normal">{key !== 'business_type' && `(${KPIS[key as KpiKey]?.unit})`}</span>
                                     </Button>
                                 </TableHead>
                             ))}
@@ -100,16 +107,13 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
                     <TableBody>
                         {sortedData.map((row: ProcessedBusinessData) => (
                             <TableRow key={row.businessType}>
-                                {FORECAST_COLUMNS.map((key) => {
+                                {headers.map((key) => {
                                     const value = key === 'business_type' ? row.businessType : row.kpis[key as keyof typeof row.kpis];
                                     let colorStyle = {};
-                                     if(key !== 'business_type' && KPIS[key]) {
-                                        if (['loss_ratio', 'expense_ratio', 'variable_cost_ratio'].includes(key)) {
+                                     if(key !== 'business_type' && KPIS[key as KpiKey]) {
+                                        const kpi = KPIS[key as KpiKey];
+                                        if (kpi.positiveChangeIs === 'decrease') {
                                              colorStyle = { color: getDynamicColorByVCR(row.vcr) };
-                                        } else if (key === 'premium_time_progress_achievement_rate') {
-                                            colorStyle = { color: getDynamicColorByPremiumProgress(value as number) };
-                                        } else if (key === 'marginal_contribution_ratio') {
-                                            colorStyle = { color: getDynamicColorByVCR(100 - (value as number)) };
                                         }
                                     }
 
@@ -140,6 +144,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
     const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
     const chartData = useMemo(() => {
+        if (!data || data.length === 0) return [];
         const sorted = [...data].sort((a, b) => (b.kpis[selectedKpi] as number) - (a.kpis[selectedKpi] as number));
         
         if (sorted.length < 2) {
@@ -148,7 +153,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
 
         const maxValue = sorted[0].kpis[selectedKpi] as number;
         const secondMaxValue = sorted[1].kpis[selectedKpi] as number;
-        const cap = secondMaxValue * 2.2;
+        const cap = secondMaxValue > 0 ? secondMaxValue * 2.2 : maxValue;
 
         return sorted.map(d => {
             const originalValue = d.kpis[selectedKpi] as number;
@@ -177,7 +182,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
             </div>
              <div style={{ height: `${chartHeight}px` }}>
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 60, left: 10, bottom: 5 }}>
+                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 60, left: 30, bottom: 5 }}>
                         <XAxis type="number" hide />
                         <YAxis 
                             type="category" 
@@ -267,16 +272,10 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="table" className="w-full">
-                     <TabsContent value="table" className="mt-4">
-                         <div className="flex justify-end mb-4">
-                            <TabsList>
-                                <TabsTrigger value="table"><Table2 className="mr-2 h-4 w-4"/> 数据表</TabsTrigger>
-                                <TabsTrigger value="chart"><BarChartHorizontal className="mr-2 h-4 w-4"/> 条形图</TabsTrigger>
-                            </TabsList>
-                        </div>
+                     <TabsContent value="table">
                         <TableView data={result.byBusinessType} onCopy={handleCopyToClipboard} />
                     </TabsContent>
-                    <TabsContent value="chart" className="mt-4">
+                    <TabsContent value="chart">
                         <BarChartView data={result.byBusinessType} />
                     </TabsContent>
                 </Tabs>
