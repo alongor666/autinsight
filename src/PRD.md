@@ -84,7 +84,7 @@ graph TD
 - `total_loss_amount` (已报告赔款, **单位: 万元**)
 - `expense_ratio` (费用率, **单位: %**)
 - `avg_commercial_index` (商业险平均自主系数)
-- `expense_amount_raw` (原始费用额, **单位: 元**)
+- `expense_amount_raw` (原始费用额, **单位: 万元**)
 
 **注意**: 应用将提供提示，指导用户上传符合预期格式的 CSV 文件，并在解析时进行必要的类型转换和数据清理。
 
@@ -171,11 +171,11 @@ graph TD
 | **满期保费** | `premium_earned` | `(数据源)` | 万元 | 越高越好 |
 | **已报告赔款** | `total_loss_amount` | `(数据源)` | 万元 | 越低越好 |
 | **已报件数** | `claim_count` | `(数据源)` | 件 | 越低越好 |
-| **费用额** | `expense_amount_display` | **`(原始费用额_expense_amount_raw (元) / 10000)`** | **万元** | 越低越好 |
-| **费用率** | `expense_ratio` | **`(原始费用额_expense_amount_raw (元) / (签单保费_premium_written (万元) * 10000)) * 100`** | **%** | 越低越好 |
+| **费用额** | `expense_amount_display` | **`原始费用额_expense_amount_raw (数据源, 单位: 万元)`** | **万元** | 越低越好 |
+| **费用率** | `expense_ratio` | **`(原始费用额_expense_amount_raw (万元) / 签单保费_premium_written (万元)) * 100`** | **%** | 越低越好 |
 | **单均保费** | `avg_premium_per_policy` | `(签单保费 (万元) * 10000) / 保单件数` | 元 | 越高越好 |
 | **保单件数** | `policy_count` | `(签单保费 (万元) * 10000) / 单均保费 (元)` | 件 | 越高越好 |
-| **单均费用** | `avg_expense_per_policy` | **`(费用额 (万元) * 10000) / 保单件数`** | **元** | 越低越好 |
+| **单均费用** | `avg_expense_per_policy` | **`(原始费用额 (万元) * 10000) / 保单件数`** | **元** | 越低越好 |
 | **满期率** | `premium_earned_ratio` | `(满期保费 / 签单保费) * 100` | % | 越高越好 |
 | **满期赔付率** | `loss_ratio` | `(已报告赔款 / 满期保费) * 100` | % | 越低越好 |
 | **案均赔款** | `avg_loss_per_case` | `(已报告赔款 (万元) * 10000) / 已报件数` | 元 | 越低越好 |

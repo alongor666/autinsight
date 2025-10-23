@@ -20,9 +20,9 @@ export const calculateKpis = (
   const annualPremiumTarget = premiumTarget[data.business_type] || 0;
   const initialAnnualPremiumTarget = initialPremiumTarget[data.business_type] || 0;
   
-  // Authoritative calculation for expense_amount and expense_ratio
-  const expense_amount_display = safeDivide(p.expense_amount_raw, 10000); // 单位: 万元. For UI display.
-  const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100; // 单位: %
+  // Authoritative calculation based on expense_amount_raw being in '万元'
+  const expense_amount_display = p.expense_amount_raw; // Direct use, unit is '万元'
+  const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written) * 100; // (万元 / 万元) * 100
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
   const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
@@ -39,7 +39,7 @@ export const calculateKpis = (
   const avg_marginal_contribution_per_policy = safeDivide(marginal_contribution_amount * 10000, policy_count);
 
   const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
-  const avg_expense_per_policy = safeDivide(p.expense_amount_raw, policy_count);
+  const avg_expense_per_policy = safeDivide(p.expense_amount_raw * 10000, policy_count); // (万元 * 10000) / 件数 = 元
 
   const time_progress = calculateTimeProgress(p.period_id);
   
@@ -111,11 +111,11 @@ const recalculateAllKpisFromPopTotals = (
     const initialAnnualPremiumTarget = initialPremiumTargets[businessType] || 0;
     
     // --- CORE FIX: Recalculate PoP ratios from their base absolute values ---
-    const expense_amount_display = safeDivide(p.expense_amount_raw, 10000); // 万
-    const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
+    const expense_amount_display = p.expense_amount_raw;
+    const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written) * 100;
     const avg_premium_per_policy = safeDivide(p.premium_written * 10000, p.policy_count);
     const avg_loss_per_case = safeDivide(p.total_loss_amount * 10000, p.claim_count);
-    const avg_expense_per_policy = safeDivide(p.expense_amount_raw, p.policy_count);
+    const avg_expense_per_policy = safeDivide(p.expense_amount_raw * 10000, p.policy_count);
     
     const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
     const loss_ratio = safeDivide(p.total_loss_amount, p.premium_earned) * 100;

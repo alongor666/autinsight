@@ -11,14 +11,14 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
   total_loss_amount: { id: 'total_loss_amount', name: '已报告赔款', shortName: '已报告赔款', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '已发生的赔款总额。' },
   claim_count: { id: 'claim_count', name: '赔案件数', shortName: '赔案件数', unit: '件', type: 'count', positiveChangeIs: 'decrease', description: '已报案的案件数量。' },
   
-  expense_amount_display: { id: 'expense_amount_display', name: '费用额', shortName: '费用额', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '统计周期内发生的费用总额。计算方式: 原始费用额(元) / 10000。' },
-  expense_amount_raw: { id: 'expense_amount_raw', name: '原始费用额', shortName: '原始费用额', unit: '元', type: 'amount', positiveChangeIs: 'decrease', description: '从源数据获取的以“元”为单位的费用总额。这是一个过程值，不应直接在UI中展示。' },
+  expense_amount_display: { id: 'expense_amount_display', name: '费用额', shortName: '费用额', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '统计周期内发生的费用总额。计算方式: 原始费用额(万元)。' },
+  expense_amount_raw: { id: 'expense_amount_raw', name: '原始费用额', shortName: '原始费用额', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '从源数据获取的以“万元”为单位的费用总额。' },
   
   avg_premium_per_policy: { id: 'avg_premium_per_policy', name: '单均保费', shortName: '单均保费', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '每张保单的平均保费。' },
   policy_count: { id: 'policy_count', name: '保单件数', shortName: '保单件数', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '承保的保单总数量。' },
   
   premium_earned_ratio: { id: 'premium_earned_ratio', name: '满期率', shortName: '满期率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '满期保费占签单保费的比例。' },
-  expense_ratio: { id: 'expense_ratio', name: '费用率', shortName: '费用率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '计算方式: (原始费用额(元) / (签单保费(万元) * 10000)) * 100。' },
+  expense_ratio: { id: 'expense_ratio', name: '费用率', shortName: '费用率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '计算方式: (原始费用额(万元) / 签单保费(万元)) * 100。' },
   loss_ratio: { id: 'loss_ratio', name: '满期赔付率', shortName: '赔付率', unit: '%', type: 'ratio', positiveChangeIs: 'decrease', description: '已报告赔款占满期保费的比例，核心亏损指标。' },
   
   avg_loss_per_case: { id: 'avg_loss_per_case', name: '案均赔款', shortName: '案均赔款', unit: '元', type: 'average', positiveChangeIs: 'decrease', description: '平均每起案件的赔付金额。' },
@@ -28,7 +28,7 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
   marginal_contribution_ratio: { id: 'marginal_contribution_ratio', name: '满期边贡率', shortName: '边贡率', unit: '%', type: 'ratio', positiveChangeIs: 'increase', description: '1 - 变动成本率，衡量业务盈利空间。' },
   marginal_contribution_amount: { id: 'marginal_contribution_amount', name: '满期边贡额', shortName: '边贡额', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '满期保费乘以满期边贡率，核心利润指标。' },
   
-  avg_expense_per_policy: { id: 'avg_expense_per_policy', name: '单均费用', shortName: '单均费用', unit: '元', type: 'average', positiveChangeIs: 'decrease', description: '平均每张保单的费用额。计算方式: 原始费用额(元) / 保单件数。' },
+  avg_expense_per_policy: { id: 'avg_expense_per_policy', name: '单均费用', shortName: '单均费用', unit: '元', type: 'average', positiveChangeIs: 'decrease', description: '平均每张保单的费用额。计算方式: (原始费用额(万元) * 10000) / 保单件数。' },
   avg_marginal_contribution_per_policy: { id: 'avg_marginal_contribution_per_policy', name: '单均边贡额', shortName: '单均边贡', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '平均每张保单的边际贡献额。' },
   
   // 动态/内部 KPIs
