@@ -19,13 +19,11 @@ export const calculateKpis = (
   const annualPremiumTarget = premiumTarget[data.business_type] || 0;
   const initialAnnualPremiumTarget = initialPremiumTarget[data.business_type] || 0;
   
-  const expense_amount = p.expense_amount_raw / 10000; // From Yuan to Wan Yuan
+  // Authoritative calculation for expense_amount in 'Wan Yuan'
+  const expense_amount = safeDivide(p.expense_amount_raw, 10000);
   
-  // Authoritative calculation for expense_ratio - ALWAYS recalculate for aggregates
-  let expense_ratio = p.expense_ratio;
-  if (data.business_type === '车险整体') {
-      expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
-  }
+  // Authoritative calculation for expense_ratio. This is the ONLY place it's calculated.
+  const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
   const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
@@ -196,6 +194,7 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     return { ...zeroData, period_id: '', period_label: '汇总', business_type: '车险整体'} as RawBusinessData;
   }
 
+  // --- Aggregate ONLY the absolute source values ---
   const totals = data.reduce((acc, item) => {
     acc.premium_written += (item.premium_written || 0);
     acc.premium_earned += (item.premium_earned || 0);
@@ -205,15 +204,14 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     return acc;
   }, { premium_written: 0, premium_earned: 0, total_loss_amount: 0, claim_count: 0, expense_amount_raw: 0 });
 
+  // --- Calculate weighted averages for non-additive fields ---
   const total_policy_count = data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0);
   const avg_premium_per_policy = safeDivide(totals.premium_written * 10000, total_policy_count);
   
   const totalWeightedIndex = data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0);
   const avg_commercial_index = safeDivide(totalWeightedIndex, totals.premium_written);
   
-  // Do NOT calculate expense_ratio here. It will be authoritatively calculated in `calculateKpis`.
-  const expense_ratio = 0;
-
+  // --- Return a RawBusinessData-like object. Ratios will be calculated authoritatively in calculateKpis ---
   return {
     period_id: data[0].period_id,
     period_label: data[0].period_label,
@@ -221,7 +219,7 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     ...totals,
     avg_premium_per_policy,
     avg_commercial_index,
-    expense_ratio,
+    expense_ratio: 0, // Pass a placeholder, it will be recalculated.
   };
 };
 
@@ -231,12 +229,15 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
         
+        // Ensure all absolute values are carried over for recalculation
         if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count' || kpiKey === 'expense_amount_raw')) {
              popKpis[kpiKey] = (current[kpiKey] || 0) - (previous ? (previous[kpiKey] || 0) : 0);
         } else {
+            // Carry over non-additive fields for context, they will be recalculated.
             popKpis[kpiKey] = current[kpiKey];
         }
     }
+    // Explicitly calculate PoP for calculated absolute values
     popKpis.policy_count = (current.policy_count || 0) - (previous ? (previous.policy_count || 0) : 0);
     popKpis.expense_amount = (current.expense_amount || 0) - (previous ? (previous.expense_amount || 0) : 0);
 
@@ -445,7 +446,7 @@ export const processTrendData = (
 // =================================================================
 
 export const safeDivide = (numerator: number, denominator: number): number => {
-  if (denominator === 0 || !isFinite(denominator) || isNaN(denominator)) {
+  if (denominator === 0 || !isFinite(denominator) || isNaN(denominator) || numerator === 0 || !isFinite(numerator) || isNaN(numerator)) {
     return 0;
   }
   const result = numerator / denominator;

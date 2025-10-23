@@ -182,12 +182,13 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
     const isStep4Completed = assumptions.lossForecastLogic !== undefined;
     const allStepsCompleted = isStep1Completed && isStep2Completed && isStep3Completed && isStep4Completed;
 
-    const currentEarnedRatio = processedData?.summary.kpis.premium_earned_ratio;
-    const currentExpenseRatio = processedData?.summary.kpis.expense_ratio;
-    const currentLossRatio = processedData?.summary.kpis.loss_ratio;
+    const ytdData = processedData?.summary
+    const currentEarnedRatio = ytdData?.kpis.premium_earned_ratio;
+    const currentExpenseRatio = ytdData?.kpis.expense_ratio;
+    const currentLossRatio = ytdData?.kpis.loss_ratio;
     
     const ytdDataForEditor = (kpi: KpiKey) => {
-        return (processedData?.summary.byBusinessType || []).map(bt => ({
+        return (ytdData?.byBusinessType || []).map(bt => ({
             businessType: bt.businessType,
             value: bt.kpis[kpi]
         })).sort((a,b) => b.value - a.value);
