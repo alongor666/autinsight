@@ -82,7 +82,7 @@ graph TD
 - `premium_earned` (满期保费, **单位: 万元**)
 - `claim_count` (已报件数, **单位: 件**)
 - `total_loss_amount` (已报告赔款, **单位: 万元**)
-- `expense_ratio` (费用率, **单位: %**, *注意: 此字段仅供参考，系统将重新计算*)
+- `expense_ratio` (费用率, **单位: %**)
 - `avg_commercial_index` (商业险平均自主系数)
 - `expense_amount_raw` (原始费用额, **单位: 元**)
 
@@ -167,31 +167,31 @@ graph TD
 
 | 指标名称 | 英文ID | **权威定义/计算逻辑 (系统内唯一真理)** | 单位 | 升降趋势 |
 | :--- | :--- | :--- | :--- | :--- |
-| **签单保费** | premium_written | `(数据源)` | 万元 | 越高越好 |
-| **满期保费** | premium_earned | `(数据源)` | 万元 | 越高越好 |
-| **已报告赔款** | total_loss_amount | `(数据源)` | 万元 | 越低越好 |
-| **已报件数** | claim_count | `(数据源)` | 件 | 越低越好 |
-| **费用额** | expense_amount | **`(原始费用额_expense_amount_raw (元) / 10000)`** | **万元** | 越低越好 |
-| **费用率** | expense_ratio | **`(原始费用额_expense_amount_raw (元) / (签单保费 (万元) * 10000)) * 100`** | **%** | 越低越好 |
-| **单均保费** | avg_premium_per_policy | `(签单保费 (万元) * 10000) / 保单件数` | 元 | 越高越好 |
-| **保单件数** | policy_count | `(签单保费 (万元) * 10000) / 单均保费 (元)` | 件 | 越高越好 |
-| **单均费用** | avg_expense_per_policy | **`(费用额 (万元) * 10000) / 保单件数`** | **元** | 越低越好 |
-| **满期率** | premium_earned_ratio | `(满期保费 / 签单保费) * 100` | % | 越高越好 |
-| **满期赔付率** | loss_ratio | `(已报告赔款 / 满期保费) * 100` | % | 越低越好 |
-| **案均赔款** | avg_loss_per_case | `(已报告赔款 (万元) * 10000) / 已报件数` | 元 | 越低越好 |
-| **满期出险率** | claim_frequency | `(已报件数 / (保单件数 * 满期率)) * 100` | % | 越低越好 |
-| **变动成本率** | variable_cost_ratio | `满期赔付率 + 费用率` | % | 越低越好 |
-| **满期边贡率** | marginal_contribution_ratio | `100 - 变动成本率` | % | 越高越好 |
-| **满期边贡额** | marginal_contribution_amount | `满期保费 * (满期边贡率 / 100)` | 万元 | 越高越好 |
-| **单均边贡额**| avg_marginal_contribution_per_policy| `(满期边贡额(万元) * 10000) / 保单件数(件)` | 元 | 越高越好 |
-| **保费占比** | premium_share | `(当前业务范围保费 / 全部业务总保费) * 100` | % | 越高越好 |
-| **商业险平均自主系数** | avg_commercial_index | `(数据源)` | - | 越低越好 |
+| **签单保费** | `premium_written` | `(数据源)` | 万元 | 越高越好 |
+| **满期保费** | `premium_earned` | `(数据源)` | 万元 | 越高越好 |
+| **已报告赔款** | `total_loss_amount` | `(数据源)` | 万元 | 越低越好 |
+| **已报件数** | `claim_count` | `(数据源)` | 件 | 越低越好 |
+| **费用额** | `expense_amount_display` | **`(原始费用额_expense_amount_raw (元) / 10000)`** | **万元** | 越低越好 |
+| **费用率** | `expense_ratio` | **`(原始费用额_expense_amount_raw (元) / (签单保费_premium_written (万元) * 10000)) * 100`** | **%** | 越低越好 |
+| **单均保费** | `avg_premium_per_policy` | `(签单保费 (万元) * 10000) / 保单件数` | 元 | 越高越好 |
+| **保单件数** | `policy_count` | `(签单保费 (万元) * 10000) / 单均保费 (元)` | 件 | 越高越好 |
+| **单均费用** | `avg_expense_per_policy` | **`(费用额 (万元) * 10000) / 保单件数`** | **元** | 越低越好 |
+| **满期率** | `premium_earned_ratio` | `(满期保费 / 签单保费) * 100` | % | 越高越好 |
+| **满期赔付率** | `loss_ratio` | `(已报告赔款 / 满期保费) * 100` | % | 越低越好 |
+| **案均赔款** | `avg_loss_per_case` | `(已报告赔款 (万元) * 10000) / 已报件数` | 元 | 越低越好 |
+| **满期出险率** | `claim_frequency` | `(已报件数 / (保单件数 * 满期率)) * 100` | % | 越低越好 |
+| **变动成本率** | `variable_cost_ratio` | `满期赔付率 + 费用率` | % | 越低越好 |
+| **满期边贡率** | `marginal_contribution_ratio` | `100 - 变动成本率` | % | 越高越好 |
+| **满期边贡额** | `marginal_contribution_amount` | `满期保费 * (满期边贡率 / 100)` | 万元 | 越高越好 |
+| **单均边贡额**| `avg_marginal_contribution_per_policy`| `(满期边贡额(万元) * 10000) / 保单件数(件)` | 元 | 越高越好 |
+| **保费占比** | `premium_share` | `(当前业务范围保费 / 全部业务总保费) * 100` | % | 越高越好 |
+| **商业险平均自主系数** | `avg_commercial_index` | `(数据源)` | - | 越低越好 |
 | ---- | ---- | **以下为计算进度指标的派生过程因子：** | | |
-| **保费时间进度达成率** | premium_time_progress_achievement_rate | YTD模式: `(年度保费达成率 / 年度时间进度) × 100` | % | 越高越好 |
-| **年度保费目标** | annual_premium_target | (来自用户在`/targets`页面的设置) | 万元 | - |
-| **年度保费达成率** | premium_achievement_rate_ytd | `(YTD签单保费 / 年度保费目标) * 100` | % | 越高越好 |
-| **保费缺口** | premium_gap | YTD模式下: `年度保费目标 - YTD签单保费` | 万元 | 越低越好 |
-| **年度时间进度** | time_progress | `(当前周期结束日对应的年内天数 / 365) * 100` | % | - |
+| **保费时间进度达成率** | `premium_time_progress_achievement_rate` | YTD模式: `(年度保费达成率 / 年度时间进度) × 100` | % | 越高越好 |
+| **年度保费目标** | `annual_premium_target` | (来自用户在`/targets`页面的设置) | 万元 | - |
+| **年度保费达成率** | `premium_achievement_rate_ytd` | `(YTD签单保费 / 年度保费目标) * 100` | % | 越高越好 |
+| **保费缺口** | `premium_gap` | YTD模式下: `年度保费目标 - YTD签单保费` | 万元 | 越低越好 |
+| **年度时间进度** | `time_progress` | `(当前周期结束日对应的年内天数 / 365) * 100` | % | - |
 
 ---
 

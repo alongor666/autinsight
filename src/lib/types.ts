@@ -2,7 +2,7 @@
 
 export type KpiKey = 
   | 'premium_written' | 'premium_earned' | 'total_loss_amount' | 'claim_count' 
-  | 'expense_amount' | 'avg_premium_per_policy' | 'policy_count' 
+  | 'expense_amount_display' | 'avg_premium_per_policy' | 'policy_count' 
   | 'premium_earned_ratio' | 'expense_ratio' | 'loss_ratio' | 'avg_loss_per_case' 
   | 'claim_frequency' | 'variable_cost_ratio' | 'marginal_contribution_ratio' 
   | 'marginal_contribution_amount' | 'premium_share' | 'avg_commercial_index'
