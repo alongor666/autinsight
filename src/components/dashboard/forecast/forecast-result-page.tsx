@@ -21,7 +21,7 @@ export default function ForecastResultPage() {
                 <FileWarning className="w-16 h-16 text-muted-foreground/50 mb-4" />
                 <h3 className="text-xl font-semibold mb-2">无预演假设</h3>
                 <p className="text-muted-foreground mb-4 max-w-md">未能找到有效的预演假设配置。请返回目标管理页面进行配置。</p>
-                <Button onClick={() => setActiveView('targets')}>
+                <Button onClick={() => setActiveView('targets', { subView: 'forecast' })}>
                     <ArrowLeft className="mr-2 h-4 w-4" /> 返回配置
                 </Button>
             </div>
@@ -34,7 +34,7 @@ export default function ForecastResultPage() {
 
     return (
         <div className="space-y-6">
-            <Button variant="outline" onClick={() => setActiveView('targets')} className="mb-4">
+            <Button variant="outline" onClick={() => setActiveView('targets', { subView: 'forecast' })} className="mb-4">
                 <ArrowLeft className="mr-2 h-4 w-4" /> 返回配置
             </Button>
             <ForecastAssumptionsSummary assumptions={forecastAssumptions} />

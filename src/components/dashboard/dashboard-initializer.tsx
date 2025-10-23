@@ -4,7 +4,7 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
-import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState } from '@/lib/types';
+import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState, ActiveSubView } from '@/lib/types';
 import { loadPremiumTargets } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
@@ -37,6 +37,7 @@ export default function DashboardInitializer() {
       }
       
       const viewFromUrl = searchParams.get('view') as ActiveView || 'kpi';
+      const subViewFromUrl = searchParams.get('subView') as ActiveSubView || 'settings';
       
       const params = {
         p: searchParams.get('p') || undefined,
@@ -44,6 +45,7 @@ export default function DashboardInitializer() {
         m: (searchParams.get('m') as AnalysisMode) || undefined,
         bt: searchParams.getAll('bt') || undefined,
         view: viewFromUrl,
+        subView: subViewFromUrl,
       };
       
       // If there's no data, default to the upload view unless another view is specified

@@ -100,6 +100,7 @@ export interface TrendData {
 
 export type AnalysisMode = 'ytd' | 'pop' | 'comparison';
 export type ActiveView = 'kpi' | 'thematic' | 'multi-dimensional' | 'targets' | 'forecast' | 'upload';
+export type ActiveSubView = 'settings' | 'forecast';
 
 
 export interface DashboardState {
@@ -115,6 +116,7 @@ export interface DashboardState {
   status: 'initial' | 'ready' | 'loading' | 'error';
   error: string | null;
   activeView: ActiveView;
+  activeSubView: ActiveSubView;
   premiumTargetState: PremiumTargetState;
   forecastAssumptions?: ForecastAssumptions;
 }
@@ -124,7 +126,8 @@ export interface DashboardActions {
   setComparePeriod: (periodId: string) => void;
   setAnalysisMode: (mode: AnalysisMode) => void;
   setSelectedBusinessTypes: (types: string[]) => void;
-  setActiveView: (view: ActiveView) => void;
+  setActiveView: (view: ActiveView, options?: { subView?: ActiveSubView }) => void;
+  setActiveSubView: (subView: ActiveSubView) => void;
   setForecastAssumptions: (assumptions: ForecastAssumptions) => void;
   reset: () => void;
   setPremiumTargetState: (state: PremiumTargetState) => void;
@@ -132,7 +135,7 @@ export interface DashboardActions {
   initialize: (
     rawData: RawBusinessData[] | null,
     targetState: PremiumTargetState,
-    params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView }
+    params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView, subView?: ActiveSubView }
   ) => void;
 }
 
@@ -229,9 +232,9 @@ export interface PremiumTargetState {
 export type PremiumForecastLogic = 'continue_progress' | 'daily_platform' | 'achieve_initial' | 'achieve_adjusted';
 export type PremiumBreakdownLogic = 'ytd_share' | 'pop_share' | 'adjusted_target_share' | 'initial_target_share';
 
-export type EarnedPremiumForecastLogic = 'current_rate' | 'user_defined';
-export type ExpenseForecastLogic = 'current_rate' | 'user_defined';
-export type LossForecastLogic = 'current_rate' | 'user_defined';
+export type EarnedPremiumForecastLogic = 'current_rate' | 'user_defined' | undefined;
+export type ExpenseForecastLogic = 'current_rate' | 'user_defined' | undefined;
+export type LossForecastLogic = 'current_rate' | 'user_defined' | undefined;
 
 export interface ForecastAssumptions {
   // Step 1: Premium Written

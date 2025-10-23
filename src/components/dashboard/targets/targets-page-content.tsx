@@ -11,11 +11,17 @@ import TargetSettingContent from './target-setting-content';
 import ForecastSection from '../forecast/forecast-section';
 
 export default function TargetsPageContent() {
-    const { status, setActiveView } = useDashboard();
+    const { status, setActiveView, activeSubView, setActiveSubView } = useDashboard();
     
+    const handleTabChange = (value: string) => {
+        if (value === 'settings' || value === 'forecast') {
+            setActiveSubView(value);
+        }
+    }
+
     return (
         <Card className="max-w-7xl mx-auto p-0 border-0 shadow-none bg-transparent">
-            <Tabs defaultValue="settings" className="w-full">
+            <Tabs value={activeSubView} onValueChange={handleTabChange} className="w-full">
                 <div className="flex justify-center mb-6">
                     <TabsList className="grid w-full grid-cols-2 max-w-md">
                         <TabsTrigger value="settings">目标设定</TabsTrigger>

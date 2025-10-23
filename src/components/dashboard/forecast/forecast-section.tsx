@@ -12,11 +12,12 @@ const getDefaultAssumptions = (): ForecastAssumptionsType => ({
     premiumForecastLogic: 'continue_progress',
     dailyPlatformPremium: 0,
     premiumBreakdownLogic: 'ytd_share',
-    earnedPremiumForecastLogic: 'current_rate',
+    // --- 核心修复：移除默认值，强制用户选择 ---
+    earnedPremiumForecastLogic: undefined,
     userDefinedEarnedPremiumRatio: null,
-    expenseForecastLogic: 'current_rate',
+    expenseForecastLogic: undefined,
     userDefinedExpenseRatio: null,
-    lossForecastLogic: 'current_rate',
+    lossForecastLogic: undefined,
     userDefinedLossRatio: null,
 });
 

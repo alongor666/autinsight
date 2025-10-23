@@ -4,7 +4,7 @@
 import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
-import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions, ForecastAssumptions } from '@/lib/types';
+import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions, ForecastAssumptions, ActiveSubView } from '@/lib/types';
 import { extractFilterOptions, processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
@@ -29,6 +29,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     processedData: null,
     trendData: null,
     activeView: 'kpi',
+    activeSubView: 'settings',
     premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
     forecastAssumptions: undefined,
   });
@@ -36,7 +37,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   const initialize = useCallback((
     rawData: RawBusinessData[] | null,
     targetState: PremiumTargetState,
-    params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView }
+    params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView, subView?: ActiveSubView }
   ) => {
     if (!rawData || rawData.length === 0) {
         setState(s => ({ ...s, status: 'initial', premiumTargetState: targetState, activeView: params.view || 'upload' }));
@@ -59,6 +60,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         analysisMode: params.m || 'pop',
         selectedBusinessTypes: params.bt || [],
         activeView: params.view || 'kpi',
+        activeSubView: params.subView || 'settings',
         error: null,
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -106,6 +108,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         processedData: null,
         trendData: null,
         activeView: 'upload',
+        activeSubView: 'settings',
         premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
         forecastAssumptions: undefined
     });
@@ -132,10 +135,15 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     setState(s => ({ ...s, status: 'loading', selectedBusinessTypes: types }));
   }, []);
 
-  const setActiveView = useCallback((view: ActiveView) => {
-      if (view === state.activeView) return;
-      setState(s => ({ ...s, activeView: view }));
-  }, [state.activeView]);
+  const setActiveView = useCallback((view: ActiveView, options?: { subView?: ActiveSubView }) => {
+      if (view === state.activeView && options?.subView === state.activeSubView) return;
+      setState(s => ({ ...s, activeView: view, activeSubView: options?.subView || s.activeSubView }));
+  }, [state.activeView, state.activeSubView]);
+
+  const setActiveSubView = useCallback((subView: ActiveSubView) => {
+    if (subView === state.activeSubView) return;
+    setState(s => ({...s, activeSubView: subView}));
+  }, [state.activeSubView]);
 
   const setForecastAssumptions = useCallback((assumptions: ForecastAssumptions) => {
     try {
@@ -143,7 +151,6 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             ...assumptions,
             targetDate: assumptions.targetDate?.toISOString(),
         }));
-        // CRITICAL FIX: Only update assumption and view, do NOT reset other state parts.
         setState(s => ({ ...s, forecastAssumptions: assumptions, activeView: 'forecast' }));
     } catch(e) {
         toast({
@@ -229,7 +236,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     if (state.status === 'error') return;
     
     const newParams = new URLSearchParams();
-    const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
+    const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView, activeSubView } = state;
     
     // Only add data params if data is actually loaded and view is data-dependent
     if (state.rawData && currentPeriodId && !['targets', 'forecast', 'upload'].includes(activeView)) {
@@ -246,6 +253,12 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     } else {
       newParams.delete('view');
     }
+
+    if(activeView === 'targets' && activeSubView !== 'settings') {
+        newParams.set('subView', activeSubView);
+    } else {
+        newParams.delete('subView');
+    }
     
     const newSearch = newParams.toString();
     const currentSearch = searchParams.toString();
@@ -253,7 +266,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     if (newSearch !== currentSearch) {
       router.push(`${pathname}?${newSearch}`, { scroll: false });
     }
-  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname, router, searchParams]);
+  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.activeSubView, pathname, router, searchParams]);
 
   const contextValue = useMemo(() => {
     const actions: DashboardActions = {
@@ -262,6 +275,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         setAnalysisMode,
         setSelectedBusinessTypes,
         setActiveView,
+        setActiveSubView,
         setForecastAssumptions,
         setPremiumTargetState,
         setRawData,
@@ -269,7 +283,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         initialize,
     };
     return { ...state, ...actions };
-  }, [state, reset, setRawData, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setForecastAssumptions, setPremiumTargetState, initialize]);
+  }, [state, reset, setRawData, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setActiveSubView, setForecastAssumptions, setPremiumTargetState, initialize]);
 
   return (
     <DashboardContext.Provider value={contextValue}>

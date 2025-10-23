@@ -25,15 +25,10 @@ export default function DashboardHeader() {
   const handleTabChange = (value: string) => {
     const newView = value as ActiveView;
     // Allow navigating to upload/targets anytime.
-    if (status !== 'ready' && !['upload', 'targets', 'forecast'].includes(newView)) {
+    if (status !== 'ready' && !['upload', 'targets'].includes(newView)) {
         return;
     }
     setActiveView(newView);
-  }
-
-  const getTabValue = () => {
-    if (activeView === 'forecast') return 'targets'; // Keep 'targets' tab active for forecast page
-    return activeView;
   }
 
   return (
@@ -44,7 +39,7 @@ export default function DashboardHeader() {
       </div>
       
       <div className="absolute left-1/2 -translate-x-1/2">
-          <Tabs value={getTabValue()} onValueChange={handleTabChange} className="w-full">
+          <Tabs value={activeView} onValueChange={handleTabChange} className="w-full">
               <TabsList>
                   <TabsTrigger value="kpi" disabled={status !== 'ready'}>KPI看板</TabsTrigger>
                   <TabsTrigger value="thematic" disabled={status !== 'ready'}>专题分析</TabsTrigger>

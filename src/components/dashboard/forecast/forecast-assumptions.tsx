@@ -63,10 +63,10 @@ const StepHeader = ({ title, isCompleted, children }: { title: string, isComplet
 export default function ForecastAssumptionsComponent({ assumptions, onAssumptionsChange, onSubmit, onReset }: ForecastAssumptionsProps) {
     const [popoverOpen, setPopoverOpen] = useState(false);
     
-    const isStep1Completed = assumptions.targetDate !== undefined && (assumptions.premiumForecastLogic !== 'daily_platform' || assumptions.dailyPlatformPremium > 0);
-    const isStep2Completed = assumptions.earnedPremiumForecastLogic === 'current_rate' || (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null && assumptions.userDefinedEarnedPremiumRatio > 0);
-    const isStep3Completed = assumptions.expenseForecastLogic === 'current_rate' || (assumptions.expenseForecastLogic === 'user_defined' && assumptions.userDefinedExpenseRatio !== null && assumptions.userDefinedExpenseRatio > 0);
-    const isStep4Completed = assumptions.lossForecastLogic === 'current_rate' || (assumptions.lossForecastLogic === 'user_defined' && assumptions.userDefinedLossRatio !== null && assumptions.userDefinedLossRatio > 0);
+    const isStep1Completed = assumptions.targetDate !== undefined && (assumptions.premiumForecastLogic !== 'daily_platform' || (assumptions.dailyPlatformPremium || 0) > 0);
+    const isStep2Completed = assumptions.earnedPremiumForecastLogic !== undefined && (assumptions.earnedPremiumForecastLogic === 'current_rate' || (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null && assumptions.userDefinedEarnedPremiumRatio > 0));
+    const isStep3Completed = assumptions.expenseForecastLogic !== undefined && (assumptions.expenseForecastLogic === 'current_rate' || (assumptions.expenseForecastLogic === 'user_defined' && assumptions.userDefinedExpenseRatio !== null && assumptions.userDefinedExpenseRatio > 0));
+    const isStep4Completed = assumptions.lossForecastLogic !== undefined && (assumptions.lossForecastLogic === 'current_rate' || (assumptions.lossForecastLogic === 'user_defined' && assumptions.userDefinedLossRatio !== null && assumptions.userDefinedLossRatio > 0));
     const allStepsCompleted = isStep1Completed && isStep2Completed && isStep3Completed && isStep4Completed;
 
 
@@ -142,7 +142,7 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                      <AccordionItem value="step2">
                          <AccordionTrigger>
                             <StepHeader title="第2步：设定满期保费预演逻辑" isCompleted={isStep2Completed}>
-                                <span className="font-semibold">{assumptions.earnedPremiumForecastLogic === 'current_rate' ? '按当前日均满期率' : `自定义 ${assumptions.userDefinedEarnedPremiumRatio || '??'}%`}</span>
+                                <span className="font-semibold">{assumptions.earnedPremiumForecastLogic === 'current_rate' ? '按当前日均满期率' : assumptions.earnedPremiumForecastLogic === 'user_defined' ? `自定义 ${assumptions.userDefinedEarnedPremiumRatio || '??'}%` : '未选择'}</span>
                             </StepHeader>
                         </AccordionTrigger>
                         <AccordionContent>
@@ -156,7 +156,7 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                      <AccordionItem value="step3">
                          <AccordionTrigger>
                              <StepHeader title="第3步：设定费用预演逻辑" isCompleted={isStep3Completed}>
-                                 <span className="font-semibold">{assumptions.expenseForecastLogic === 'current_rate' ? '按当前费用率' : `自定义 ${assumptions.userDefinedExpenseRatio || '??'}%`}</span>
+                                 <span className="font-semibold">{assumptions.expenseForecastLogic === 'current_rate' ? '按当前费用率' : assumptions.expenseForecastLogic === 'user_defined' ? `自定义 ${assumptions.userDefinedExpenseRatio || '??'}%` : '未选择'}</span>
                              </StepHeader>
                          </AccordionTrigger>
                         <AccordionContent>
@@ -170,7 +170,7 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                     <AccordionItem value="step4" className="border-b-0">
                          <AccordionTrigger>
                             <StepHeader title="第4步：设定赔付预演逻辑" isCompleted={isStep4Completed}>
-                                 <span className="font-semibold">{assumptions.lossForecastLogic === 'current_rate' ? '按当前赔付率' : `自定义 ${assumptions.userDefinedLossRatio || '??'}%`}</span>
+                                 <span className="font-semibold">{assumptions.lossForecastLogic === 'current_rate' ? '按当前赔付率' : assumptions.lossForecastLogic === 'user_defined' ? `自定义 ${assumptions.userDefinedLossRatio || '??'}%` : '未选择'}</span>
                             </StepHeader>
                         </AccordionTrigger>
                         <AccordionContent>
