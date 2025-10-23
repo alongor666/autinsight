@@ -30,6 +30,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     trendData: null,
     activeView: 'kpi',
     premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
+    forecastAssumptions: undefined,
   });
 
   const initialize = useCallback((
@@ -38,7 +39,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView }
   ) => {
     if (!rawData || rawData.length === 0) {
-        setState(s => ({ ...s, status: 'initial', premiumTargetState: targetState, activeView: params.view || 'kpi' }));
+        setState(s => ({ ...s, status: 'initial', premiumTargetState: targetState, activeView: params.view || 'upload' }));
         return;
     }
 
@@ -91,7 +92,23 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     localStorage.removeItem('insurDashData');
     localStorage.removeItem('insurDashPremiumTargets');
     localStorage.removeItem('forecastAssumptions');
-    setState(s => ({...s, status: 'initial', rawData: null, processedData: null, activeView: 'upload'}));
+    // Reset to a clean initial state, ready for re-initialization
+    setState({
+        status: 'initial',
+        rawData: null,
+        error: null,
+        periods: [],
+        businessTypes: [],
+        currentPeriodId: null,
+        comparePeriodId: null,
+        analysisMode: 'pop',
+        selectedBusinessTypes: [],
+        processedData: null,
+        trendData: null,
+        activeView: 'upload',
+        premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
+        forecastAssumptions: undefined
+    });
     toast({
         title: "数据已清除",
         description: "所有本地存储的仪表盘数据已被移除。",
@@ -126,6 +143,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             ...assumptions,
             targetDate: assumptions.targetDate?.toISOString(),
         }));
+        // CRITICAL FIX: Only update assumption and view, do NOT reset other state parts.
         setState(s => ({ ...s, forecastAssumptions: assumptions, activeView: 'forecast' }));
     } catch(e) {
         toast({
@@ -157,18 +175,14 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   // Effect to process data when filters change
   useEffect(() => {
     if (state.status !== 'loading' || !state.rawData || !state.currentPeriodId) {
-        if(state.status === 'loading' && state.activeView !== 'upload') { // if it was loading but we are on a non-data page, set to ready
-            setState(s => ({ ...s, status: 'ready' }));
-        }
-        return;
+      return;
     }
     
-    // Do not process data for these views
+    // Do not process data for these views as they don't depend on period data
     if (['targets', 'forecast', 'upload'].includes(state.activeView)) {
         setState(s => ({ ...s, status: 'ready' }));
         return;
     }
-
 
     const { rawData, currentPeriodId, analysisMode, selectedBusinessTypes, periods, premiumTargetState } = state;
     
@@ -217,8 +231,8 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     const newParams = new URLSearchParams();
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
     
-    // Only add data params if data is actually loaded
-    if (state.status === 'ready' && currentPeriodId) {
+    // Only add data params if data is actually loaded and view is data-dependent
+    if (state.rawData && currentPeriodId && !['targets', 'forecast', 'upload'].includes(activeView)) {
         newParams.set('p', currentPeriodId);
         newParams.set('m', analysisMode);
         if (analysisMode === 'comparison' && comparePeriodId) {
@@ -229,6 +243,8 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     
     if(activeView !== 'kpi') {
       newParams.set('view', activeView);
+    } else {
+      newParams.delete('view');
     }
     
     const newSearch = newParams.toString();
@@ -237,7 +253,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     if (newSearch !== currentSearch) {
       router.push(`${pathname}?${newSearch}`, { scroll: false });
     }
-  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname, router, searchParams]);
+  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, pathname, router, searchParams]);
 
   const contextValue = useMemo(() => {
     const actions: DashboardActions = {

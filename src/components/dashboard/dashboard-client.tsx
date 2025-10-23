@@ -17,11 +17,39 @@ import PageLoading from './page-loading';
 import InitialScreen from './initial-screen';
 import ErrorScreen from './error-screen';
 import LoadingScreen from './loading-screen';
+import { Button } from '../ui/button';
+import { UploadCloud, Info } from 'lucide-react';
 
 function DashboardContent() {
-  const { status, error, activeView } = useDashboard();
+  const { status, error, activeView, setActiveView } = useDashboard();
   
   const renderContent = () => {
+    switch (activeView) {
+      case 'targets':
+        // Targets page can be viewed without data, but forecast section inside needs data.
+        return <TargetsPageContent />;
+
+      case 'forecast':
+        // Forecast page always needs data to calculate results.
+        if (status !== 'ready') {
+          return (
+            <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg min-h-[50vh]">
+              <Info className="w-16 h-16 text-muted-foreground/50 mb-4" />
+              <h3 className="text-xl font-semibold mb-2">无法进行预演</h3>
+              <p className="text-muted-foreground mb-4 max-w-md">经营预演功能需要有效的业务数据作为推算基础。请先上传您的主数据文件。</p>
+              <Button onClick={() => setActiveView('upload')}>
+                  <UploadCloud className="mr-2 h-4 w-4" /> 上传主数据
+              </Button>
+            </div>
+          );
+        }
+        return <ForecastResultPage />;
+
+      case 'upload':
+        return <DataUpload />;
+    }
+
+    // All other views depend on the main data status
     switch (status) {
         case 'loading':
             return <LoadingScreen />;
@@ -33,20 +61,10 @@ function DashboardContent() {
                     return <ThematicAnalysis />;
                 case 'multi-dimensional':
                     return <ChartsSection />;
-                case 'targets':
-                    return <TargetsPageContent />;
-                case 'forecast':
-                    return <ForecastResultPage />;
-                case 'upload':
-                    return <DataUpload />;
                 default:
                     return <KpiCardGrid />;
             }
         case 'initial':
-             // Allow access to these pages even with no data.
-             if (activeView === 'targets') return <TargetsPageContent />;
-             if (activeView === 'forecast') return <ForecastResultPage />;
-             if (activeView === 'upload') return <DataUpload />;
             return <InitialScreen />;
         case 'error':
             return <ErrorScreen error={error} />;
