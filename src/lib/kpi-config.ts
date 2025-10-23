@@ -42,7 +42,7 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
     unit: '%', 
     type: 'ratio', 
     positiveChangeIs: 'increase', 
-    description: 'YTD模式: (年度保费达成率 / 年度时间进度) * 100； PoP模式: (当周增量 / (年度目标/50)) * 100'
+    description: 'YTD模式: (年度保费达成率 / 年度时间进度) * 100； PoP模式: (当周增量 / (年度目标/52)) * 100'
   },
    policy_count_time_progress_achievement_rate: {
     id: 'policy_count_time_progress_achievement_rate',

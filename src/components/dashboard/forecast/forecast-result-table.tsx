@@ -15,30 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, LabelList, Cell } from 'recharts';
-
-interface ForecastResultTableProps {
-    result: ForecastResult | null;
-}
-
-const formatValueForDisplay = (value: number | undefined | null, kpiId: KpiKey): string => {
-    if (value == null || !isFinite(value)) return 'N/A';
-    const kpi = KPIS[kpiId];
-    if (!kpi) return String(value);
-    
-    const options: Intl.NumberFormatOptions = {};
-    if (kpi.unit === '%') {
-        return value.toFixed(2) + '%';
-    }
-    
-    if (kpi.type === 'amount') {
-        options.maximumFractionDigits = 0;
-    } else {
-        options.maximumFractionDigits = 2;
-    }
-    
-    return new Intl.NumberFormat('zh-CN', options).format(value);
-};
-
+import { formatKpiValue as formatValueForDisplay } from '@/lib/data';
 
 const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: () => void }) => {
     const [sortConfig, setSortConfig] = useState<{ key: KpiKey | 'businessType'; direction: 'asc' | 'desc' }>({ key: 'premium_written', direction: 'desc' });
@@ -69,12 +46,8 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     }, [data, sortConfig]);
     
     const headers = useMemo(() => {
-        const headerSet = new Set<(KpiKey | 'businessType')>();
-        headerSet.add('businessType');
-        FORECAST_COLUMNS.forEach(key => {
-            if(key !== 'businessType') headerSet.add(key)
-        });
-        return Array.from(headerSet);
+        // Double-check to filter out any null/undefined values from upstream config
+        return FORECAST_COLUMNS.filter(Boolean) as (KpiKey | 'business_type')[];
     }, []);
 
 
@@ -149,15 +122,11 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
 
 const CustomBarLabel = (props: any) => {
     const { x, y, width, height, value } = props;
-    
-    // Position the label to the right of the bar's origin (x).
-    // 'textAnchor="start"' aligns the left edge of the text to the x-coordinate.
-    const labelX = x - 10;
-    const labelY = y + height / 2;
+    if (width < 5) return null; // Don't render label if bar is too small
 
     return (
         <g>
-            <text x={labelX} y={labelY} dy={5} fill="hsl(var(--muted-foreground))" textAnchor="end" className="text-xs font-semibold">
+            <text x={x - 10} y={y + height / 2} dy={5} fill="hsl(var(--muted-foreground))" textAnchor="end" className="text-xs font-semibold">
                 {value}
             </text>
         </g>
@@ -193,7 +162,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
 
     }, [data, selectedKpi]);
 
-    const chartHeight = chartData.length * 40 + 30;
+    const chartHeight = chartData.length * 45 + 30;
 
     return (
         <div className="space-y-4">
@@ -204,16 +173,16 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                 </TabsList>
                 <Select value={selectedKpi} onValueChange={(v) => setSelectedKpi(v as KpiKey)}>
                     <SelectTrigger className="w-48"><SelectValue placeholder="选择指标" /></SelectTrigger>
-                    <SelectContent>{CHARTABLE_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}</SelectContent>
+                    <SelectContent>{FORECAST_COLUMNS.filter(k => k !== 'business_type').map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}</SelectContent>
                 </Select>
             </div>
              <div style={{ height: `${chartHeight}px` }}>
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 50, left: 20, bottom: 20 }} barCategoryGap="20%">
+                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 50, left: 120, bottom: 20 }} barCategoryGap="25%">
                         <XAxis type="number" hide />
                          <YAxis 
                             type="category" 
-                            dataKey="businessType" 
+                            dataKey="businessType"
                             hide
                         />
                         <Tooltip
