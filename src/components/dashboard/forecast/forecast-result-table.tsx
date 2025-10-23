@@ -1,28 +1,40 @@
 // src/components/dashboard/forecast/forecast-result-table.tsx
 "use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { KPIS } from '@/lib/kpi-config';
+import { KPIS, FORECAST_COLUMNS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
 import type { ForecastResult, KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR, getDynamicColorByPremiumProgress } from '@/lib/colors';
-import { ArrowUpDown, Users } from 'lucide-react';
+import { ArrowUpDown, Users, Copy, Check, BarChartHorizontal, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-
-const FORECAST_COLUMNS: (KpiKey | 'business_type')[] = [
-    'business_type', 'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'loss_ratio', 
-    'expense_ratio', 'premium_written', 'marginal_contribution_amount', 'expense_amount', 'total_loss_amount'
-];
+import { useToast } from '@/hooks/use-toast';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, LabelList, Cell } from 'recharts';
 
 interface ForecastResultTableProps {
     result: ForecastResult | null;
 }
 
-export default function ForecastResultTable({ result }: ForecastResultTableProps) {
+const formatValueForDisplay = (value: number | undefined | null, kpiId: KpiKey): string => {
+    if (value === null || value === undefined || !isFinite(value)) return 'N/A';
+    const kpi = KPIS[kpiId];
+    if (!kpi) return String(value);
+
+    const isRatio = kpi.type === 'ratio';
+    return new Intl.NumberFormat('zh-CN', {
+        maximumFractionDigits: isRatio ? 2 : 0,
+        minimumFractionDigits: isRatio ? 2 : 0,
+    }).format(value) + (isRatio ? '%' : '');
+};
+
+
+const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: () => void }) => {
     const [sortConfig, setSortConfig] = useState<{ key: KpiKey | 'businessType'; direction: 'asc' | 'desc' }>({ key: 'premium_written', direction: 'desc' });
 
     const requestSort = (key: KpiKey | 'businessType') => {
@@ -33,12 +45,9 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
         setSortConfig({ key, direction });
     };
 
-    const sortedData = useMemo(() => {
-        if (!result) return [];
-        
-        const dataToSort = [...result.byBusinessType];
-
-        return dataToSort.sort((a, b) => {
+     const sortedData = useMemo(() => {
+        if (!data) return [];
+        return [...data].sort((a, b) => {
             let aValue, bValue;
             if (sortConfig.key === 'businessType') {
                 aValue = a.businessType;
@@ -47,65 +56,173 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
                 aValue = a.kpis[sortConfig.key as KpiKey] as number;
                 bValue = b.kpis[sortConfig.key as KpiKey] as number;
             }
-
             if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
             if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
             return 0;
         });
+    }, [data, sortConfig]);
 
-    }, [result, sortConfig]);
+    return (
+        <div className="space-y-4">
+            <div className="flex justify-end">
+                <Button variant="outline" size="sm" onClick={onCopy}><Copy className="mr-2 h-4 w-4"/> 复制表格</Button>
+            </div>
+            <ScrollArea className="h-[60vh] w-full border rounded-md">
+                <Table>
+                    <TableHeader className="sticky top-0 bg-background z-20">
+                        <TableRow>
+                            {FORECAST_COLUMNS.map(key => (
+                                <TableHead 
+                                    key={key} 
+                                    className={cn(
+                                        'whitespace-nowrap',
+                                        key !== 'business_type' ? 'text-right' : 'font-semibold text-center sticky left-0 z-30 bg-background',
+                                    )}
+                                    style={{minWidth: key === 'business_type' ? '200px' : '120px'}}
+                                >
+                                    <Button variant="ghost" onClick={() => requestSort(key)} className="w-full justify-center px-2 h-auto flex-col gap-0.5">
+                                        <div className="flex items-center gap-1">
+                                            <span>{key === 'business_type' ? '业务类型' : KPIS[key as keyof typeof KPIS]?.name}</span>
+                                            <ArrowUpDown className="h-3 w-3" />
+                                        </div>
+                                        <span className="text-xs text-muted-foreground font-normal">{key !== 'business_type' && `(${KPIS[key as keyof typeof KPIS]?.unit})`}</span>
+                                    </Button>
+                                </TableHead>
+                            ))}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {sortedData.map((row: ProcessedBusinessData) => (
+                            <TableRow key={row.businessType}>
+                                {FORECAST_COLUMNS.map((key) => {
+                                    const value = key === 'business_type' ? row.businessType : row.kpis[key as keyof typeof row.kpis];
+                                    let colorStyle = {};
+                                     if(key !== 'business_type' && KPIS[key]) {
+                                        if (['loss_ratio', 'expense_ratio', 'variable_cost_ratio'].includes(key)) {
+                                             colorStyle = { color: getDynamicColorByVCR(row.vcr) };
+                                        } else if (key === 'premium_time_progress_achievement_rate') {
+                                            colorStyle = { color: getDynamicColorByPremiumProgress(value as number) };
+                                        } else if (key === 'marginal_contribution_ratio') {
+                                            colorStyle = { color: getDynamicColorByVCR(100 - (value as number)) };
+                                        }
+                                    }
 
-    const renderTableBody = () => {
-        if (!result) {
-            return (
-                <TableRow>
-                    <TableCell colSpan={FORECAST_COLUMNS.length} className="h-96 text-center text-muted-foreground">
-                        请在配置页面完成预演假设，以生成预测结果。
-                    </TableCell>
-                </TableRow>
-            );
-        }
+                                    return (
+                                        <TableCell
+                                            key={key}
+                                            style={colorStyle}
+                                            className={cn(
+                                                'whitespace-nowrap',
+                                                key !== 'business_type' ? 'text-right' : `font-semibold text-center sticky left-0 z-10 bg-background`,
+                                            )}
+                                        >
+                                            {key === 'business_type' ? String(value) : formatValueForDisplay(value as number, key as KpiKey)}
+                                        </TableCell>
+                                    );
+                                })}
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+                <ScrollBar orientation="horizontal" />
+            </ScrollArea>
+        </div>
+    )
+}
 
-        return sortedData.map((row: ProcessedBusinessData) => (
-            <TableRow key={row.businessType}>
-                {FORECAST_COLUMNS.map((key) => {
-                    if (key !== 'business_type' && !KPIS[key]) return null;
-                    
-                    const kpiDef = (key !== 'business_type') ? KPIS[key as KpiKey] : null;
-                    let colorStyle = {};
-                    if(kpiDef) {
-                        if (['loss_ratio', 'expense_ratio', 'variable_cost_ratio'].includes(key)) {
-                             colorStyle = { color: getDynamicColorByVCR(row.vcr) };
-                        } else if (key === 'initial_premium_achievement_rate_ytd') {
-                            const value = row.kpis[key] as number;
-                            colorStyle = { color: getDynamicColorByPremiumProgress(value) };
-                        } else if (key === 'marginal_contribution_ratio') {
-                             const value = row.kpis[key] as number;
-                            colorStyle = { color: getDynamicColorByVCR(100 - value) };
-                        }
-                    }
-                    
-                    const value = key === 'business_type' ? row.businessType : row.kpis[key as keyof typeof row.kpis];
+const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
+    const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
-                    return (
-                        <TableCell
-                            key={key}
-                            style={colorStyle}
-                            className={cn(
-                                key !== 'business_type' ? 'text-right' : `font-semibold pl-4`,
-                                key === 'business_type' && 'sticky left-0 z-10 bg-background',
-                                key === 'expense_amount' && 'hidden'
-                            )}
-                        >
-                            {key === 'business_type' ? String(value) : formatKpiValue(value as number, key as KpiKey)}
-                        </TableCell>
-                    );
-                })}
-            </TableRow>
-        ));
-    };
+    const sortedData = useMemo(() => {
+        return [...data].sort((a, b) => (b.kpis[selectedKpi] as number) - (a.kpis[selectedKpi] as number));
+    }, [data, selectedKpi]);
 
-    const visibleColumns = FORECAST_COLUMNS;
+    const chartHeight = sortedData.length * 35 + 50;
+
+    return (
+        <div className="space-y-4">
+             <div className="flex justify-end">
+                <Select value={selectedKpi} onValueChange={(v) => setSelectedKpi(v as KpiKey)}>
+                    <SelectTrigger className="w-48"><SelectValue placeholder="选择指标" /></SelectTrigger>
+                    <SelectContent>{CHARTABLE_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}</SelectContent>
+                </Select>
+            </div>
+             <div style={{ height: `${chartHeight}px` }}>
+                <ResponsiveContainer width="100%" height="100%">
+                    <BarChart layout="vertical" data={sortedData} margin={{ top: 5, right: 60, left: 10, bottom: 5 }}>
+                        <XAxis type="number" hide />
+                        <YAxis 
+                            type="category" 
+                            dataKey="businessType" 
+                            width={150}
+                            tick={{ fontSize: 12, textAnchor: 'middle' }}
+                            axisLine={false} 
+                            tickLine={false}
+                            className="text-center"
+                        />
+                        <Tooltip
+                            cursor={{ fill: 'hsl(var(--muted))' }}
+                            formatter={(value: number) => [formatValueForDisplay(value, selectedKpi), KPIS[selectedKpi].name]}
+                        />
+                        <Bar dataKey={`kpis.${selectedKpi}`} radius={[0, 4, 4, 0]}>
+                            {sortedData.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
+                            ))}
+                            <LabelList 
+                                dataKey={`kpis.${selectedKpi}`}
+                                position="right" 
+                                offset={5}
+                                className="fill-foreground"
+                                fontSize={12}
+                                formatter={(value: number) => formatValueForDisplay(value, selectedKpi)}
+                            />
+                        </Bar>
+                    </BarChart>
+                </ResponsiveContainer>
+            </div>
+        </div>
+    )
+}
+
+export default function ForecastResultTable({ result }: ForecastResultTableProps) {
+    const { toast } = useToast();
+    const [isCopied, setIsCopied] = useState(false);
+
+    const handleCopyToClipboard = useCallback(() => {
+        if (!result) return;
+        const headers = FORECAST_COLUMNS.map(key => key === 'business_type' ? '业务类型' : KPIS[key as KpiKey]?.name).join('\t');
+        const rows = result.byBusinessType.map(row => {
+            return FORECAST_COLUMNS.map(key => {
+                 const value = key === 'business_type' ? row.businessType : row.kpis[key as KpiKey];
+                 return typeof value === 'number' ? value.toFixed(2) : value;
+            }).join('\t');
+        }).join('\n');
+        
+        navigator.clipboard.writeText(`${headers}\n${rows}`).then(() => {
+            setIsCopied(true);
+            toast({ title: "已复制到剪贴板" });
+            setTimeout(() => setIsCopied(false), 2000);
+        }).catch(err => {
+            console.error('Failed to copy text: ', err);
+            toast({ variant: 'destructive', title: "复制失败", description: "无法将数据写入剪贴板。" });
+        });
+    }, [result, toast]);
+
+    if (!result) {
+        return (
+             <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center">
+                        <Users className="mr-2 h-5 w-5 text-primary"/>
+                        “分业务线”指标预测明细
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="h-[60vh] flex items-center justify-center">
+                    <p className="text-muted-foreground">正在等待预测结果...</p>
+                </CardContent>
+            </Card>
+        )
+    }
 
     return (
         <Card>
@@ -114,29 +231,23 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
                     <Users className="mr-2 h-5 w-5 text-primary"/>
                     “分业务线”指标预测明细
                 </CardTitle>
-                <CardDescription>各业务线在设定假设下的详细预测数据，可点击列头进行排序</CardDescription>
+                <CardDescription>各业务线在设定假设下的详细预测数据。</CardDescription>
             </CardHeader>
             <CardContent>
-                <ScrollArea className="h-[60vh] w-full border rounded-md">
-                    <Table>
-                        <TableHeader className="sticky top-0 bg-background z-20">
-                            <TableRow>
-                                {visibleColumns.map(key => (
-                                    <TableHead key={key} className={cn(key !== 'business_type' ? 'text-right' : 'font-semibold', key === 'business_type' && 'sticky left-0 z-30 bg-background')}>
-                                        <Button variant="ghost" onClick={() => requestSort(key as KpiKey | 'businessType')} className="px-2">
-                                            {key === 'business_type' ? '业务类型' : (KPIS[key as keyof typeof KPIS]?.name)}
-                                            <ArrowUpDown className="ml-2 h-3 w-3" />
-                                        </Button>
-                                    </TableHead>
-                                ))}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {renderTableBody()}
-                        </TableBody>
-                    </Table>
-                    <ScrollBar orientation="horizontal" />
-                </ScrollArea>
+                <Tabs defaultValue="table" className="w-full">
+                    <div className="flex justify-end">
+                        <TabsList>
+                            <TabsTrigger value="table"><Table2 className="mr-2 h-4 w-4"/> 数据表</TabsTrigger>
+                            <TabsTrigger value="chart"><BarChartHorizontal className="mr-2 h-4 w-4"/> 条形图</TabsTrigger>
+                        </TabsList>
+                    </div>
+                    <TabsContent value="table" className="mt-4">
+                        <TableView data={result.byBusinessType} onCopy={handleCopyToClipboard} />
+                    </TabsContent>
+                    <TabsContent value="chart" className="mt-4">
+                        <BarChartView data={result.byBusinessType} />
+                    </TabsContent>
+                </Tabs>
             </CardContent>
         </Card>
     );

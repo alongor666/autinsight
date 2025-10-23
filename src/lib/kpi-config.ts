@@ -95,7 +95,12 @@ export const KPI_GRID_LAYOUT: (KpiKey | null)[] = [
 
 
 export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)
-  .filter(k => ['amount', 'count', 'average'].includes(k.type))
+  .filter(k => ['amount', 'count', 'average', 'ratio', 'index'].includes(k.type))
   .map(k => k.id as KpiKey);
 
 export const DONUT_PARETO_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count').map(k => k.id as KpiKey);
+
+export const FORECAST_COLUMNS: (KpiKey | 'business_type')[] = [
+    'business_type', 'premium_time_progress_achievement_rate', 'marginal_contribution_ratio', 'loss_ratio', 
+    'expense_ratio', 'premium_written', 'marginal_contribution_amount', 'expense_amount_display', 'total_loss_amount'
+];

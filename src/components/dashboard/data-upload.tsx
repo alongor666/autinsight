@@ -38,7 +38,7 @@ export default function DataUpload() {
           const requiredFields = [
             'period_id', 'period_label', 'business_type', 'premium_written', 
             'avg_premium_per_policy', 'premium_earned', 'claim_count', 
-            'total_loss_amount', 'expense_ratio', 'avg_commercial_index', 
+            'total_loss_amount', 'avg_commercial_index', 
             'expense_amount_raw'
           ];
           
@@ -118,7 +118,7 @@ export default function DataUpload() {
                 <h3 className="font-semibold mb-2 text-card-foreground">数据格式要求</h3>
                 <p className="text-sm text-muted-foreground mb-4">请确保您的CSV文件为UTF-8编码，并包含以下必需的列标题(其中`expense_amount_raw`单位为**万元**)：</p>
                 <code className="block text-xs bg-muted p-3 rounded-md whitespace-pre-wrap overflow-x-auto text-muted-foreground">
-                    period_id, period_label, business_type, premium_written, avg_premium_per_policy, premium_earned, claim_count, total_loss_amount, expense_ratio, avg_commercial_index, expense_amount_raw
+                    period_id, period_label, business_type, premium_written, avg_premium_per_policy, premium_earned, claim_count, total_loss_amount, avg_commercial_index, expense_amount_raw
                 </code>
                  <p className="text-sm text-muted-foreground mt-4">`period_id` 示例: `2024-W26` (年-W周)</p>
             </div>
