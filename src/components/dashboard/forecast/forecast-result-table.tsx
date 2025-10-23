@@ -8,7 +8,7 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { KPIS, FORECAST_COLUMNS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
 import type { ForecastResult, KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
-import { ArrowUpDown, Users, Copy, Check, BarChartHorizontal, Table2 } from 'lucide-react';
+import { ArrowUpDown, Users, Copy, Check, BarChartHorizontal, Table2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -69,8 +69,8 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     }, [data, sortConfig]);
     
     const headers = useMemo(() => {
-        const headerSet = new Set<(KpiKey | 'businessType')>();
-        headerSet.add('businessType');
+        const headerSet = new Set<(KpiKey | 'business_type')>();
+        headerSet.add('business_type');
         FORECAST_COLUMNS.forEach(key => {
             if(key !== 'businessType') headerSet.add(key)
         });
@@ -149,13 +149,16 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
 
 const CustomBarLabel = (props: any) => {
     const { x, y, width, height, value } = props;
-    if (width < 20) return null;
+    
+    // Position the label to the left of the bar's origin (x).
+    // 'textAnchor="end"' aligns the right edge of the text to the x-coordinate.
+    // A negative offset creates a gap.
+    const labelX = x - 10; 
+    const labelY = y + height / 2;
 
-    // CRITICAL FIX: Set textAnchor to "end" and provide a negative offset from the bar's start.
-    // This right-aligns the text and creates a safe gap.
     return (
         <g>
-            <text x={x - 10} y={y + height / 2} dy={4} fill="hsl(var(--muted-foreground))" textAnchor="end" className="text-xs font-semibold">
+            <text x={labelX} y={labelY} dy={5} fill="hsl(var(--muted-foreground))" textAnchor="end" className="text-xs font-semibold">
                 {value}
             </text>
         </g>
@@ -178,7 +181,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
         const maxValue = sorted[0].kpis[selectedKpi] as number;
         const secondMaxValue = sorted[1].kpis[selectedKpi] as number;
         
-        const visualLimit = secondMaxValue * 2.2;
+        const visualLimit = secondMaxValue > 0 ? secondMaxValue * 2.2 : maxValue;
 
         return sorted.map(d => {
             const originalValue = d.kpis[selectedKpi] as number;
@@ -191,7 +194,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
 
     }, [data, selectedKpi]);
 
-    const chartHeight = chartData.length * 40 + 30;
+    const chartHeight = chartData.length * 40 + 50;
 
     return (
         <div className="space-y-4">
@@ -207,15 +210,12 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
             </div>
              <div style={{ height: `${chartHeight}px` }}>
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 50, left: 10, bottom: 5 }} barCategoryGap="20%">
+                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 50, left: 120, bottom: 20 }} barCategoryGap="20%">
                         <XAxis type="number" hide />
                          <YAxis 
                             type="category" 
                             dataKey="businessType" 
-                            width={150}
-                            tick={false}
-                            axisLine={false}
-                            tickLine={false}
+                            hide
                         />
                         <Tooltip
                             cursor={{ fill: 'hsl(var(--muted))' }}
