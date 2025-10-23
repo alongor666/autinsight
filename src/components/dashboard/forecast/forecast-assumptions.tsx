@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { Calendar as CalendarIcon, CheckCircle, Circle, BarChart, RefreshCcw } from 'lucide-react';
+import { Calendar as CalendarIcon, CheckCircle, BarChart, RefreshCcw, Edit } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { format, endOfMonth, isBefore, startOfToday, isSameDay } from 'date-fns';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -49,7 +49,11 @@ interface ForecastAssumptionsProps {
 const StepHeader = ({ title, isCompleted, children }: { title: string, isCompleted: boolean, children: React.ReactNode }) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center">
-            {isCompleted ? <CheckCircle className="h-5 w-5 text-green-500 mr-3"/> : <Circle className="h-5 w-5 text-muted-foreground mr-3"/> }
+            {isCompleted ? (
+                <CheckCircle className="h-5 w-5 text-green-500 mr-3 shrink-0"/> 
+            ) : (
+                <Edit className="h-5 w-5 text-muted-foreground mr-3 shrink-0"/>
+            )}
             <span className="font-semibold">{title}</span>
         </div>
         <div className="text-sm text-muted-foreground mr-4 truncate max-w-[200px]">{children}</div>
@@ -59,10 +63,11 @@ const StepHeader = ({ title, isCompleted, children }: { title: string, isComplet
 export default function ForecastAssumptionsComponent({ assumptions, onAssumptionsChange, onSubmit, onReset }: ForecastAssumptionsProps) {
     const [popoverOpen, setPopoverOpen] = useState(false);
     
-    const isStep1Completed = assumptions.targetDate !== undefined;
-    const isStep2Completed = assumptions.earnedPremiumForecastLogic === 'current_rate' || (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null);
-    const isStep3Completed = assumptions.expenseForecastLogic === 'current_rate' || (assumptions.expenseForecastLogic === 'user_defined' && assumptions.userDefinedExpenseRatio !== null);
-    const isStep4Completed = assumptions.lossForecastLogic === 'current_rate' || (assumptions.lossForecastLogic === 'user_defined' && assumptions.userDefinedLossRatio !== null);
+    const isStep1Completed = assumptions.targetDate !== undefined && (assumptions.premiumForecastLogic !== 'daily_platform' || assumptions.dailyPlatformPremium > 0);
+    const isStep2Completed = assumptions.earnedPremiumForecastLogic === 'current_rate' || (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null && assumptions.userDefinedEarnedPremiumRatio > 0);
+    const isStep3Completed = assumptions.expenseForecastLogic === 'current_rate' || (assumptions.expenseForecastLogic === 'user_defined' && assumptions.userDefinedExpenseRatio !== null && assumptions.userDefinedExpenseRatio > 0);
+    const isStep4Completed = assumptions.lossForecastLogic === 'current_rate' || (assumptions.lossForecastLogic === 'user_defined' && assumptions.userDefinedLossRatio !== null && assumptions.userDefinedLossRatio > 0);
+    const allStepsCompleted = isStep1Completed && isStep2Completed && isStep3Completed && isStep4Completed;
 
 
     return (
@@ -75,7 +80,7 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                     </div>
                     <div className="flex gap-2">
                         <Button variant="ghost" size="sm" onClick={onReset}><RefreshCcw /> 重置</Button>
-                        <Button size="sm" onClick={onSubmit} disabled={!isStep1Completed || !isStep2Completed || !isStep3Completed || !isStep4Completed}>
+                        <Button size="sm" onClick={onSubmit} disabled={!allStepsCompleted}>
                             <BarChart />
                             生成预演报告
                         </Button>
@@ -102,7 +107,7 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                                             </Button>
                                         </PopoverTrigger>
                                         <PopoverContent className="w-auto p-0" align="start">
-                                            <div className="p-2 border-b">
+                                             <div className="p-2 border-b">
                                                 <h4 className="text-sm font-medium mb-2 px-2">快捷选择</h4>
                                                 <ScrollArea className="h-40"><div className="grid grid-cols-2 gap-2 pr-2">
                                                     {futureMonthEnds.map(date => (<Button key={date.toISOString()} variant="ghost" size="sm" className={cn("w-full justify-start", isSameDay(date, assumptions.targetDate || new Date(0)) && "bg-accent text-accent-foreground")} onClick={() => {onAssumptionsChange({ ...assumptions, targetDate: date }); setPopoverOpen(false);}}>{format(date, 'yyyy-MM-dd')}</Button>))}
@@ -162,7 +167,7 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                         </AccordionContent>
                     </AccordionItem>
                     
-                    <AccordionItem value="step4">
+                    <AccordionItem value="step4" className="border-b-0">
                          <AccordionTrigger>
                             <StepHeader title="第4步：设定赔付预演逻辑" isCompleted={isStep4Completed}>
                                  <span className="font-semibold">{assumptions.lossForecastLogic === 'current_rate' ? '按当前赔付率' : `自定义 ${assumptions.userDefinedLossRatio || '??'}%`}</span>
