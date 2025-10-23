@@ -71,7 +71,13 @@ const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
         return <circle cx={cx} cy={cy} r={3} fill={stroke} />;
     };
     
-    const yAxisDomain = isRatioOrAverage ? ['dataMin', (dataMax: number) => dataMax * 1.01] : [0, (dataMax: number) => dataMax * 1.01];
+    const yAxisDomain = useMemo(() => {
+        if (isRatioOrAverage) {
+            return ['dataMin', (dataMax: number) => dataMax * 1.01];
+        }
+        return [0, 'dataMax'];
+    }, [isRatioOrAverage]);
+
 
     return (
         <div className="h-[400px]">
