@@ -5,7 +5,7 @@ import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } fro
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
 import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions, ForecastAssumptions, ActiveSubView } from '@/lib/types';
-import { extractFilterOptions, processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
+import { processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
 const TREND_DATA_WINDOW = 15;
@@ -34,37 +34,6 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     forecastAssumptions: undefined,
   });
 
-  const initialize = useCallback((
-    rawData: RawBusinessData[] | null,
-    targetState: PremiumTargetState,
-    params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView, subView?: ActiveSubView }
-  ) => {
-    if (!rawData || rawData.length === 0) {
-        setState(s => ({ ...s, status: 'initial', premiumTargetState: targetState, activeView: params.view || 'upload' }));
-        return;
-    }
-
-    const { periods, businessTypes } = extractFilterOptions(rawData);
-    const latestPeriod = periods[0]?.id;
-    const previousPeriod = periods[1]?.id || latestPeriod;
-
-    setState({
-        ...state,
-        status: 'loading',
-        rawData: rawData,
-        periods,
-        businessTypes,
-        premiumTargetState: targetState,
-        currentPeriodId: params.p || latestPeriod,
-        comparePeriodId: params.cp || previousPeriod,
-        analysisMode: params.m || 'pop',
-        selectedBusinessTypes: params.bt || [],
-        activeView: params.view || 'kpi',
-        activeSubView: params.subView || 'settings',
-        error: null,
-    });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
   const setRawData = useCallback((data: RawBusinessData[], fileName: string) => {
     try {
         const dataToStore = { data, fileName, uploadedAt: new Date().toISOString() };
@@ -73,8 +42,28 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             title: "数据已保存",
             description: `${fileName} 已成功保存到浏览器中。`,
         });
+        // Instead of calling initialize, we now just set the state directly
+        // to trigger the data processing effect.
         const targetState = loadPremiumTargets();
-        initialize(data, targetState, { view: 'kpi' });
+        const { periods, businessTypes } = extractFilterOptions(data);
+        const latestPeriod = periods[0]?.id;
+        const previousPeriod = periods[1]?.id || latestPeriod;
+
+        setState(s => ({
+          ...s,
+          status: 'loading',
+          rawData: data,
+          periods,
+          businessTypes,
+          premiumTargetState: targetState,
+          currentPeriodId: latestPeriod,
+          comparePeriodId: previousPeriod,
+          analysisMode: 'pop',
+          selectedBusinessTypes: [],
+          activeView: 'kpi',
+          error: null,
+        }));
+
     } catch (error) {
         console.error("Failed to save to localStorage", error);
         let description = '无法将数据保存到浏览器。';
@@ -87,7 +76,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             description,
         });
     }
-  }, [toast, initialize]);
+  }, [toast]);
 
 
   const reset = useCallback(() => {
@@ -137,12 +126,12 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   const setActiveView = useCallback((view: ActiveView, options?: { subView?: ActiveSubView }) => {
       if (view === state.activeView && options?.subView === state.activeSubView) return;
-      setState(s => ({ ...s, activeView: view, activeSubView: options?.subView || s.activeSubView }));
+      setState(s => ({ ...s, status: 'loading', activeView: view, activeSubView: options?.subView || s.activeSubView }));
   }, [state.activeView, state.activeSubView]);
 
   const setActiveSubView = useCallback((subView: ActiveSubView) => {
     if (subView === state.activeSubView) return;
-    setState(s => ({...s, activeSubView: subView}));
+    setState(s => ({...s, status: 'loading', activeSubView: subView}));
   }, [state.activeSubView]);
 
   const setForecastAssumptions = useCallback((assumptions: ForecastAssumptions) => {
@@ -182,10 +171,11 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   // Effect to process data when filters change
   useEffect(() => {
     if (state.status !== 'loading' || !state.rawData || !state.currentPeriodId) {
+      // If we are not loading, or have no data/period, do nothing.
       return;
     }
     
-    // Do not process data for these views as they don't depend on period data
+    // Do not process main data for these views as they don't depend on it
     if (['targets', 'forecast', 'upload'].includes(state.activeView)) {
         setState(s => ({ ...s, status: 'ready' }));
         return;
@@ -232,14 +222,14 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   // Effect to sync state to URL
   useEffect(() => {
-    // Only sync URL if we are not in an error state
-    if (state.status === 'error') return;
+    // Only sync URL if we have finished loading and are not in an error state.
+    if (state.status !== 'ready' || !state.currentPeriodId) return;
     
     const newParams = new URLSearchParams();
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView, activeSubView } = state;
     
     // Only add data params if data is actually loaded and view is data-dependent
-    if (state.rawData && currentPeriodId && !['targets', 'forecast', 'upload'].includes(activeView)) {
+    if (state.rawData && !['targets', 'forecast', 'upload'].includes(activeView)) {
         newParams.set('p', currentPeriodId);
         newParams.set('m', analysisMode);
         if (analysisMode === 'comparison' && comparePeriodId) {
@@ -266,7 +256,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     if (newSearch !== currentSearch) {
       router.push(`${pathname}?${newSearch}`, { scroll: false });
     }
-  }, [state.status, state.rawData, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.activeSubView, pathname, router, searchParams]);
+  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.activeSubView, state.rawData, pathname, router, searchParams]);
 
   const contextValue = useMemo(() => {
     const actions: DashboardActions = {
@@ -280,10 +270,10 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         setPremiumTargetState,
         setRawData,
         reset,
-        initialize,
+        setState, // Expose setState for the initializer
     };
     return { ...state, ...actions };
-  }, [state, reset, setRawData, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setActiveSubView, setForecastAssumptions, setPremiumTargetState, initialize]);
+  }, [state, reset, setRawData, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setActiveSubView, setForecastAssumptions, setPremiumTargetState]);
 
   return (
     <DashboardContext.Provider value={contextValue}>

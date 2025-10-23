@@ -104,17 +104,17 @@ export type ActiveSubView = 'settings' | 'forecast';
 
 
 export interface DashboardState {
+  status: 'initial' | 'ready' | 'loading' | 'error';
+  rawData: RawBusinessData[] | null;
+  error: string | null;
   periods: { id: string, label: string }[];
   businessTypes: string[];
   currentPeriodId: string | null;
   comparePeriodId: string | null;
   analysisMode: AnalysisMode;
   selectedBusinessTypes: string[];
-  rawData: RawBusinessData[] | null;
   processedData: DashboardData | null;
   trendData: TrendData[] | null;
-  status: 'initial' | 'ready' | 'loading' | 'error';
-  error: string | null;
   activeView: ActiveView;
   activeSubView: ActiveSubView;
   premiumTargetState: PremiumTargetState;
@@ -132,11 +132,8 @@ export interface DashboardActions {
   reset: () => void;
   setPremiumTargetState: (state: PremiumTargetState) => void;
   setRawData: (data: RawBusinessData[], fileName: string) => void;
-  initialize: (
-    rawData: RawBusinessData[] | null,
-    targetState: PremiumTargetState,
-    params: { p?: string, cp?: string, m?: AnalysisMode, bt?: string[], view?: ActiveView, subView?: ActiveSubView }
-  ) => void;
+  // This is now exposed for the initializer to perform its one-time setup
+  setState: React.Dispatch<React.SetStateAction<DashboardState>>;
 }
 
 // =================================================================
