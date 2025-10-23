@@ -5,7 +5,7 @@ import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } fro
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
 import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions, ForecastAssumptions, ActiveSubView } from '@/lib/types';
-import { processDashboardData, processTrendData, loadPremiumTargets } from '@/lib/data';
+import { processDashboardData, processTrendData, loadPremiumTargets, extractFilterOptions } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
 const TREND_DATA_WINDOW = 15;
