@@ -120,10 +120,7 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
 
             // FORECAST new absolute values
             const forecastPremiumEarned = forecastPremiumWritten * (finalEarnedPremiumRatio / 100);
-            
-            // **核心修复**: 使用预测的签单保费和最终费用率计算预测费用额
-            const forecastExpenseAmount = forecastPremiumWritten * (finalExpenseRatio / 100);
-            
+            const forecastExpenseAmountRaw = forecastPremiumWritten * (finalExpenseRatio / 100) * 10000;
             const forecastTotalLossAmount = forecastPremiumEarned * (finalLossRatio / 100);
             const forecastPolicyCount = safeDivide(forecastPremiumWritten * 10000, lockedAvgPremiumPerPolicy);
             const forecastClaimCount = safeDivide(forecastPolicyCount * safeDivide(forecastPremiumEarned, forecastPremiumWritten) * lockedClaimFrequency, 100);
@@ -140,8 +137,7 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
                 total_loss_amount: forecastTotalLossAmount,
                 expense_ratio: finalExpenseRatio,
                 avg_commercial_index: baseKpis.avg_commercial_index,
-                // **核心修复**: 传入预测的费用额（以“元”为单位）
-                expense_amount_raw: forecastExpenseAmount * 10000, 
+                expense_amount_raw: forecastExpenseAmountRaw, 
             };
 
             const forecastKpis = calculateKpis(forecastRawData, forecastTotalPremium, activeTargets, initialTargets);

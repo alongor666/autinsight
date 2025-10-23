@@ -117,7 +117,6 @@ const recalculateAllKpisFromPopTotals = (
     
     const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
     const loss_ratio = safeDivide(p.total_loss_amount, p.premium_earned) * 100;
-    // **核心修复**：当周费用率必须基于当周发生额重新计算
     const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
     const effectivePoliciesForFreq = p.policy_count * (premium_earned_ratio / 100);
     const claim_frequency = safeDivide(p.claim_count, effectivePoliciesForFreq) * 100;
@@ -206,10 +205,10 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
 
   const total_policy_count = data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0);
   const avg_premium_per_policy = safeDivide(total.premium_written * 10000, total_policy_count);
+  
   // **核心修复**: 聚合费用率必须基于总费用(元)和总保费(元)重新计算
   const expense_ratio = safeDivide(total.expense_amount_raw, total.premium_written * 10000) * 100;
   
-  // Correctly calculate weighted average for avg_commercial_index
   const totalWeightedIndex = data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0);
   const avg_commercial_index = safeDivide(totalWeightedIndex, total.premium_written);
 
@@ -248,9 +247,7 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
     }
     // PoP policy count MUST be calculated by subtracting, as avg_premium can change.
     popKpis.policy_count = (current.policy_count || 0) - (previous ? (previous.policy_count || 0) : 0);
-    // **费用额**也必须作为绝对值进行减法
     popKpis.expense_amount = (current.expense_amount || 0) - (previous ? (previous.expense_amount || 0) : 0);
-
 
     return popKpis;
 };
@@ -442,7 +439,7 @@ export const processTrendData = (
         
         return {
             periodId: currentYtd.periodId,
-            periodLabel: currentYtd.periodId.replace(/20\d{2}-W/, 'W'),
+            periodLabel: currentYtd.periodId.replace(/20\\d{2}-W/, 'W'),
             endDate: getEndDateFromPeriodId(currentYtd.periodId),
             ytd_kpis: currentYtd.kpis,
             pop_kpis: popSummary.kpis,
