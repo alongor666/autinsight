@@ -120,7 +120,11 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
 
             // FORECAST new absolute values
             const forecastPremiumEarned = forecastPremiumWritten * (finalEarnedPremiumRatio / 100);
-            const forecastExpenseAmountRaw = forecastPremiumWritten * (finalExpenseRatio / 100) * 10000;
+            
+            // ** CORE FIX **: Calculate the correct forecastExpenseAmountRaw in '元'
+            const forecastExpenseAmountInWanyuan = forecastPremiumWritten * (finalExpenseRatio / 100);
+            const forecastExpenseAmountRaw = forecastExpenseAmountInWanyuan * 10000; // Convert '万元' to '元'
+
             const forecastTotalLossAmount = forecastPremiumEarned * (finalLossRatio / 100);
             const forecastPolicyCount = safeDivide(forecastPremiumWritten * 10000, lockedAvgPremiumPerPolicy);
             const forecastClaimCount = safeDivide(forecastPolicyCount * safeDivide(forecastPremiumEarned, forecastPremiumWritten) * lockedClaimFrequency, 100);
@@ -135,7 +139,7 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
                 premium_earned: forecastPremiumEarned,
                 claim_count: forecastClaimCount,
                 total_loss_amount: forecastTotalLossAmount,
-                expense_ratio: finalExpenseRatio, // This is a placeholder, true value is calculated inside calculateKpis
+                expense_ratio: 0, // This is a placeholder, true value is calculated inside calculateKpis
                 avg_commercial_index: baseKpis.avg_commercial_index,
                 expense_amount_raw: forecastExpenseAmountRaw, 
             };
