@@ -8,7 +8,7 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { KPIS, FORECAST_COLUMNS } from '@/lib/kpi-config';
 import type { ForecastResult, KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
-import { ArrowUpDown, Users, Copy, Check, BarChartHorizontal, Table2 } from 'lucide-react';
+import { ArrowUpDown, Users, Copy, Check, BarChartHorizontal, Table2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, LabelList, Cell } from 'recharts';
 import { formatKpiValue as formatValueForDisplay } from '@/lib/data';
 
-const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: () => void }) => {
+const TableView = ({ data, onCopy, hasError }: { data: ProcessedBusinessData[], onCopy: () => void, hasError: boolean }) => {
     const [sortConfig, setSortConfig] = useState<{ key: KpiKey | 'businessType'; direction: 'asc' | 'desc' }>({ key: 'premium_written', direction: 'desc' });
 
     const requestSort = (key: KpiKey | 'businessType') => {
@@ -45,11 +45,23 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
         });
     }, [data, sortConfig]);
     
+    // **KEY FIX**: Add robust filtering to ensure no null/undefined keys enter the rendering logic.
     const headers = useMemo(() => {
-        // Double-check to filter out any null/undefined values from upstream config
+        if (!FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS)) {
+            return []; // Return empty array if upstream config is invalid
+        }
         return FORECAST_COLUMNS.filter(Boolean) as (KpiKey | 'business_type')[];
     }, []);
 
+    if (hasError) {
+        return (
+             <div className="flex flex-col items-center justify-center h-[60vh] text-center p-4">
+                <AlertCircle className="w-12 h-12 text-destructive mb-4" />
+                <h3 className="text-xl font-bold text-destructive">渲染错误</h3>
+                <p className="text-muted-foreground">无法渲染预测表格，可能是由于配置错误。</p>
+            </div>
+        )
+    }
 
     return (
         <div className="space-y-4">
@@ -122,7 +134,7 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
 
 const CustomBarLabel = (props: any) => {
     const { x, y, width, height, value } = props;
-    if (width < 5) return null; // Don't render label if bar is too small
+    if (width < 5) return null;
 
     return (
         <g>
@@ -134,8 +146,14 @@ const CustomBarLabel = (props: any) => {
 };
 
 
-const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
+const BarChartView = ({ data, hasError }: { data: ProcessedBusinessData[], hasError: boolean }) => {
     const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
+    const headers = useMemo(() => {
+        if (!FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS)) {
+            return []; // Return empty array if upstream config is invalid
+        }
+        return FORECAST_COLUMNS.filter(k => k && k !== 'business_type') as KpiKey[];
+    }, []);
 
     const chartData = useMemo(() => {
         if (!data || data.length === 0) return [];
@@ -164,6 +182,16 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
 
     const chartHeight = chartData.length * 45 + 30;
 
+    if (hasError) {
+       return (
+             <div className="flex flex-col items-center justify-center h-[60vh] text-center p-4">
+                <AlertCircle className="w-12 h-12 text-destructive mb-4" />
+                <h3 className="text-xl font-bold text-destructive">渲染错误</h3>
+                <p className="text-muted-foreground">无法渲染图表视图，可能是由于配置错误。</p>
+            </div>
+        )
+    }
+
     return (
         <div className="space-y-4">
             <div className="flex justify-between items-center">
@@ -173,7 +201,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                 </TabsList>
                 <Select value={selectedKpi} onValueChange={(v) => setSelectedKpi(v as KpiKey)}>
                     <SelectTrigger className="w-48"><SelectValue placeholder="选择指标" /></SelectTrigger>
-                    <SelectContent>{FORECAST_COLUMNS.filter(k => k !== 'business_type').map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}</SelectContent>
+                    <SelectContent>{headers.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}</SelectContent>
                 </Select>
             </div>
              <div style={{ height: `${chartHeight}px` }}>
@@ -183,14 +211,16 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                          <YAxis 
                             type="category" 
                             dataKey="businessType"
-                            hide
+                            width={120}
+                            tickLine={false}
+                            axisLine={false}
+                            tick={<CustomBarLabel />}
                         />
                         <Tooltip
                             cursor={{ fill: 'hsl(var(--muted))' }}
                             formatter={(value: number, name: string, props: any) => [formatValueForDisplay(props.payload.kpis[selectedKpi], selectedKpi), KPIS[selectedKpi].name]}
                         />
                         <Bar dataKey="displayValue" radius={[0, 4, 4, 0]}>
-                            <LabelList dataKey="businessType" content={<CustomBarLabel />} />
                             <LabelList 
                                 dataKey={`kpis.${selectedKpi}`}
                                 position="right" 
@@ -210,15 +240,23 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
     )
 }
 
+interface ForecastResultTableProps {
+    result: ForecastResult | null;
+}
+
+
 export default function ForecastResultTable({ result }: ForecastResultTableProps) {
     const { toast } = useToast();
     const [isCopied, setIsCopied] = useState(false);
+    
+    // Add a check to see if the FORECAST_COLUMNS configuration is valid
+    const configError = !FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS);
 
     const handleCopyToClipboard = useCallback(() => {
-        if (!result) return;
-        const headers = FORECAST_COLUMNS.map(key => key === 'businessType' ? '业务类型' : KPIS[key as KpiKey]?.name).join('\t');
+        if (!result || configError) return;
+        const headers = FORECAST_COLUMNS.filter(Boolean).map(key => key === 'businessType' ? '业务类型' : KPIS[key as KpiKey]?.name).join('\t');
         const rows = result.byBusinessType.map(row => {
-            return FORECAST_COLUMNS.map(key => {
+            return FORECAST_COLUMNS.filter(Boolean).map(key => {
                  const value = key === 'businessType' ? row.businessType : row.kpis[key as KpiKey];
                  if (typeof value === 'number') {
                      const kpi = KPIS[key as KpiKey];
@@ -237,7 +275,7 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
             console.error('Failed to copy text: ', err);
             toast({ variant: 'destructive', title: "复制失败", description: "无法将数据写入剪贴板。" });
         });
-    }, [result, toast]);
+    }, [result, toast, configError]);
 
     if (!result) {
         return (
@@ -267,10 +305,10 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
             <CardContent>
                 <Tabs defaultValue="table" className="w-full">
                      <TabsContent value="table" className="mt-0">
-                        <TableView data={result.byBusinessType} onCopy={handleCopyToClipboard} />
+                        <TableView data={result.byBusinessType} onCopy={handleCopyToClipboard} hasError={configError} />
                     </TabsContent>
                     <TabsContent value="chart" className="mt-0">
-                        <BarChartView data={result.byBusinessType} />
+                        <BarChartView data={result.byBusinessType} hasError={configError}/>
                     </TabsContent>
                 </Tabs>
             </CardContent>

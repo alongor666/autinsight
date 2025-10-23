@@ -2,6 +2,24 @@
 import type { Kpi, KpiKey } from './types';
 
 // =================================================================
+// 布局定义 (Layout Definitions) - CRITICAL: DEFINE INDEPENDENTLY
+// =================================================================
+
+// 定义预测结果表格要展示的列。
+// KEY FIX: This is now defined explicitly and independently to break the circular dependency.
+export const FORECAST_COLUMNS: (KpiKey | 'business_type')[] = [
+    'business_type', 
+    'premium_time_progress_achievement_rate', 
+    'marginal_contribution_ratio', 
+    'loss_ratio', 
+    'expense_ratio', 
+    'premium_written', 
+    'marginal_contribution_amount', 
+    'expense_amount_display', 
+    'total_loss_amount'
+];
+
+// =================================================================
 // 指标定义 (KPI Dictionary) - The single source of truth for all KPI metadata.
 // =================================================================
 export const KPIS: Record<KpiKey | string, Kpi> = {
@@ -99,8 +117,3 @@ export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)
   .map(k => k.id as KpiKey);
 
 export const DONUT_PARETO_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count').map(k => k.id as KpiKey);
-
-export const FORECAST_COLUMNS: (KpiKey | 'business_type')[] = [
-    'business_type', 'premium_time_progress_achievement_rate', 'marginal_contribution_ratio', 'loss_ratio', 
-    'expense_ratio', 'premium_written', 'marginal_contribution_amount', 'expense_amount_display', 'total_loss_amount'
-];
