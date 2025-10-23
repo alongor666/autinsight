@@ -1,4 +1,3 @@
-
 // src/components/dashboard/charts/charts-section.tsx
 "use client";
 
@@ -7,7 +6,6 @@ import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sparkles } from 'lucide-react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { KPIS, DONUT_PARETO_KPI_IDS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
 import type { KpiKey } from '@/lib/types';
@@ -127,7 +125,6 @@ export default function ChartsSection() {
                      <div className="flex items-center gap-4">
                         {renderChartControls()}
                         <Button variant="outline" size="sm" onClick={() => setIsAiModalOpen(true)}>
-                            <Sparkles className="mr-2 h-4 w-4" />
                             全局扫描
                         </Button>
                     </div>

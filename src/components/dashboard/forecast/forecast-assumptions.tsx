@@ -5,7 +5,6 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { BarChart, RefreshCcw, Edit, CheckCircle, Database } from 'lucide-react';
 import { format, endOfMonth, isBefore, startOfToday, isSameDay, parseISO } from 'date-fns';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Input } from '@/components/ui/input';
@@ -95,7 +94,7 @@ const UserDefinedRateEditor = ({ kpi, ytdData, userDefinedData, onSave, title }:
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4" /> 自定义</Button>
+                <Button variant="outline" size="sm">自定义</Button>
             </DialogTrigger>
             <DialogContent className="max-w-3xl">
                 <DialogHeader>
@@ -164,9 +163,9 @@ const StepHeader = ({ step, title, isCompleted, children }: { step: string, titl
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center">
             {isCompleted ? (
-                <CheckCircle className="h-5 w-5 text-green-500 mr-3 shrink-0"/> 
+                <span className="h-5 w-5 text-green-500 mr-3 shrink-0">✓</span>
             ) : (
-                <Edit className="h-5 w-5 text-muted-foreground mr-3 shrink-0"/>
+                <span className="h-5 w-5 text-muted-foreground mr-3 shrink-0">✎</span>
             )}
             <span className="font-semibold">{title}</span>
         </div>
@@ -203,9 +202,8 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                         <CardDescription>请设定以下四个核心假设，以生成预演报告</CardDescription>
                     </div>
                     <div className="flex gap-2">
-                        <Button variant="ghost" size="sm" onClick={onReset}><RefreshCcw className="mr-2"/> 重置</Button>
+                        <Button variant="ghost" size="sm" onClick={onReset}>重置</Button>
                         <Button size="sm" onClick={onSubmit} disabled={!allStepsCompleted}>
-                            <BarChart className="mr-2"/>
                             生成预演报告
                         </Button>
                     </div>

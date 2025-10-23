@@ -4,7 +4,6 @@
 import { useState, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { ArrowUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatKpiValue } from '@/lib/data';
 import { KPIS } from '@/lib/kpi-config';
@@ -80,7 +79,7 @@ export default function ChartTableView({ data, columns, defaultSortKey, customCe
                       <TableHead key={key} className={key !== 'businessType' ? 'text-right' : 'sticky left-0 bg-background'}>
                           <Button variant="ghost" onClick={() => requestSort(key)} className="px-2">
                               {key === 'businessType' ? '业务类型' : kpiDef?.shortName || kpiDef?.name}
-                              <ArrowUpDown className="ml-2 h-3 w-3" />
+                              <span className="ml-2 h-3 w-3">↕</span>
                           </Button>
                       </TableHead>
                     )

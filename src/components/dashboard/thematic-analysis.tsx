@@ -6,7 +6,6 @@ import { useDashboard } from '@/hooks/use-dashboard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { AlertTriangle, CheckCircle, Info, ShieldAlert, TrendingDown, ArrowUp, ArrowDown, Minus } from 'lucide-react';
 import { getLossRatioStatus, getDynamicColorByLossRatio, getPremiumProgressStatus, getDynamicColorByPremiumProgress, getDynamicColorByVCR } from '@/lib/colors';
 import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue, getComparisonMetrics } from '@/lib/data';
@@ -16,12 +15,12 @@ import { DualProgress } from '../ui/dual-progress';
 import { cn } from '@/lib/utils';
 
 const lossRatioStatusConfig: Record<LossRatioStatus, { label: string, icon: React.ReactNode }> = {
-    high_danger: { label: '高危', icon: <ShieldAlert className="h-4 w-4 text-purple-600" /> },
-    danger: { label: '危险', icon: <AlertTriangle className="h-4 w-4 text-red-600" /> },
-    warning: { label: '预警', icon: <AlertTriangle className="h-4 w-4 text-orange-500" /> },
-    healthy: { label: '健康', icon: <CheckCircle className="h-4 w-4 text-blue-600" /> },
-    excellent: { label: '卓越', icon: <CheckCircle className="h-4 w-4 text-green-600" /> },
-    neutral: { label: '无数据', icon: <Info className="h-4 w-4 text-gray-500" /> },
+    high_danger: { label: '高危', icon: <span className="h-4 w-4 text-purple-600">!!</span> },
+    danger: { label: '危险', icon: <span className="h-4 w-4 text-red-600">!</span> },
+    warning: { label: '预警', icon: <span className="h-4 w-4 text-orange-500">!</span> },
+    healthy: { label: '健康', icon: <span className="h-4 w-4 text-blue-600">✓</span> },
+    excellent: { label: '卓越', icon: <span className="h-4 w-4 text-green-600">✓</span> },
+    neutral: { label: '无数据', icon: <span className="h-4 w-4 text-gray-500">?</span> },
 };
 
 
@@ -186,9 +185,9 @@ const TrendAnalysisCard = ({ title, description, kpiId }: { title: string, descr
     }, [processedData, analysisMode, kpiId]);
 
     const TrendIcon = ({ isBetter, diff }: { isBetter: boolean | null, diff: number }) => {
-        if (Math.abs(diff) < 1e-6) return <Minus className="h-4 w-4 text-muted-foreground" />;
+        if (Math.abs(diff) < 1e-6) return <span className="h-4 w-4 text-muted-foreground">-</span>;
         
-        const Icon = diff > 0 ? ArrowUp : ArrowDown;
+        const Icon = diff > 0 ? '↑' : '↓';
         let color;
         if (isBetter === null) {
             color = "text-muted-foreground";
@@ -196,7 +195,7 @@ const TrendAnalysisCard = ({ title, description, kpiId }: { title: string, descr
             color = isBetter ? "text-emerald-500" : "text-red-500";
         }
         
-        return <Icon className={cn("h-4 w-4", color)} />;
+        return <span className={cn("h-4 w-4", color)}>{Icon}</span>;
     };
 
     return (
@@ -288,7 +287,7 @@ const RatioOverviewCard = ({ title, description, kpiId, colorFn, positiveChangeI
                                     <TooltipProvider>
                                         <Tooltip>
                                         <TooltipTrigger>
-                                            <TrendingDown className="h-5 w-5 text-red-500" />
+                                            <span className="h-5 w-5 text-red-500">↓</span>
                                         </TooltipTrigger>
                                         <TooltipContent>
                                             <p>{KPIS[kpiId].name}环比恶化</p>

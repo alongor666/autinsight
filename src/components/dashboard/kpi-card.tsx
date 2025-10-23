@@ -3,7 +3,6 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { ArrowDown, ArrowUp, Minus, Stethoscope } from 'lucide-react';
 import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue, getComparisonMetrics } from '@/lib/data';
 import type { KpiKey, KpiValues } from '@/lib/types';
@@ -48,10 +47,10 @@ export default function KpiCard({ kpiId, value, previousValue, allKpis, onDiagno
 
   const TrendIcon = () => {
     if (Math.abs(comparison.diff) < 1e-6 && comparison.change !== '新增') {
-      return <Minus className="h-4 w-4 text-muted-foreground" />;
+      return <span className="text-muted-foreground">-</span>;
     }
     
-    const Icon = comparison.diff > 0 ? ArrowUp : ArrowDown;
+    const Icon = comparison.diff > 0 ? '↑' : '↓';
     
      const iconColorClass = comparison.change === '新增'
       ? 'text-accent-foreground/80'
@@ -61,7 +60,7 @@ export default function KpiCard({ kpiId, value, previousValue, allKpis, onDiagno
       ? 'text-emerald-500' 
       : 'text-red-500';
 
-    return <Icon className={`h-4 w-4 ${iconColorClass}`} />;
+    return <span className={`h-4 w-4 ${iconColorClass}`}>{Icon}</span>;
   };
   
   const showUnitInTitle = kpi.type === 'amount' || kpi.type === 'count' || kpi.type === 'average';
@@ -83,7 +82,7 @@ export default function KpiCard({ kpiId, value, previousValue, allKpis, onDiagno
                                 onDiagnose(kpiId)
                             }}
                         >
-                            <Stethoscope className="h-4 w-4 text-current/80" />
+                            <span className="h-4 w-4 text-current/80">?</span>
                         </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top">

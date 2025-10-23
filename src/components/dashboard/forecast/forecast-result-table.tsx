@@ -8,7 +8,6 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { KPIS, FORECAST_COLUMNS } from '@/lib/kpi-config';
 import type { ForecastResult, KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
-import { ArrowUpDown, Users, Copy, Check, BarChartHorizontal, Table2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -56,7 +55,6 @@ const TableView = ({ data, onCopy, hasError }: { data: ProcessedBusinessData[], 
     if (hasError) {
         return (
              <div className="flex flex-col items-center justify-center h-[60vh] text-center p-4">
-                <AlertCircle className="w-12 h-12 text-destructive mb-4" />
                 <h3 className="text-xl font-bold text-destructive">渲染错误</h3>
                 <p className="text-muted-foreground">无法渲染预测表格，可能是由于配置错误。</p>
             </div>
@@ -67,10 +65,10 @@ const TableView = ({ data, onCopy, hasError }: { data: ProcessedBusinessData[], 
         <div className="space-y-4">
             <div className="flex justify-between items-center">
                  <TabsList>
-                    <TabsTrigger value="table"><Table2 className="mr-2 h-4 w-4"/> 数据表</TabsTrigger>
-                    <TabsTrigger value="chart"><BarChartHorizontal className="mr-2 h-4 w-4"/> 条形图</TabsTrigger>
+                    <TabsTrigger value="table">数据表</TabsTrigger>
+                    <TabsTrigger value="chart">条形图</TabsTrigger>
                 </TabsList>
-                <Button variant="outline" size="sm" onClick={onCopy}><Copy className="mr-2 h-4 w-4"/> 复制表格</Button>
+                <Button variant="outline" size="sm" onClick={onCopy}>复制表格</Button>
             </div>
             <ScrollArea className="h-[60vh] w-full border rounded-md">
                 <Table>
@@ -88,7 +86,7 @@ const TableView = ({ data, onCopy, hasError }: { data: ProcessedBusinessData[], 
                                     <Button variant="ghost" onClick={() => requestSort(key)} className="w-full justify-center px-2 h-auto flex-col gap-0.5">
                                         <div className="flex items-center gap-1">
                                             <span>{key === 'businessType' ? '业务类型' : KPIS[key as KpiKey]?.name}</span>
-                                            <ArrowUpDown className="h-3 w-3" />
+                                            <span className="h-3 w-3">↕</span>
                                         </div>
                                         <span className="text-xs text-muted-foreground font-normal">{key !== 'businessType' && `(${KPIS[key as KpiKey]?.unit})`}</span>
                                     </Button>
@@ -185,7 +183,6 @@ const BarChartView = ({ data, hasError }: { data: ProcessedBusinessData[], hasEr
     if (hasError) {
        return (
              <div className="flex flex-col items-center justify-center h-[60vh] text-center p-4">
-                <AlertCircle className="w-12 h-12 text-destructive mb-4" />
                 <h3 className="text-xl font-bold text-destructive">渲染错误</h3>
                 <p className="text-muted-foreground">无法渲染图表视图，可能是由于配置错误。</p>
             </div>
@@ -196,8 +193,8 @@ const BarChartView = ({ data, hasError }: { data: ProcessedBusinessData[], hasEr
         <div className="space-y-4">
             <div className="flex justify-between items-center">
                 <TabsList>
-                    <TabsTrigger value="table"><Table2 className="mr-2 h-4 w-4"/> 数据表</TabsTrigger>
-                    <TabsTrigger value="chart"><BarChartHorizontal className="mr-2 h-4 w-4"/> 条形图</TabsTrigger>
+                    <TabsTrigger value="table">数据表</TabsTrigger>
+                    <TabsTrigger value="chart">条形图</TabsTrigger>
                 </TabsList>
                 <Select value={selectedKpi} onValueChange={(v) => setSelectedKpi(v as KpiKey)}>
                     <SelectTrigger className="w-48"><SelectValue placeholder="选择指标" /></SelectTrigger>
@@ -282,7 +279,6 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
              <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center">
-                        <Users className="mr-2 h-5 w-5 text-primary"/>
                         各业务类型指标预测
                     </CardTitle>
                 </CardHeader>
@@ -297,7 +293,6 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
         <Card>
             <CardHeader>
                 <CardTitle className="flex items-center">
-                    <Users className="mr-2 h-5 w-5 text-primary"/>
                     各业务类型指标预测
                 </CardTitle>
                 <CardDescription>各业务线在设定假设下的详细预测数据。</CardDescription>

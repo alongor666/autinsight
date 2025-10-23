@@ -3,7 +3,6 @@
 
 import { useDashboard } from '@/hooks/use-dashboard';
 import { Button } from '@/components/ui/button';
-import { Car, FileUp, RotateCcw } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,7 +33,7 @@ export default function DashboardHeader() {
   return (
     <header className="sticky top-0 z-40 flex items-center justify-between h-16 px-4 md:px-6 bg-background/80 backdrop-blur-sm border-b">
       <div className="flex items-center gap-2">
-        <Car className="h-6 w-6 text-primary" />
+        <span className="text-lg font-semibold text-primary">V</span>
         <h1 className="text-lg font-semibold text-primary hidden sm:block">车险25保单成本概况</h1>
       </div>
       
@@ -53,7 +52,6 @@ export default function DashboardHeader() {
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="ghost" size="sm" disabled={status === 'initial' && activeView !== 'upload'}>
-              <RotateCcw className="mr-2 h-4 w-4" />
               清除数据
             </Button>
           </AlertDialogTrigger>
@@ -73,7 +71,6 @@ export default function DashboardHeader() {
           </AlertDialogContent>
         </AlertDialog>
         <Button variant="outline" size="sm" onClick={() => setActiveView('upload')}>
-            <FileUp className="mr-2 h-4 w-4" />
             上传新文件
         </Button>
       </div>

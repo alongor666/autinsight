@@ -2,7 +2,6 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Sparkles, RefreshCw, Stethoscope, Lightbulb, ChevronsRight, ChevronDown, TrendingDown, FileText, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -67,7 +66,6 @@ const AnalysisStepView = ({ step, level = 0 }: { step: AnalysisStep; level?: num
     return (
         <div className={cn("space-y-3", level > 0 && "pl-4 border-l-2 ml-4")}>
             <div className="flex items-start gap-2">
-                <ChevronDown className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />
                 <p className="text-sm">
                     <span className="font-semibold">{level > 0 ? "进一步分析" : "根本原因"}:</span>
                     <span className="ml-1">{step.insight}</span>
@@ -79,7 +77,6 @@ const AnalysisStepView = ({ step, level = 0 }: { step: AnalysisStep; level?: num
                     <Card>
                         <CardHeader className="p-4">
                              <CardTitle className="flex items-center text-base">
-                                <TrendingDown className="mr-2 h-5 w-5 text-destructive" />
                                 <span>{`${kpi.name}`} 变化归因</span>
                             </CardTitle>
                         </CardHeader>
@@ -151,7 +148,7 @@ const ReportView = ({ report }: { report: DiagnosticReport }) => {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-3">
                          <div className="p-2 bg-destructive/10 rounded-lg">
-                            <Stethoscope className="h-6 w-6 text-destructive" />
+                            <span className="text-destructive">!</span>
                          </div>
                          <div>
                             {report.primaryFinding.finding}
@@ -165,7 +162,6 @@ const ReportView = ({ report }: { report: DiagnosticReport }) => {
             <Card>
                 <CardHeader>
                      <CardTitle className="flex items-center text-lg">
-                        <FileText className="mr-2 h-5 w-5 text-accent" />
                         根本原因分析 (5-Why)
                     </CardTitle>
                 </CardHeader>
@@ -178,7 +174,6 @@ const ReportView = ({ report }: { report: DiagnosticReport }) => {
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center text-lg">
-                        <Lightbulb className="mr-2 h-5 w-5 text-accent" />
                         {report.nextSteps.title}
                     </CardTitle>
                 </CardHeader>
@@ -186,7 +181,7 @@ const ReportView = ({ report }: { report: DiagnosticReport }) => {
                     <ul className="space-y-2 text-sm text-muted-foreground">
                         {report.nextSteps.suggestions.map((s, i) => (
                             <li key={i} className="flex items-start gap-2">
-                                <ChevronsRight className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                                <span>-</span>
                                 <span>{s}</span>
                             </li>
                         ))}
@@ -237,14 +232,12 @@ export default function AiAnalysisModal({ isOpen, onOpenChange, kpiForDiagnosis 
   const titleText = kpiForDiagnosis 
     ? `${KPIS[kpiForDiagnosis as KpiKey]?.name || '指标'}专题诊断` 
     : '全局风险扫描';
-  const IconComponent = kpiForDiagnosis ? Stethoscope : Sparkles;
 
   return (
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="flex items-center">
-              <IconComponent className="mr-2 h-5 w-5 text-accent" />
               {titleText}
             </DialogTitle>
             <DialogDescription>
@@ -260,7 +253,6 @@ export default function AiAnalysisModal({ isOpen, onOpenChange, kpiForDiagnosis 
                 </div>
             ) : report && 'error' in report ? (
                 <div className="p-6 text-destructive flex items-center gap-4 bg-destructive/10 rounded-md">
-                    <Info className="h-8 w-8"/>
                     <div>
                         <p className="font-semibold">无法生成诊断报告</p>
                         <p className="text-sm">{report.error}</p>
@@ -272,7 +264,6 @@ export default function AiAnalysisModal({ isOpen, onOpenChange, kpiForDiagnosis 
           </ScrollArea>
           <DialogFooter className="sm:justify-between">
             <Button variant="ghost" onClick={generateReport} disabled={isLoading}>
-                <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`}/>
                 重新生成
             </Button>
             <div className="flex gap-2">

@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { UploadCloud, FileText, Save, Download, AlertCircle, Copy, Check, Lock, Wand } from 'lucide-react';
 import { formatKpiValue, safeDivide } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -94,7 +93,6 @@ const FixedHeaderTable = ({
                     <TableCell colSpan={6} className={cn("sticky left-[350px] bg-inherit text-right font-semibold pr-4", Math.abs(difference) > 0.01 && "text-destructive")}>
                         {Math.abs(difference) > 0.01 ? (
                             <div className="flex items-center justify-end gap-2">
-                                <AlertCircle className="h-4 w-4"/>
                                 <span>与总目标差额 {formatKpiValue(difference, 'premium_gap')} 万</span>
                             </div>
                         ) : (
@@ -319,15 +317,14 @@ export default function TargetSettingContent() {
         <div className="space-y-6">
             {!hasDataToConfigure ? (
                  <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg min-h-[50vh]">
-                    <Wand className="w-16 h-16 text-muted-foreground/50 mb-4" />
                     <h3 className="text-xl font-semibold mb-2">目标设定已启用</h3>
                     <p className="text-muted-foreground mb-4 max-w-md">请先上传您的主业务数据，或通过CSV文件导入保费目标，以激活此模块。</p>
                     <div className="flex gap-4">
                         <Button onClick={() => setActiveView('upload')}>
-                            <UploadCloud className="mr-2 h-4 w-4" /> 上传主数据
+                            上传主数据
                         </Button>
                         <Dialog>
-                            <DialogTrigger asChild><Button variant="outline"><FileText className="mr-2 h-4 w-4"/> 导入目标</Button></DialogTrigger>
+                            <DialogTrigger asChild><Button variant="outline">导入目标</Button></DialogTrigger>
                             <DialogContent>
                                <DialogHeader>
                                     <DialogTitle>从CSV文件导入新目标版本</DialogTitle>
@@ -407,7 +404,7 @@ export default function TargetSettingContent() {
                                         {versions.map(v => (
                                             <SelectItem key={v.id} value={v.id}>
                                                 <div className="flex items-center gap-2">
-                                                    {v.id === initialVersionId && <Lock className="h-3 w-3 text-muted-foreground" />}
+                                                    {v.id === initialVersionId && <span className="h-3 w-3 text-muted-foreground">🔒</span>}
                                                     <span>{v.name} ({new Date(v.createdAt).toLocaleDateString()})</span>
                                                 </div>
                                             </SelectItem>
@@ -416,7 +413,7 @@ export default function TargetSettingContent() {
                                 </Select>
                                 <Dialog>
                                     <DialogTrigger asChild>
-                                        <Button variant="outline"><FileText className="mr-2 h-4 w-4"/> 导入</Button>
+                                        <Button variant="outline">导入</Button>
                                     </DialogTrigger>
                                     <DialogContent>
                                         <DialogHeader>
@@ -429,9 +426,9 @@ export default function TargetSettingContent() {
                                         </div>
                                     </DialogContent>
                                 </Dialog>
-                                <Button variant="outline" onClick={handleDownloadTemplate}><Download className="mr-2 h-4 w-4"/> 导出</Button>
+                                <Button variant="outline" onClick={handleDownloadTemplate}>导出</Button>
                                 <Button variant="outline" onClick={handleCopyAsNewVersion} title="复制当前版本">
-                                    {isCopied ? <Check className="text-green-500 mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />} 复制
+                                    {isCopied ? "✓" : "❐"} 复制
                                 </Button>
                                  <Dialog>
                                     <DialogTrigger asChild>
@@ -446,12 +443,11 @@ export default function TargetSettingContent() {
                                     </DialogContent>
                                 </Dialog>
                                 <Button variant="outline" onClick={handleSetAsInitial} disabled={!!initialVersionId && activeVersionId === initialVersionId}>
-                                    <Lock className="mr-2 h-4 w-4" /> 设为年初目标
+                                    设为年初目标
                                 </Button>
                             </div>
                         </div>
                         <Button onClick={handleUpdateCurrentVersion} size="lg">
-                            <Save className="mr-2 h-4 w-4" />
                             应用当前目标
                         </Button>
                     </div>

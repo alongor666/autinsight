@@ -4,7 +4,6 @@
 import { useState, useCallback } from 'react';
 import { useDropzone } from 'react-dropzone';
 import Papa from 'papaparse';
-import { UploadCloud, FileText, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { RawBusinessData } from '@/lib/types';
 import { useDashboard } from '@/hooks/use-dashboard';
@@ -87,16 +86,14 @@ export default function DataUpload() {
                 <input {...getInputProps()} />
                 {isLoading ? (
                     <div className="flex flex-col items-center justify-center space-y-4 text-muted-foreground">
-                        <Loader2 className="w-16 h-16 animate-spin text-primary/80" />
                         <p className="text-lg font-semibold">正在解析数据...</p>
                         <p>{fileName}</p>
                     </div>
                 ) : (
                     <div className="flex flex-col items-center justify-center space-y-4">
-                        <UploadCloud className="w-16 h-16 text-primary/80" />
+                        <div className="text-primary/80">上传文件</div>
                         {fileName && !error ? (
                             <div className="flex items-center space-x-2 text-foreground">
-                                <FileText className="w-5 h-5" />
                                 <span>{fileName}</span>
                             </div>
                         ) : (

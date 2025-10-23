@@ -4,7 +4,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import KpiCard from '@/components/dashboard/kpi-card';
 import type { ForecastAssumptions, KpiKey, KpiValues } from '@/lib/types';
-import { SlidersHorizontal, BarChart } from 'lucide-react';
 import { format } from 'date-fns';
 
 export const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: ForecastAssumptions }) => {
@@ -40,7 +39,6 @@ export const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: Forec
         <Card className="mb-6 bg-muted/30">
             <CardHeader>
                 <CardTitle className="flex items-center">
-                    <SlidersHorizontal className="mr-2 h-5 w-5 text-primary" />
                     本次预演核心假设
                 </CardTitle>
                 <CardDescription>
@@ -81,7 +79,6 @@ export const ForecastSummaryKpis = ({ summaryKpis, baseKpis, onDiagnose }: { sum
     return (
         <div className="mb-6">
             <h3 className="text-xl font-bold tracking-tight mb-4 flex items-center">
-                <BarChart className="mr-2 h-5 w-5 text-primary"/>
                 车险核心指标预测
             </h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

@@ -11,7 +11,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
-import { ChevronsUpDown } from 'lucide-react';
 import type { AnalysisMode } from '@/lib/types';
 
 
@@ -110,7 +109,7 @@ export default function GlobalFilters() {
                         selectedBusinessTypes.length === businessTypes.length ? "所有业务类型" : 
                         `${selectedBusinessTypes.length} 个已选`}
                       </span>
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      <span className="ml-2 h-4 w-4 shrink-0 opacity-50">▼</span>
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
