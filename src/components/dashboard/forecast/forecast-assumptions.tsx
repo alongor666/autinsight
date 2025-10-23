@@ -10,9 +10,8 @@ import { format, endOfMonth, isBefore, startOfToday, isSameDay, parseISO } from 
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import type { ForecastAssumptions, PremiumForecastLogic, PremiumBreakdownLogic, EarnedPremiumForecastLogic, ExpenseForecastLogic, LossForecastLogic } from '@/lib/types';
+import type { ForecastAssumptions, PremiumForecastLogic, PremiumBreakdownLogic, EarnedPremiumForecastLogic, ExpenseForecastLogic, LossForecastLogic, ProcessedBusinessData, DashboardData } from '@/lib/types';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { useDashboard } from '@/hooks/use-dashboard';
 import { formatKpiValue } from '@/lib/data';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -40,6 +39,7 @@ interface ForecastAssumptionsProps {
     onAssumptionsChange: (assumptions: ForecastAssumptions) => void;
     onSubmit: () => void;
     onReset: () => void;
+    processedData: DashboardData | null;
 }
 
 const StepHeader = ({ step, title, isCompleted, children }: { step: string, title: string, isCompleted: boolean, children: React.ReactNode }) => (
@@ -56,8 +56,7 @@ const StepHeader = ({ step, title, isCompleted, children }: { step: string, titl
     </div>
 );
 
-export default function ForecastAssumptionsComponent({ assumptions, onAssumptionsChange, onSubmit, onReset }: ForecastAssumptionsProps) {
-    const { processedData } = useDashboard();
+export default function ForecastAssumptionsComponent({ assumptions, onAssumptionsChange, onSubmit, onReset, processedData }: ForecastAssumptionsProps) {
     
     const isStep1Completed = assumptions.targetDate !== undefined && (assumptions.premiumForecastLogic !== 'daily_platform' || (assumptions.dailyPlatformPremium || 0) > 0);
     const isStep2Completed = assumptions.earnedPremiumForecastLogic !== undefined && (assumptions.earnedPremiumForecastLogic === 'current_rate' || (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null && assumptions.userDefinedEarnedPremiumRatio > 0));

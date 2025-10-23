@@ -23,7 +23,7 @@ const getDefaultAssumptions = (): ForecastAssumptionsType => ({
 
 
 export default function ForecastSection() {
-    const { setForecastAssumptions } = useDashboard();
+    const { processedData, setForecastAssumptions } = useDashboard();
     const { toast } = useToast();
     const [assumptions, setAssumptions] = useState<ForecastAssumptionsType>(getDefaultAssumptions());
 
@@ -53,6 +53,7 @@ export default function ForecastSection() {
             onAssumptionsChange={setAssumptions}
             onSubmit={handleSubmit}
             onReset={handleReset}
+            processedData={processedData}
         />
     );
 }
