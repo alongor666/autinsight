@@ -147,22 +147,6 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     )
 }
 
-const CustomBarLabel = (props: any) => {
-    const { x, y, width, height, value } = props;
-    // Directly access `businessType` from props, which represents the data point for the label
-    const { businessType } = props;
-
-    if (!businessType) return null;
-
-    return (
-        <g>
-            <text x={10} y={y + height / 2} dy={4} fill="hsl(var(--card-foreground))" textAnchor="start" className="text-xs font-medium">
-                {businessType}
-            </text>
-        </g>
-    );
-};
-
 const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
     const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
@@ -205,11 +189,23 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                     <SelectContent>{CHARTABLE_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}</SelectContent>
                 </Select>
             </div>
-             <div style={{ height: `${chartHeight}px` }} className="pr-4">
+             <div style={{ height: `${chartHeight}px` }}>
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 50, left: 10, bottom: 5 }} barCategoryGap="20%">
                         <XAxis type="number" hide />
-                        <YAxis type="category" dataKey="businessType" hide />
+                        <YAxis 
+                            type="category" 
+                            dataKey="businessType" 
+                            width={150}
+                            tickLine={false}
+                            axisLine={false}
+                            tick={{
+                                textAnchor: 'start',
+                                dx: 10,
+                                fontSize: 12,
+                                fill: 'hsl(var(--muted-foreground))'
+                            }}
+                        />
                         <Tooltip
                             cursor={{ fill: 'hsl(var(--muted))' }}
                             formatter={(value: number, name: string, props: any) => [formatValueForDisplay(props.payload.kpis[selectedKpi], selectedKpi), KPIS[selectedKpi].name]}
@@ -225,10 +221,6 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                                 className="fill-foreground"
                                 fontSize={12}
                                 formatter={(value: number) => formatValueForDisplay(value, selectedKpi)}
-                            />
-                             <LabelList
-                                content={<CustomBarLabel />}
-                                dataKey="businessType"
                             />
                         </Bar>
                     </BarChart>
@@ -273,7 +265,7 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
                 <CardHeader>
                     <CardTitle className="flex items-center">
                         <Users className="mr-2 h-5 w-5 text-primary"/>
-                        “分业务线”指标预测明细
+                        各业务类型指标预测
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="h-[60vh] flex items-center justify-center">
@@ -288,7 +280,7 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
             <CardHeader>
                 <CardTitle className="flex items-center">
                     <Users className="mr-2 h-5 w-5 text-primary"/>
-                    “分业务线”指标预测明细
+                    各业务类型指标预测
                 </CardTitle>
                 <CardDescription>各业务线在设定假设下的详细预测数据。</CardDescription>
             </CardHeader>
