@@ -135,7 +135,7 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
                 premium_earned: forecastPremiumEarned,
                 claim_count: forecastClaimCount,
                 total_loss_amount: forecastTotalLossAmount,
-                expense_ratio: finalExpenseRatio,
+                expense_ratio: finalExpenseRatio, // This is a placeholder, true value is calculated inside calculateKpis
                 avg_commercial_index: baseKpis.avg_commercial_index,
                 expense_amount_raw: forecastExpenseAmountRaw, 
             };
@@ -150,7 +150,6 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             business_type: fbt.businessType,
             period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`,
             period_label: `预演至 ${targetDate.toLocaleDateString()}`,
-            expense_amount_raw: fbt.kpis.expense_amount * 10000, // 从万元转回元
         } as unknown as RawBusinessData));
 
         const aggregatedForecastRaw = aggregateRawData(forecastSummaryRawData);

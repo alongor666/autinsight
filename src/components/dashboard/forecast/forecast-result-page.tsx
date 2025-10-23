@@ -12,7 +12,7 @@ import { ArrowLeft, FileWarning } from 'lucide-react';
 import PageLoading from '@/components/dashboard/page-loading';
 
 export default function ForecastResultPage() {
-    const { forecastAssumptions, setActiveView } = useDashboard();
+    const { forecastAssumptions, setActiveView, processedData } = useDashboard();
     const forecastResult = useForecast(forecastAssumptions || null);
 
     if (!forecastAssumptions) {
@@ -28,9 +28,11 @@ export default function ForecastResultPage() {
         );
     }
     
-    if (!forecastResult) {
+    if (!forecastResult || !processedData) {
         return <PageLoading />;
     }
+
+    const baseKpis = processedData.summary.kpis;
 
     return (
         <div className="space-y-6">
@@ -38,7 +40,7 @@ export default function ForecastResultPage() {
                 <ArrowLeft className="mr-2 h-4 w-4" /> 返回配置
             </Button>
             <ForecastAssumptionsSummary assumptions={forecastAssumptions} />
-            <ForecastSummaryKpis summaryKpis={forecastResult.summary.kpis} />
+            <ForecastSummaryKpis summaryKpis={forecastResult.summary.kpis} baseKpis={baseKpis} />
             <ForecastResultTable result={forecastResult} />
         </div>
     );

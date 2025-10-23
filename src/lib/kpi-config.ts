@@ -10,7 +10,6 @@ export const KPIS: Record<KpiKey | string, Kpi> = {
   premium_earned: { id: 'premium_earned', name: '满期保费', shortName: '满期保费', unit: '万元', type: 'amount', positiveChangeIs: 'increase', description: '已赚取的保费部分，反映真实收入。' },
   total_loss_amount: { id: 'total_loss_amount', name: '已报告赔款', shortName: '已报告赔款', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '已发生的赔款总额。' },
   claim_count: { id: 'claim_count', name: '赔案件数', shortName: '赔案件数', unit: '件', type: 'count', positiveChangeIs: 'decrease', description: '已报案的案件数量。' },
-  expense_amount: { id: 'expense_amount', name: '费用额', shortName: '费用额', unit: '万元', type: 'amount', positiveChangeIs: 'decrease', description: '签单保费乘以费用率。' },
   expense_amount_raw: { id: 'expense_amount_raw', name: '原始费用额', shortName: '原始费用额', unit: '元', type: 'amount', positiveChangeIs: 'decrease', description: '从源数据获取的以“元”为单位的费用总额。' },
   avg_premium_per_policy: { id: 'avg_premium_per_policy', name: '单均保费', shortName: '单均保费', unit: '元', type: 'average', positiveChangeIs: 'increase', description: '每张保单的平均保费。' },
   policy_count: { id: 'policy_count', name: '保单件数', shortName: '保单件数', unit: '件', type: 'count', positiveChangeIs: 'increase', description: '承保的保单总数量。' },
@@ -78,7 +77,7 @@ export const KPI_GRID_LAYOUT: (KpiKey | null)[] = [
   'marginal_contribution_ratio', 'premium_time_progress_achievement_rate', 'loss_ratio', 'expense_ratio',
   
   // --- 第二行: 盈利能力诊断 (边贡的构成) ---
-  'marginal_contribution_amount', 'premium_written', 'total_loss_amount', 'expense_amount',
+  'marginal_contribution_amount', 'premium_written', 'total_loss_amount', 'expense_amount_raw',
 
   // --- 第三行: 成本结构诊断 (变动成本的构成) ---
   'variable_cost_ratio', 'premium_earned_ratio', 'claim_frequency', 'policy_count',
@@ -88,7 +87,7 @@ export const KPI_GRID_LAYOUT: (KpiKey | null)[] = [
 ];
 
 export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)
-  .filter(k => k.id !== 'avg_commercial_index')
+  .filter(k => k.id !== 'avg_commercial_index' && k.type !== 'ratio' && k.type !== 'index')
   .map(k => k.id as KpiKey);
 
 export const DONUT_PARETO_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count').map(k => k.id as KpiKey);

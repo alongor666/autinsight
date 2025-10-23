@@ -61,9 +61,8 @@ export default function DataTable() {
         headerSet.add(processedData.summary.dynamicKpiId);
     }
     
-    // **KEY ENHANCEMENT**: Always include avg_premium_per_policy and expense_amount
+    // **KEY ENHANCEMENT**: Always include avg_premium_per_policy
     headerSet.add('avg_premium_per_policy');
-    headerSet.add('expense_amount');
 
 
     return Array.from(headerSet);

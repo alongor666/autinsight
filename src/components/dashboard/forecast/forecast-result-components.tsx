@@ -72,10 +72,10 @@ export const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: Forec
     );
 };
 
-export const ForecastSummaryKpis = ({ summaryKpis }: { summaryKpis: KpiValues }) => {
+export const ForecastSummaryKpis = ({ summaryKpis, baseKpis }: { summaryKpis: KpiValues, baseKpis: KpiValues }) => {
     const kpiIds: (keyof KpiValues)[] = [
         'initial_premium_achievement_rate_ytd', 'marginal_contribution_ratio', 'expense_ratio', 'loss_ratio',
-        'premium_written', 'marginal_contribution_amount', 'expense_amount', 'total_loss_amount'
+        'premium_written', 'marginal_contribution_amount', 'expense_amount_raw', 'total_loss_amount'
     ];
 
     return (
@@ -90,7 +90,7 @@ export const ForecastSummaryKpis = ({ summaryKpis }: { summaryKpis: KpiValues })
                         key={kpiId}
                         kpiId={kpiId}
                         value={summaryKpis[kpiId]}
-                        previousValue={summaryKpis[kpiId]} // No comparison in forecast
+                        previousValue={baseKpis[kpiId]} // Compare with YTD base value
                         allKpis={summaryKpis}
                         onDiagnose={() => {}} // No diagnosis in forecast
                     />

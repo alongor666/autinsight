@@ -20,9 +20,6 @@ export const calculateKpis = (
   const annualPremiumTarget = premiumTarget[data.business_type] || 0;
   const initialAnnualPremiumTarget = initialPremiumTarget[data.business_type] || 0;
   
-  // Authoritative calculation for expense_amount in 'Wan Yuan'
-  const expense_amount = safeDivide(p.expense_amount_raw, 10000);
-  
   // Authoritative calculation for expense_ratio. This is the ONLY place it's calculated.
   const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
   
@@ -41,7 +38,7 @@ export const calculateKpis = (
   const avg_marginal_contribution_per_policy = safeDivide(marginal_contribution_amount * 10000, policy_count);
 
   const premium_share = safeDivide(p.premium_written, totalPremiumWrittenInScope) * 100;
-  const avg_expense_per_policy = safeDivide(expense_amount * 10000, policy_count);
+  const avg_expense_per_policy = safeDivide(p.expense_amount_raw, policy_count);
 
   const time_progress = calculateTimeProgress(p.period_id);
   
@@ -61,7 +58,6 @@ export const calculateKpis = (
     premium_earned: p.premium_earned,
     total_loss_amount: p.total_loss_amount,
     claim_count: p.claim_count,
-    expense_amount,
     avg_premium_per_policy: p.avg_premium_per_policy,
     policy_count,
     premium_earned_ratio,
@@ -116,7 +112,7 @@ const recalculateAllKpisFromPopTotals = (
     const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
     const avg_premium_per_policy = safeDivide(p.premium_written * 10000, p.policy_count);
     const avg_loss_per_case = safeDivide(p.total_loss_amount * 10000, p.claim_count);
-    const avg_expense_per_policy = safeDivide(p.expense_amount * 10000, p.policy_count);
+    const avg_expense_per_policy = safeDivide(p.expense_amount_raw, p.policy_count);
     
     const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
     const loss_ratio = safeDivide(p.total_loss_amount, p.premium_earned) * 100;
@@ -215,7 +211,7 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     ...totals,
     avg_premium_per_policy,
     avg_commercial_index,
-    expense_ratio: 0, // Placeholder
+    expense_ratio: 0, // Placeholder, will be correctly calculated by calculateKpis
   };
 };
 
@@ -232,7 +228,6 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
         }
     }
     popKpis.policy_count = (current.policy_count || 0) - (previous ? (previous.policy_count || 0) : 0);
-    popKpis.expense_amount = (current.expense_amount || 0) - (previous ? (previous.expense_amount || 0) : 0);
 
     return popKpis;
 };
@@ -409,9 +404,22 @@ export const processTrendData = (
         const year = endPeriodId.split('-W')[0];
         // Get all periods for the year, and add the last period of the previous year for PoP calculation
         const yearPeriods = periods.filter(p => p.id.startsWith(year));
-        const lastPeriodOfPrevYear = periods.find(p => p.id < `${year}-W01`);
-        const allRelevantPeriods = lastPeriodOfPrevYear ? [lastPeriodOfPrevYear, ...yearPeriods] : yearPeriods;
-        trendPeriods = allRelevantPeriods.reverse(); // from oldest to newest
+        const lastPeriodOfPrevYearIndex = periods.findIndex(p => p.id < `${year}-W01`);
+        
+        const allRelevantPeriods = lastPeriodOfPrevYearIndex !== -1 ? 
+            periods.slice(lastPeriodOfPrevYearIndex, yearPeriods.length + lastPeriodOfPrevYearIndex + 1) : 
+            yearPeriods;
+
+        trendPeriods = allRelevantPeriods.filter(p => p.id.startsWith(year) || p.id.startsWith(String(parseInt(year, 10) - 1))).reverse();
+
+        if (trendPeriods.length > 0 && !trendPeriods[0].id.startsWith(String(parseInt(year, 10) - 1))) {
+            const firstWeek = trendPeriods[0];
+            const firstWeekIdx = periods.findIndex(p => p.id === firstWeek.id);
+            const prevWeek = periods[firstWeekIdx + 1];
+            if(prevWeek) {
+                trendPeriods.unshift(prevWeek);
+            }
+        }
     } else {
         trendPeriods = periods.slice(endIdx, endIdx + count + 1).reverse();
     }
@@ -440,8 +448,8 @@ export const processTrendData = (
     }).filter(Boolean) as TrendData[];
 
     if (count === 'all') {
-        // For full year, remove the first week if it exists as we can't calculate PoP for it within the year view.
-        return trendResult.filter(d => !d.periodId.endsWith('-W01'));
+        const year = endPeriodId.split('-W')[0];
+        return trendResult.filter(d => d.periodId.startsWith(year));
     }
     
     return trendResult;
@@ -510,8 +518,6 @@ export const formatKpiValue = (value: number | undefined | null, kpiId: KpiKey, 
 
     switch (kpi.type) {
         case 'amount':
-        case 'count':
-        case 'average':
             if (kpi.unit === '元') {
                  options.maximumFractionDigits = 0;
             } else if (kpi.unit !== '件') {
@@ -520,6 +526,20 @@ export const formatKpiValue = (value: number | undefined | null, kpiId: KpiKey, 
                 options.maximumFractionDigits = 0;
             }
 
+            if (compact && Math.abs(value) >= 1000) {
+                options.notation = 'compact';
+                options.minimumFractionDigits = 1;
+                options.maximumFractionDigits = 1;
+            }
+            return new Intl.NumberFormat('zh-CN', options).format(value);
+        case 'count':
+            return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(value);
+        case 'average':
+            if (kpi.unit === '元') {
+                 options.maximumFractionDigits = 0;
+            } else {
+                 options.maximumFractionDigits = 2;
+            }
             if (compact && Math.abs(value) >= 1000) {
                 options.notation = 'compact';
                 options.minimumFractionDigits = 1;
