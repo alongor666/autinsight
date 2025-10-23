@@ -19,9 +19,13 @@ export const calculateKpis = (
   const annualPremiumTarget = premiumTarget[data.business_type] || 0;
   const initialAnnualPremiumTarget = initialPremiumTarget[data.business_type] || 0;
   
-  // --- CORE FIX: Expense KPIs are now the single source of truth ---
+  // --- CORE FIX: `expense_amount` is ALWAYS derived from raw amount. ---
   const expense_amount = p.expense_amount_raw / 10000; // From Yuan to Wan Yuan
-  const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
+
+  // --- CORE FIX: `expense_ratio` is RECALCULATED for aggregates, but USED DIRECTLY for single lines. ---
+  const expense_ratio = p.business_type === '车险整体'
+    ? safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100
+    : p.expense_ratio;
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
   const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
@@ -221,10 +225,6 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     avg_commercial_index,
     // --- Pass placeholder values for fields that are calculated later ---
     expense_ratio: 0, 
-    claim_frequency: 0, 
-    loss_ratio: 0, 
-    variable_cost_ratio: 0, 
-    avg_loss_per_case: 0,
   };
 };
 
