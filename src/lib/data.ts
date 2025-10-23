@@ -22,7 +22,8 @@ export const calculateKpis = (
   // --- FINAL FIX: `expense_amount` is ALWAYS derived from raw amount. ---
   const expense_amount = p.expense_amount_raw / 10000; // From Yuan to Wan Yuan
 
-  // --- FINAL FIX: `expense_ratio` is ALWAYS recalculated from the most basic inputs. ---
+  // --- FINAL FIX 2: `expense_ratio` is ALWAYS recalculated from the most basic inputs. ---
+  // This is the single source of truth for expense_ratio calculation.
   const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
@@ -646,4 +647,3 @@ export const loadPremiumTargets = (): PremiumTargetState => {
         initialVersionId: initialVersionId, // Lock the initial version
     };
 };
-
