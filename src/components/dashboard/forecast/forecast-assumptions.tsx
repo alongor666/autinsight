@@ -1,19 +1,22 @@
 // src/components/dashboard/forecast/forecast-assumptions.tsx
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { BarChart, RefreshCcw, Edit, CheckCircle } from 'lucide-react';
+import { BarChart, RefreshCcw, Edit, CheckCircle, Database } from 'lucide-react';
 import { format, endOfMonth, isBefore, startOfToday, isSameDay, parseISO } from 'date-fns';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import type { ForecastAssumptions, PremiumForecastLogic, PremiumBreakdownLogic, EarnedPremiumForecastLogic, ExpenseForecastLogic, LossForecastLogic, ProcessedBusinessData, DashboardData } from '@/lib/types';
+import type { ForecastAssumptions, PremiumForecastLogic, PremiumBreakdownLogic, EarnedPremiumForecastLogic, ExpenseForecastLogic, LossForecastLogic, DashboardData, KpiKey } from '@/lib/types';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { formatKpiValue } from '@/lib/data';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const MAX_FORECAST_DATE = new Date(2026, 11, 31);
 
@@ -33,6 +36,121 @@ const generateFutureMonthEnds = () => {
     return dates;
 };
 const futureMonthEnds = generateFutureMonthEnds();
+
+interface UserDefinedRateEditorProps {
+    kpi: KpiKey;
+    ytdData: { businessType: string; value: number }[];
+    userDefinedData: { [key: string]: number };
+    onSave: (newData: { [key: string]: number }) => void;
+    title: string;
+}
+
+const UserDefinedRateEditor = ({ kpi, ytdData, userDefinedData, onSave, title }: UserDefinedRateEditorProps) => {
+    const [editableData, setEditableData] = useState<{ [key: string]: number | string }>(userDefinedData);
+    const [isOpen, setIsOpen] = useState(false);
+
+    useEffect(() => {
+        if (isOpen) {
+            setEditableData(userDefinedData);
+        }
+    }, [isOpen, userDefinedData]);
+
+    const handleSave = () => {
+        const finalData: { [key: string]: number } = {};
+        Object.entries(editableData).forEach(([key, value]) => {
+            if (typeof value === 'number') {
+                finalData[key] = value;
+            } else if (typeof value === 'string' && value.trim() !== '') {
+                finalData[key] = parseFloat(value);
+            }
+        });
+        onSave(finalData);
+        setIsOpen(false);
+    };
+    
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, rowIndex: number) => {
+        const { key } = e;
+        const allTargetRows = ytdData.map(d => d.businessType);
+        if (key !== 'Enter' && key !== 'ArrowDown' && key !== 'ArrowUp') return;
+
+        e.preventDefault();
+        const totalRows = allTargetRows.length;
+        let nextIndex = -1;
+
+        if (key === 'Enter' || key === 'ArrowDown') {
+            nextIndex = (rowIndex + 1 + totalRows) % totalRows;
+        } else if (key === 'ArrowUp') {
+            nextIndex = (rowIndex - 1 + totalRows) % totalRows;
+        }
+
+        if (nextIndex !== -1) {
+            const nextBusinessType = allTargetRows[nextIndex];
+            const nextElement = document.getElementById(`rate-input-${kpi}-${nextBusinessType}`);
+            nextElement?.focus();
+            (nextElement as HTMLInputElement)?.select();
+        }
+    };
+
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4" /> 自定义</Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>{title}</DialogTitle>
+                    <DialogDescription>
+                        您可以在此为每个业务类型设定独立的预测比率。空白或非数值的输入将不会被保存。
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="h-[60vh]">
+                    <ScrollArea className="h-full">
+                        <Table>
+                            <TableHeader className="sticky top-0 bg-background z-10">
+                                <TableRow>
+                                    <TableHead>业务类型</TableHead>
+                                    <TableHead className="text-right">当前YTD值</TableHead>
+                                    <TableHead className="text-right">用户设定值</TableHead>
+                                    <TableHead className="text-right">差异</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {ytdData.map((item, index) => {
+                                    const userValue = editableData[item.businessType];
+                                    const diff = typeof userValue === 'number' ? userValue - item.value : (userValue === '' || userValue === undefined ? 0 : NaN);
+                                    return (
+                                        <TableRow key={item.businessType}>
+                                            <TableCell className="font-medium">{item.businessType}</TableCell>
+                                            <TableCell className="text-right">{formatKpiValue(item.value, kpi)}</TableCell>
+                                            <TableCell className="text-right w-[150px]">
+                                                <Input
+                                                    id={`rate-input-${kpi}-${item.businessType}`}
+                                                    type="number"
+                                                    placeholder={formatKpiValue(item.value, kpi, true)}
+                                                    value={editableData[item.businessType] ?? ""}
+                                                    onChange={(e) => setEditableData(prev => ({...prev, [item.businessType]: e.target.value}))}
+                                                    onKeyDown={(e) => handleKeyDown(e, index)}
+                                                    className="text-right"
+                                                />
+                                            </TableCell>
+                                            <TableCell className={cn("text-right", diff > 0 ? "text-red-500" : (diff < 0 ? "text-green-500" : ""))}>
+                                                {isNaN(diff) ? 'N/A' : `${diff > 0 ? '+' : ''}${diff.toFixed(2)}`}
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })}
+                            </TableBody>
+                        </Table>
+                    </ScrollArea>
+                </div>
+                 <div className="flex justify-end pt-4">
+                    <Button onClick={handleSave}>保存自定义值</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 interface ForecastAssumptionsProps {
     assumptions: ForecastAssumptions;
@@ -59,15 +177,21 @@ const StepHeader = ({ step, title, isCompleted, children }: { step: string, titl
 export default function ForecastAssumptionsComponent({ assumptions, onAssumptionsChange, onSubmit, onReset, processedData }: ForecastAssumptionsProps) {
     
     const isStep1Completed = assumptions.targetDate !== undefined && (assumptions.premiumForecastLogic !== 'daily_platform' || (assumptions.dailyPlatformPremium || 0) > 0);
-    const isStep2Completed = assumptions.earnedPremiumForecastLogic !== undefined && (assumptions.earnedPremiumForecastLogic === 'current_rate' || (assumptions.earnedPremiumForecastLogic === 'user_defined' && assumptions.userDefinedEarnedPremiumRatio !== null && assumptions.userDefinedEarnedPremiumRatio > 0));
-    const isStep3Completed = assumptions.expenseForecastLogic !== undefined && (assumptions.expenseForecastLogic === 'current_rate' || (assumptions.expenseForecastLogic === 'user_defined' && assumptions.userDefinedExpenseRatio !== null && assumptions.userDefinedExpenseRatio > 0));
-    const isStep4Completed = assumptions.lossForecastLogic !== undefined && (assumptions.lossForecastLogic === 'current_rate' || (assumptions.lossForecastLogic === 'user_defined' && assumptions.userDefinedLossRatio !== null && assumptions.userDefinedLossRatio > 0));
+    const isStep2Completed = assumptions.earnedPremiumForecastLogic !== undefined;
+    const isStep3Completed = assumptions.expenseForecastLogic !== undefined;
+    const isStep4Completed = assumptions.lossForecastLogic !== undefined;
     const allStepsCompleted = isStep1Completed && isStep2Completed && isStep3Completed && isStep4Completed;
 
     const currentEarnedRatio = processedData?.summary.kpis.premium_earned_ratio;
     const currentExpenseRatio = processedData?.summary.kpis.expense_ratio;
     const currentLossRatio = processedData?.summary.kpis.loss_ratio;
-
+    
+    const ytdDataForEditor = (kpi: KpiKey) => {
+        return (processedData?.summary.byBusinessType || []).map(bt => ({
+            businessType: bt.businessType,
+            value: bt.kpis[kpi]
+        })).sort((a,b) => b.value - a.value);
+    }
 
     return (
         <Card>
@@ -143,66 +267,122 @@ export default function ForecastAssumptionsComponent({ assumptions, onAssumption
                      <AccordionItem value="step2">
                          <AccordionTrigger>
                             <StepHeader step="2" title="第2步：设定满期保费预演逻辑" isCompleted={isStep2Completed}>
-                                <span className="font-semibold">{assumptions.earnedPremiumForecastLogic === 'current_rate' ? `按当前满期率 (${formatKpiValue(currentEarnedRatio, 'premium_earned_ratio')})` : assumptions.earnedPremiumForecastLogic === 'user_defined' ? `自定义 ${assumptions.userDefinedEarnedPremiumRatio || '??'}%` : '未选择'}</span>
+                                <span className="font-semibold">
+                                    {assumptions.earnedPremiumForecastLogic === 'current_rate' ? `按当前满期率 (${formatKpiValue(currentEarnedRatio, 'premium_earned_ratio')})` 
+                                    : assumptions.earnedPremiumForecastLogic === 'user_defined' ? `按自定义分业务比率` 
+                                    : '未选择'}
+                                </span>
                             </StepHeader>
                         </AccordionTrigger>
                         <AccordionContent>
-                            <RadioGroup value={assumptions.earnedPremiumForecastLogic} onValueChange={v => onAssumptionsChange({ ...assumptions, earnedPremiumForecastLogic: v as EarnedPremiumForecastLogic })} className="space-y-2 px-4 py-4">
-                                <div className="flex items-center space-x-2">
-                                    <RadioGroupItem value="current_rate" id="current_rate_earned" />
-                                    <Label htmlFor="current_rate_earned" className="font-normal cursor-pointer">
-                                        按当前日均满期率
-                                        {currentEarnedRatio !== undefined && (
-                                            <span className="text-muted-foreground ml-2">({formatKpiValue(currentEarnedRatio, 'premium_earned_ratio')})</span>
-                                        )}
-                                    </Label>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center px-4 py-4">
+                                <RadioGroup value={assumptions.earnedPremiumForecastLogic} onValueChange={v => onAssumptionsChange({ ...assumptions, earnedPremiumForecastLogic: v as EarnedPremiumForecastLogic })} className="space-y-2">
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="current_rate" id="current_rate_earned" />
+                                        <Label htmlFor="current_rate_earned" className="font-normal cursor-pointer">
+                                            按当前整体满期率
+                                            {currentEarnedRatio !== undefined && (
+                                                <span className="text-muted-foreground ml-2">({formatKpiValue(currentEarnedRatio, 'premium_earned_ratio')})</span>
+                                            )}
+                                        </Label>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="user_defined" id="user_defined_earned" />
+                                        <Label htmlFor="user_defined_earned" className="font-normal cursor-pointer">
+                                            按自定义分业务满期率
+                                        </Label>
+                                    </div>
+                                </RadioGroup>
+                                <div className="flex justify-end">
+                                    <UserDefinedRateEditor
+                                        kpi="premium_earned_ratio"
+                                        ytdData={ytdDataForEditor('premium_earned_ratio')}
+                                        userDefinedData={assumptions.userDefinedEarnedByBiz || {}}
+                                        onSave={(newData) => onAssumptionsChange({ ...assumptions, userDefinedEarnedByBiz: newData, earnedPremiumForecastLogic: 'user_defined' })}
+                                        title="自定义分业务满期率"
+                                    />
                                 </div>
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="user_defined" id="user_defined_earned" /><Label htmlFor="user_defined_earned" className="font-normal flex-1 cursor-pointer">自定义满期率</Label><Input type="number" className="h-8 w-32" placeholder="%" value={assumptions.userDefinedEarnedPremiumRatio || ''} onChange={e => onAssumptionsChange({ ...assumptions, userDefinedEarnedPremiumRatio: parseFloat(e.target.value) || null })} onClick={() => onAssumptionsChange({ ...assumptions, earnedPremiumForecastLogic: 'user_defined' })} /></div>
-                            </RadioGroup>
+                            </div>
                         </AccordionContent>
                     </AccordionItem>
 
                      <AccordionItem value="step3">
                          <AccordionTrigger>
                              <StepHeader step="3" title="第3步：设定费用预演逻辑" isCompleted={isStep3Completed}>
-                                 <span className="font-semibold">{assumptions.expenseForecastLogic === 'current_rate' ? `按当前费用率 (${formatKpiValue(currentExpenseRatio, 'expense_ratio')})` : assumptions.expenseForecastLogic === 'user_defined' ? `自定义 ${assumptions.userDefinedExpenseRatio || '??'}%` : '未选择'}</span>
+                                <span className="font-semibold">
+                                    {assumptions.expenseForecastLogic === 'current_rate' ? `按当前费用率 (${formatKpiValue(currentExpenseRatio, 'expense_ratio')})` 
+                                    : assumptions.expenseForecastLogic === 'user_defined' ? `按自定义分业务比率` 
+                                    : '未选择'}
+                                </span>
                              </StepHeader>
                          </AccordionTrigger>
                         <AccordionContent>
-                             <RadioGroup value={assumptions.expenseForecastLogic} onValueChange={v => onAssumptionsChange({ ...assumptions, expenseForecastLogic: v as ExpenseForecastLogic })} className="space-y-2 px-4 py-4">
-                                 <div className="flex items-center space-x-2">
-                                    <RadioGroupItem value="current_rate" id="current_rate_expense" />
-                                    <Label htmlFor="current_rate_expense" className="font-normal cursor-pointer">
-                                        按当前费用率
-                                        {currentExpenseRatio !== undefined && (
-                                            <span className="text-muted-foreground ml-2">({formatKpiValue(currentExpenseRatio, 'expense_ratio')})</span>
-                                        )}
-                                    </Label>
-                                </div>
-                                 <div className="flex items-center space-x-2"><RadioGroupItem value="user_defined" id="user_defined_expense" /><Label htmlFor="user_defined_expense" className="font-normal flex-1 cursor-pointer">自定义费用率</Label><Input type="number" className="h-8 w-32" placeholder="%" value={assumptions.userDefinedExpenseRatio || ''} onChange={e => onAssumptionsChange({ ...assumptions, userDefinedExpenseRatio: parseFloat(e.target.value) || null })} onClick={() => onAssumptionsChange({ ...assumptions, expenseForecastLogic: 'user_defined' })} /></div>
-                             </RadioGroup>
+                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center px-4 py-4">
+                                 <RadioGroup value={assumptions.expenseForecastLogic} onValueChange={v => onAssumptionsChange({ ...assumptions, expenseForecastLogic: v as ExpenseForecastLogic })} className="space-y-2">
+                                     <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="current_rate" id="current_rate_expense" />
+                                        <Label htmlFor="current_rate_expense" className="font-normal cursor-pointer">
+                                            按当前整体费用率
+                                            {currentExpenseRatio !== undefined && (
+                                                <span className="text-muted-foreground ml-2">({formatKpiValue(currentExpenseRatio, 'expense_ratio')})</span>
+                                            )}
+                                        </Label>
+                                    </div>
+                                     <div className="flex items-center space-x-2">
+                                         <RadioGroupItem value="user_defined" id="user_defined_expense" />
+                                         <Label htmlFor="user_defined_expense" className="font-normal cursor-pointer">自定义分业务费用率</Label>
+                                     </div>
+                                 </RadioGroup>
+                                 <div className="flex justify-end">
+                                     <UserDefinedRateEditor
+                                        kpi="expense_ratio"
+                                        ytdData={ytdDataForEditor('expense_ratio')}
+                                        userDefinedData={assumptions.userDefinedExpenseByBiz || {}}
+                                        onSave={(newData) => onAssumptionsChange({ ...assumptions, userDefinedExpenseByBiz: newData, expenseForecastLogic: 'user_defined' })}
+                                        title="自定义分业务费用率"
+                                    />
+                                 </div>
+                             </div>
                         </AccordionContent>
                     </AccordionItem>
                     
                     <AccordionItem value="step4" className="border-b-0">
                          <AccordionTrigger>
                             <StepHeader step="4" title="第4步：设定赔付预演逻辑" isCompleted={isStep4Completed}>
-                                 <span className="font-semibold">{assumptions.lossForecastLogic === 'current_rate' ? `按当前赔付率 (${formatKpiValue(currentLossRatio, 'loss_ratio')})` : assumptions.lossForecastLogic === 'user_defined' ? `自定义 ${assumptions.userDefinedLossRatio || '??'}%` : '未选择'}</span>
+                                <span className="font-semibold">
+                                    {assumptions.lossForecastLogic === 'current_rate' ? `按当前赔付率 (${formatKpiValue(currentLossRatio, 'loss_ratio')})` 
+                                    : assumptions.lossForecastLogic === 'user_defined' ? `按自定义分业务比率` 
+                                    : '未选择'}
+                                </span>
                             </StepHeader>
                         </AccordionTrigger>
                         <AccordionContent>
-                              <RadioGroup value={assumptions.lossForecastLogic} onValueChange={v => onAssumptionsChange({ ...assumptions, lossForecastLogic: v as LossForecastLogic })} className="space-y-2 px-4 py-4">
-                                 <div className="flex items-center space-x-2">
-                                     <RadioGroupItem value="current_rate" id="current_rate_loss" />
-                                     <Label htmlFor="current_rate_loss" className="font-normal cursor-pointer">
-                                        按当前赔付率
-                                        {currentLossRatio !== undefined && (
-                                            <span className="text-muted-foreground ml-2">({formatKpiValue(currentLossRatio, 'loss_ratio')})</span>
-                                        )}
-                                     </Label>
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center px-4 py-4">
+                                  <RadioGroup value={assumptions.lossForecastLogic} onValueChange={v => onAssumptionsChange({ ...assumptions, lossForecastLogic: v as LossForecastLogic })} className="space-y-2">
+                                     <div className="flex items-center space-x-2">
+                                         <RadioGroupItem value="current_rate" id="current_rate_loss" />
+                                         <Label htmlFor="current_rate_loss" className="font-normal cursor-pointer">
+                                            按当前整体赔付率
+                                            {currentLossRatio !== undefined && (
+                                                <span className="text-muted-foreground ml-2">({formatKpiValue(currentLossRatio, 'loss_ratio')})</span>
+                                            )}
+                                         </Label>
+                                     </div>
+                                     <div className="flex items-center space-x-2">
+                                         <RadioGroupItem value="user_defined" id="user_defined_loss" />
+                                         <Label htmlFor="user_defined_loss" className="font-normal cursor-pointer">自定义分业务赔付率</Label>
+                                     </div>
+                                 </RadioGroup>
+                                 <div className="flex justify-end">
+                                      <UserDefinedRateEditor
+                                        kpi="loss_ratio"
+                                        ytdData={ytdDataForEditor('loss_ratio')}
+                                        userDefinedData={assumptions.userDefinedLossByBiz || {}}
+                                        onSave={(newData) => onAssumptionsChange({ ...assumptions, userDefinedLossByBiz: newData, lossForecastLogic: 'user_defined' })}
+                                        title="自定义分业务赔付率"
+                                    />
                                  </div>
-                                 <div className="flex items-center space-x-2"><RadioGroupItem value="user_defined" id="user_defined_loss" /><Label htmlFor="user_defined_loss" className="font-normal flex-1 cursor-pointer">自定义赔付率</Label><Input type="number" className="h-8 w-32" placeholder="%" value={assumptions.userDefinedLossRatio || ''} onChange={e => onAssumptionsChange({ ...assumptions, userDefinedLossRatio: parseFloat(e.target.value) || null })} onClick={() => onAssumptionsChange({ ...assumptions, lossForecastLogic: 'user_defined' })} /></div>
-                             </RadioGroup>
+                              </div>
                         </AccordionContent>
                     </AccordionItem>
                 </Accordion>
