@@ -1,13 +1,13 @@
 // src/components/dashboard/charts/trend-chart.tsx
 "use client";
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Bar, BarChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, LabelList, Cell } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
-import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
+import type { KpiKey, ProcessedBusinessData, TrendData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
 import { CustomTooltip } from './custom-tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -19,15 +19,53 @@ interface TrendChartProps {
   setSelectedKpi: (kpi: KpiKey) => void;
 }
 
+const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
+    const { analysisMode } = useDashboard();
+    const isRatioOrAverage = KPIS[kpi].type === 'ratio' || KPIS[kpi].type === 'average' || KPIS[kpi].type === 'index';
+    const dataKey = analysisMode === 'pop' ? 'pop_kpis' : 'ytd_kpis';
+    const ChartComponent = isRatioOrAverage ? LineChart : BarChart;
+    
+    return (
+        <div className="h-[400px]">
+            <ResponsiveContainer width="100%" height="100%">
+                <ChartComponent data={data} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
+                <XAxis dataKey="periodLabel" tick={{ fontSize: 12 }} />
+                <YAxis 
+                    tickFormatter={(v) => formatKpiValue(v, kpi, true)}
+                    tick={{ fontSize: 12 }}
+                    axisLine={false}
+                />
+                <Tooltip content={<CustomTooltip primaryKpi={kpi} showExtraKpis={false} />} />
+                <Legend />
+                {isRatioOrAverage ? (
+                    <Line type="monotone" dataKey={`value`} name={KPIS[kpi].name} stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} />
+                ) : (
+                    <Bar dataKey={`value`} name={KPIS[kpi].name} fill="hsl(var(--primary))">
+                    {data.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
+                    ))}
+                    <LabelList
+                        dataKey="value"
+                        position="top"
+                        offset={5}
+                        className="fill-foreground text-xs"
+                        formatter={(value: number) => formatKpiValue(value, kpi, false)}
+                    />
+                    </Bar>
+                )}
+                </ChartComponent>
+            </ResponsiveContainer>
+        </div>
+    )
+}
+
 export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartProps) {
-  const { trendData, analysisMode } = useDashboard();
-  
-  const kpi = KPIS[selectedKpi];
-  const isRatioOrAverage = kpi.type === 'ratio' || kpi.type === 'average' || kpi.type === 'index';
+  const { trendData, fullYearTrendData, analysisMode } = useDashboard();
+  const [activeTrendTab, setActiveTrendTab] = useState('recent');
   
   const dataKey = analysisMode === 'pop' ? 'pop_kpis' : 'ytd_kpis';
 
-  const chartData = useMemo(() => {
+  const chartData12Weeks = useMemo(() => {
     return trendData?.map(d => ({
       periodLabel: d.periodLabel.replace('年第', '-W'),
       value: d[dataKey][selectedKpi],
@@ -35,7 +73,16 @@ export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartPr
     })) || [];
   }, [trendData, selectedKpi, dataKey]);
 
-  const tableData: Partial<ProcessedBusinessData>[] = useMemo(() => {
+  const chartDataFullYear = useMemo(() => {
+    return fullYearTrendData?.map(d => ({
+      periodLabel: d.periodLabel.replace('年第', '-W'),
+      value: d[dataKey][selectedKpi],
+      ...d
+    })) || [];
+  }, [fullYearTrendData, selectedKpi, dataKey]);
+
+
+  const tableData12Weeks: Partial<ProcessedBusinessData>[] = useMemo(() => {
     return trendData?.map(d => ({
         businessType: d.periodLabel,
         kpis: d[dataKey],
@@ -43,7 +90,13 @@ export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartPr
     })) || [];
   }, [trendData, dataKey]);
 
-  const ChartComponent = isRatioOrAverage ? LineChart : BarChart;
+  const tableDataFullYear: Partial<ProcessedBusinessData>[] = useMemo(() => {
+    return fullYearTrendData?.map(d => ({
+        businessType: d.periodLabel,
+        kpis: d[dataKey],
+        vcr: d.vcr,
+    })) || [];
+  }, [fullYearTrendData, dataKey]);
 
   return (
     <>
@@ -57,48 +110,33 @@ export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartPr
         </div>
       </CardHeader>
       <CardContent>
-        <Tabs defaultValue="chart" className="w-full">
-            <div className="flex justify-end">
-                <TabsList>
-                    <TabsTrigger value="chart">动态图</TabsTrigger>
-                    <TabsTrigger value="table">数据表</TabsTrigger>
+        <Tabs defaultValue="chart_12_weeks" className="w-full">
+            <div className="flex justify-between items-center mb-4">
+                 <TabsList>
+                    <TabsTrigger value="chart_12_weeks" onClick={() => setActiveTrendTab('recent')}>最近12周</TabsTrigger>
+                    <TabsTrigger value="chart_full_year" onClick={() => setActiveTrendTab('fullYear')}>全年各周</TabsTrigger>
+                 </TabsList>
+                 <TabsList>
+                    <TabsTrigger value="chart_12_weeks">动态图</TabsTrigger>
+                    <TabsTrigger value="table_12_weeks">数据表</TabsTrigger>
                 </TabsList>
             </div>
-            <TabsContent value="chart">
-                <div className="h-[400px]">
-                <ResponsiveContainer width="100%" height="100%">
-                    <ChartComponent data={chartData} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
-                    <XAxis dataKey="periodLabel" tick={{ fontSize: 12 }} />
-                    <YAxis 
-                        tickFormatter={(v) => formatKpiValue(v, selectedKpi, true)}
-                        tick={{ fontSize: 12 }}
-                        axisLine={false}
-                    />
-                    <Tooltip content={<CustomTooltip primaryKpi={selectedKpi} showExtraKpis={false} />} />
-                    <Legend />
-                    {isRatioOrAverage ? (
-                        <Line type="monotone" dataKey="value" name={kpi.name} stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} />
-                    ) : (
-                        <Bar dataKey="value" name={kpi.name} fill="hsl(var(--primary))">
-                        {chartData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
-                        ))}
-                        <LabelList
-                            dataKey="value"
-                            position="top"
-                            offset={5}
-                            className="fill-foreground text-xs"
-                            formatter={(value: number) => formatKpiValue(value, selectedKpi, false)}
-                        />
-                        </Bar>
-                    )}
-                    </ChartComponent>
-                </ResponsiveContainer>
-                </div>
+            <TabsContent value="chart_12_weeks">
+                <TrendChartComponent data={chartData12Weeks} kpi={selectedKpi} />
             </TabsContent>
-            <TabsContent value="table">
+            <TabsContent value="table_12_weeks">
                 <ChartTableView 
-                    data={tableData}
+                    data={tableData12Weeks}
+                    columns={['businessType' as KpiKey, selectedKpi]}
+                    defaultSortKey={selectedKpi}
+                />
+            </TabsContent>
+             <TabsContent value="chart_full_year">
+                <TrendChartComponent data={chartDataFullYear} kpi={selectedKpi} />
+            </TabsContent>
+             <TabsContent value="table_full_year">
+                 <ChartTableView 
+                    data={tableDataFullYear}
                     columns={['businessType' as KpiKey, selectedKpi]}
                     defaultSortKey={selectedKpi}
                 />

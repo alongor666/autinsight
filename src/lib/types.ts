@@ -115,6 +115,7 @@ export interface DashboardState {
   selectedBusinessTypes: string[];
   processedData: DashboardData | null;
   trendData: TrendData[] | null;
+  fullYearTrendData: TrendData[] | null;
   activeView: ActiveView;
   activeSubView: ActiveSubView;
   premiumTargetState: PremiumTargetState;
@@ -254,4 +255,6 @@ export interface ForecastAssumptions {
 export interface ForecastResult {
     summary: PeriodSummary;
     byBusinessType: ProcessedBusinessData[];
+    basePeriodId: string;
+    baseSummary: PeriodSummary;
 }

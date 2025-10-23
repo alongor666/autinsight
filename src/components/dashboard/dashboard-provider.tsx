@@ -8,7 +8,7 @@ import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, Premium
 import { processDashboardData, processTrendData, loadPremiumTargets, extractFilterOptions } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
-const TREND_DATA_WINDOW = 15;
+const TREND_DATA_WINDOW = 12;
 
 export default function DashboardProvider({ children }: PropsWithChildren) {
   const router = useRouter();
@@ -28,6 +28,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     selectedBusinessTypes: [],
     processedData: null,
     trendData: null,
+    fullYearTrendData: null,
     activeView: 'kpi',
     activeSubView: 'settings',
     premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
@@ -42,13 +43,11 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             title: "数据已保存",
             description: `${fileName} 已成功保存到浏览器中。`,
         });
-        // Instead of calling initialize, we now just set the state directly
-        // to trigger the data processing effect.
+        
         const targetState = loadPremiumTargets();
         const { periods, businessTypes } = extractFilterOptions(data);
         const latestPeriod = periods[0]?.id;
-        const previousPeriod = periods[1]?.id || latestPeriod;
-
+        
         setState(s => ({
           ...s,
           status: 'loading',
@@ -57,7 +56,6 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
           businessTypes,
           premiumTargetState: targetState,
           currentPeriodId: latestPeriod,
-          comparePeriodId: previousPeriod,
           analysisMode: 'pop',
           selectedBusinessTypes: [],
           activeView: 'kpi',
@@ -83,7 +81,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     localStorage.removeItem('insurDashData');
     localStorage.removeItem('insurDashPremiumTargets');
     localStorage.removeItem('forecastAssumptions');
-    // Reset to a clean initial state, ready for re-initialization
+    
     setState({
         status: 'initial',
         rawData: null,
@@ -96,6 +94,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         selectedBusinessTypes: [],
         processedData: null,
         trendData: null,
+        fullYearTrendData: null,
         activeView: 'upload',
         activeSubView: 'settings',
         premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
@@ -171,11 +170,9 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
   // Effect to process data when filters change
   useEffect(() => {
     if (state.status !== 'loading' || !state.rawData || !state.currentPeriodId) {
-      // If we are not loading, or have no data/period, do nothing.
       return;
     }
     
-    // Do not process main data for these views as they don't depend on it
     if (['targets', 'forecast', 'upload'].includes(state.activeView)) {
         setState(s => ({ ...s, status: 'ready' }));
         return;
@@ -193,7 +190,9 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
     try {
       const trendData = processTrendData(rawData, currentPeriodId, selectedBusinessTypes, premiumTargetState, TREND_DATA_WINDOW);
-      const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode, premiumTargetState, trendData);
+      const fullYearTrendData = processTrendData(rawData, currentPeriodId, selectedBusinessTypes, premiumTargetState, 'all');
+
+      const pData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, analysisMode, premiumTargetState);
       
       if (analysisMode === 'pop' && !pData.popSummary) {
          toast({
@@ -201,12 +200,12 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             description: "当前周期历史数据不足，已自动切换至“年累计”模式。",
             variant: "default"
          });
-         const ytdData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, 'ytd', premiumTargetState, trendData);
-         setState(s => ({ ...s, analysisMode: 'ytd', processedData: ytdData, trendData: trendData, status: 'ready'}));
+         const ytdData = processDashboardData(rawData, currentPeriodId, compareId, selectedBusinessTypes, 'ytd', premiumTargetState);
+         setState(s => ({ ...s, analysisMode: 'ytd', processedData: ytdData, trendData, fullYearTrendData, status: 'ready'}));
          return;
       }
       
-      setState(s => ({ ...s, processedData: pData, trendData: trendData, status: 'ready' }));
+      setState(s => ({ ...s, processedData: pData, trendData, fullYearTrendData, status: 'ready' }));
     } catch (e) {
       const errorMessage = e instanceof Error ? e.message : "未知的处理错误";
       console.error("Error during data processing:", e);
@@ -222,13 +221,11 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   // Effect to sync state to URL
   useEffect(() => {
-    // Only sync URL if we have finished loading and are not in an error state.
     if (state.status !== 'ready' || !state.currentPeriodId) return;
     
     const newParams = new URLSearchParams();
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView, activeSubView } = state;
     
-    // Only add data params if data is actually loaded and view is data-dependent
     if (state.rawData && !['targets', 'forecast', 'upload'].includes(activeView)) {
         newParams.set('p', currentPeriodId);
         newParams.set('m', analysisMode);
@@ -270,7 +267,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         setPremiumTargetState,
         setRawData,
         reset,
-        setState, // Expose setState for the initializer
+        setState,
     };
     return { ...state, ...actions };
   }, [state, reset, setRawData, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setActiveSubView, setForecastAssumptions, setPremiumTargetState]);

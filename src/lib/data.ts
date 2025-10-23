@@ -1,9 +1,9 @@
 // src/lib/data.ts
 
 import { KPIS } from "./kpi-config";
-import type { RawBusinessData, KpiValues, DashboardData, AnalysisMode, TrendData, ProcessedBusinessData, KpiKey, PeriodSummary, PremiumTarget, PremiumTargetState, TargetVersion } from "./types";
+import type { RawBusinessData, KpiValues, DashboardData, AnalysisMode, TrendData, ProcessedBusinessData, KpiKey, PeriodSummary, PremiumTarget, PremiumTargetState, TargetVersion, ForecastResult } from "./types";
 import { v4 as uuidv4 } from 'uuid';
-
+import { differenceInDays, getDayOfYear, parseISO } from 'date-fns';
 
 // =================================================================
 // LVL 4: 核心指标计算 (Core KPI Calculation)
@@ -16,6 +16,7 @@ export const calculateKpis = (
     initialPremiumTarget: PremiumTarget = {}
 ): KpiValues => {
   const p = { ...data };
+  
   const annualPremiumTarget = premiumTarget[data.business_type] || 0;
   const initialAnnualPremiumTarget = initialPremiumTarget[data.business_type] || 0;
   
@@ -54,7 +55,6 @@ export const calculateKpis = (
   const annual_policy_count_target = safeDivide(annualPremiumTarget * 10000, p.avg_premium_per_policy);
   const policy_count_achievement_rate_ytd = safeDivide(policy_count, annual_policy_count_target) * 100;
   const policy_count_time_progress_achievement_rate = safeDivide(policy_count_achievement_rate_ytd, time_progress) * 100;
-
 
   return {
     premium_written: p.premium_written,
@@ -145,7 +145,6 @@ const recalculateAllKpisFromPopTotals = (
     const policy_count_time_progress_achievement_rate = safeDivide(p.policy_count, weeklyPolicyPlan) * 100;
     const policy_count_achievement_rate_ytd = safeDivide(ytdTotals.policy_count, annual_policy_count_target) * 100;
     
-
     return {
         ...p,
         avg_premium_per_policy,
@@ -194,7 +193,6 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     return { ...zeroData, period_id: '', period_label: '汇总', business_type: '车险整体'} as RawBusinessData;
   }
 
-  // --- Aggregate ONLY the absolute source values ---
   const totals = data.reduce((acc, item) => {
     acc.premium_written += (item.premium_written || 0);
     acc.premium_earned += (item.premium_earned || 0);
@@ -204,14 +202,12 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     return acc;
   }, { premium_written: 0, premium_earned: 0, total_loss_amount: 0, claim_count: 0, expense_amount_raw: 0 });
 
-  // --- Calculate weighted averages for non-additive fields ---
   const total_policy_count = data.reduce((sum, d) => sum + safeDivide(d.premium_written * 10000, d.avg_premium_per_policy), 0);
   const avg_premium_per_policy = safeDivide(totals.premium_written * 10000, total_policy_count);
   
   const totalWeightedIndex = data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0);
   const avg_commercial_index = safeDivide(totalWeightedIndex, totals.premium_written);
   
-  // --- Return a RawBusinessData-like object. Ratios will be calculated authoritatively in calculateKpis ---
   return {
     period_id: data[0].period_id,
     period_label: data[0].period_label,
@@ -219,7 +215,7 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     ...totals,
     avg_premium_per_policy,
     avg_commercial_index,
-    expense_ratio: 0, // Pass a placeholder, it will be recalculated.
+    expense_ratio: 0, // Placeholder
   };
 };
 
@@ -229,15 +225,12 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
         
-        // Ensure all absolute values are carried over for recalculation
         if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count' || kpiKey === 'expense_amount_raw')) {
              popKpis[kpiKey] = (current[kpiKey] || 0) - (previous ? (previous[kpiKey] || 0) : 0);
         } else {
-            // Carry over non-additive fields for context, they will be recalculated.
             popKpis[kpiKey] = current[kpiKey];
         }
     }
-    // Explicitly calculate PoP for calculated absolute values
     popKpis.policy_count = (current.policy_count || 0) - (previous ? (previous.policy_count || 0) : 0);
     popKpis.expense_amount = (current.expense_amount || 0) - (previous ? (previous.expense_amount || 0) : 0);
 
@@ -289,7 +282,6 @@ const getProcessedPeriodData = (
     });
 
     const summaryData = aggregateRawData(filteredData);
-    
     const summaryKpis = calculateKpis(summaryData, totalPremiumAllTypesForPeriod, premiumTargets, initialPremiumTargets);
     
     return {
@@ -340,8 +332,7 @@ export const processDashboardData = (
   comparePeriodId: string,
   selectedBusinessTypes: string[],
   analysisMode: AnalysisMode,
-  premiumTargetState: PremiumTargetState,
-  trendData: TrendData[] | null
+  premiumTargetState: PremiumTargetState
 ): DashboardData => {
   
     const businessTypeFilter = (d: RawBusinessData) =>
@@ -361,7 +352,6 @@ export const processDashboardData = (
         };
     }
 
-    // --- PoP Mode Logic ---
     const currentIdx = periods.findIndex(p => p.id === currentPeriodId);
     const prevPeriodId = periods[currentIdx + 1]?.id;
 
@@ -371,7 +361,7 @@ export const processDashboardData = (
             byBusinessType: [],
             summary: currentYtdSummary,
             compareSummary: getProcessedPeriodData(allRawData, currentPeriodId, businessTypeFilter, selectedBusinessTypes, premiumTargetState),
-            popSummary: null, // Signal that PoP can't be calculated
+            popSummary: null, 
         };
     }
     
@@ -408,13 +398,19 @@ export const processTrendData = (
   endPeriodId: string,
   selectedBusinessTypes: string[],
   premiumTargetState: PremiumTargetState,
-  count: number = 15
+  count: number | 'all' = 12
 ): TrendData[] => {
     const { periods } = extractFilterOptions(allRawData);
     const endIdx = periods.findIndex(p => p.id === endPeriodId);
     if (endIdx === -1) return [];
 
-    const trendPeriods = periods.slice(endIdx, endIdx + count + 1).reverse();
+    let trendPeriods;
+    if (count === 'all') {
+        const year = endPeriodId.split('-W')[0];
+        trendPeriods = periods.filter(p => p.id.startsWith(year) && p.id !== `${year}-W01`).reverse();
+    } else {
+        trendPeriods = periods.slice(endIdx, endIdx + count + 1).reverse();
+    }
     
     const businessTypeFilter = (d: RawBusinessData) => selectedBusinessTypes.length === 0 || selectedBusinessTypes.includes(d.business_type);
     
@@ -452,7 +448,6 @@ export const safeDivide = (numerator: number, denominator: number): number => {
   const result = numerator / denominator;
   return isNaN(result) || !isFinite(result) ? 0 : result;
 };
-
 
 export const extractFilterOptions = (rawData: RawBusinessData[]) => {
   const periods = new Map<string, string>();
@@ -542,19 +537,20 @@ export const formatKpiValue = (value: number | undefined | null, kpiId: KpiKey, 
 
 export const getComparisonMetrics = (current: number, previous: number, kpiId: KpiKey) => {
     const kpi = KPIS[kpiId];
-    const emptyReturn = { change: 'N/A', changePerc: '', isBetter: null, diff: 0 };
+    const emptyReturn = { change: 'N/A', changePerc: '', isBetter: null, diff: 0, currentValue: current, previousValue: previous, isWorsened: false };
     
     if (current == null || !isFinite(current)) return emptyReturn;
     if (previous == null || !isFinite(previous)) {
         if (current > 0) {
-            return { change: '新增', changePerc: '', isBetter: kpi.positiveChangeIs === 'increase', diff: current };
+            const isBetter = kpi.positiveChangeIs === 'increase';
+            return { change: '新增', changePerc: '', isBetter, diff: current, currentValue: current, previousValue: previous, isWorsened: !isBetter };
         }
         return emptyReturn;
     }
 
     const diff = current - previous;
 
-    if (Math.abs(diff) < 1e-6) return { change: '无变化', changePerc: '', isBetter: null, diff: 0 };
+    if (Math.abs(diff) < 1e-6) return { change: '无变化', changePerc: '', isBetter: null, diff: 0, currentValue: current, previousValue: previous, isWorsened: false };
 
     const diffPerc = safeDivide(diff, Math.abs(previous)) * 100;
     
@@ -574,8 +570,12 @@ export const getComparisonMetrics = (current: number, previous: number, kpiId: K
         change: changeText,
         changePerc: previous !== 0 && isFinite(diffPerc) ? `(${changePrefix}${diffPerc.toFixed(1)}%)` : '',
         isBetter: isBetter,
+        currentValue: current,
+        previousValue: previous,
+        isWorsened: isBetter === false,
     };
 };
+
 
 export const getEndDateFromPeriodId = (periodId: string): string => {
   try {
@@ -583,7 +583,7 @@ export const getEndDateFromPeriodId = (periodId: string): string => {
       if (isNaN(year) || isNaN(week) || week < 1 || week > 53) return periodId;
       
       const firstDayOfYear = new Date(Date.UTC(year, 0, 1));
-      const dayOfWeek = firstDayOfYear.getUTCDay(); // 0 for Sunday, 1 for Monday, ..., 6 for Saturday
+      const dayOfWeek = firstDayOfYear.getUTCDay();
 
       const date = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
       date.setUTCDate(date.getUTCDate() - date.getUTCDay() + 7);
@@ -598,7 +598,6 @@ export const getEndDateFromPeriodId = (periodId: string): string => {
       return "N/A";
   }
 };
-
 
 export const loadPremiumTargets = (): PremiumTargetState => {
     try {
