@@ -68,9 +68,10 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     }, [data, sortConfig]);
     
     const headers = useMemo(() => {
-        const headerSet = new Set<KpiKey | 'businessType'>(['business_type']);
+        const headerSet = new Set<(KpiKey | 'businessType')>();
+        headerSet.add('businessType');
         FORECAST_COLUMNS.forEach(key => {
-            if(key !== 'business_type') headerSet.add(key)
+            if(key !== 'businessType') headerSet.add(key)
         });
         return Array.from(headerSet);
     }, []);
@@ -94,16 +95,16 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
                                     key={key} 
                                     className={cn(
                                         'whitespace-nowrap',
-                                        key !== 'business_type' ? 'text-right' : 'font-semibold text-center sticky left-0 z-30 bg-background',
+                                        key !== 'businessType' ? 'text-right' : 'font-semibold text-center sticky left-0 z-30 bg-background',
                                     )}
-                                    style={{minWidth: key === 'business_type' ? '200px' : '120px'}}
+                                    style={{minWidth: key === 'businessType' ? '200px' : '120px'}}
                                 >
                                     <Button variant="ghost" onClick={() => requestSort(key)} className="w-full justify-center px-2 h-auto flex-col gap-0.5">
                                         <div className="flex items-center gap-1">
-                                            <span>{key === 'business_type' ? '业务类型' : KPIS[key as KpiKey]?.name}</span>
+                                            <span>{key === 'businessType' ? '业务类型' : KPIS[key as KpiKey]?.name}</span>
                                             <ArrowUpDown className="h-3 w-3" />
                                         </div>
-                                        <span className="text-xs text-muted-foreground font-normal">{key !== 'business_type' && `(${KPIS[key as KpiKey]?.unit})`}</span>
+                                        <span className="text-xs text-muted-foreground font-normal">{key !== 'businessType' && `(${KPIS[key as KpiKey]?.unit})`}</span>
                                     </Button>
                                 </TableHead>
                             ))}
@@ -113,9 +114,9 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
                         {sortedData.map((row: ProcessedBusinessData) => (
                             <TableRow key={row.businessType}>
                                 {headers.map((key) => {
-                                    const value = key === 'business_type' ? row.businessType : row.kpis[key as keyof typeof row.kpis];
+                                    const value = key === 'businessType' ? row.businessType : row.kpis[key as keyof typeof row.kpis];
                                     let colorStyle = {};
-                                     if(key !== 'business_type' && KPIS[key as KpiKey]) {
+                                     if(key !== 'businessType' && KPIS[key as KpiKey]) {
                                         const kpi = KPIS[key as KpiKey];
                                         if (kpi.positiveChangeIs === 'decrease') {
                                              colorStyle = { color: getDynamicColorByVCR(row.vcr) };
@@ -128,10 +129,10 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
                                             style={colorStyle}
                                             className={cn(
                                                 'whitespace-nowrap',
-                                                key !== 'business_type' ? 'text-right' : `font-semibold text-center sticky left-0 z-10 bg-background`,
+                                                key !== 'businessType' ? 'text-right' : `font-semibold text-center sticky left-0 z-10 bg-background`,
                                             )}
                                         >
-                                            {key === 'business_type' ? String(value) : formatValueForDisplay(value as number, key as KpiKey)}
+                                            {key === 'businessType' ? String(value) : formatValueForDisplay(value as number, key as KpiKey)}
                                         </TableCell>
                                     );
                                 })}
@@ -146,13 +147,17 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
 }
 
 const CustomBarLabel = (props: any) => {
-    const { x, y, width, height, value, payload } = props;
+    const { x, y, width, height, value, index } = props;
+    // CRITICAL FIX: The data payload is directly on the props, not nested in `payload`
+    const businessType = props.businessType; 
     
+    if (!businessType) return null;
+
     // Position the label inside the bar, to the left
     return (
         <g>
             <text x={x + 10} y={y + height / 2} dy={5} fill="hsl(var(--foreground))" textAnchor="start" className="text-xs font-semibold">
-                {payload.businessType}
+                {businessType}
             </text>
         </g>
     );
@@ -189,7 +194,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
 
     return (
         <div className="space-y-4">
-             <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center">
                 <TabsList>
                     <TabsTrigger value="table"><Table2 className="mr-2 h-4 w-4"/> 数据表</TabsTrigger>
                     <TabsTrigger value="chart"><BarChartHorizontal className="mr-2 h-4 w-4"/> 条形图</TabsTrigger>
@@ -216,7 +221,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                             {chartData.map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
                             ))}
-                             <LabelList dataKey="businessType" content={<CustomBarLabel />} position="insideLeft" />
+                             <LabelList dataKey="businessType" content={<CustomBarLabel />} />
                             <LabelList 
                                 dataKey={`kpis.${selectedKpi}`}
                                 position="right" 
@@ -239,10 +244,10 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
 
     const handleCopyToClipboard = useCallback(() => {
         if (!result) return;
-        const headers = FORECAST_COLUMNS.map(key => key === 'business_type' ? '业务类型' : KPIS[key as KpiKey]?.name).join('\t');
+        const headers = FORECAST_COLUMNS.map(key => key === 'businessType' ? '业务类型' : KPIS[key as KpiKey]?.name).join('\t');
         const rows = result.byBusinessType.map(row => {
             return FORECAST_COLUMNS.map(key => {
-                 const value = key === 'business_type' ? row.businessType : row.kpis[key as KpiKey];
+                 const value = key === 'businessType' ? row.businessType : row.kpis[key as KpiKey];
                  if (typeof value === 'number') {
                      const kpi = KPIS[key as KpiKey];
                      if (kpi && kpi.unit === '%') return value.toFixed(2);
