@@ -6,7 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { KPIS, FORECAST_COLUMNS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
-import { formatKpiValue } from '@/lib/data';
 import type { ForecastResult, KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
 import { ArrowUpDown, Users, Copy, Check, BarChartHorizontal, Table2 } from 'lucide-react';
@@ -22,20 +21,22 @@ interface ForecastResultTableProps {
 }
 
 const formatValueForDisplay = (value: number | undefined | null, kpiId: KpiKey): string => {
-    if (value === null || value === undefined || !isFinite(value)) return 'N/A';
+    if (value == null || !isFinite(value)) return 'N/A';
     const kpi = KPIS[kpiId];
     if (!kpi) return String(value);
     
+    const options: Intl.NumberFormatOptions = {};
     if (kpi.unit === '%') {
         return value.toFixed(2) + '%';
     }
     
-    // For amounts, format as integer
     if (kpi.type === 'amount' || kpi.type === 'average' || kpi.type === 'count') {
-        return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(value);
+        options.maximumFractionDigits = 0;
+    } else {
+        options.maximumFractionDigits = 2;
     }
     
-    return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(value);
+    return new Intl.NumberFormat('zh-CN', options).format(value);
 };
 
 
@@ -146,15 +147,51 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     )
 }
 
+const CustomBarLabel = (props: any) => {
+    const { x, y, width, height, value } = props;
+    // Directly access `businessType` from props, which represents the data point for the label
+    const { businessType } = props;
+
+    if (!businessType) return null;
+
+    return (
+        <g>
+            <text x={10} y={y + height / 2} dy={4} fill="hsl(var(--card-foreground))" textAnchor="start" className="text-xs font-medium">
+                {businessType}
+            </text>
+        </g>
+    );
+};
+
 const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
     const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
     const chartData = useMemo(() => {
         if (!data || data.length === 0) return [];
-        return [...data].sort((a, b) => (b.kpis[selectedKpi] as number) - (a.kpis[selectedKpi] as number));
+        
+        const sorted = [...data].sort((a, b) => (b.kpis[selectedKpi] as number) - (a.kpis[selectedKpi] as number));
+        
+        if (sorted.length < 2) {
+             return sorted.map(d => ({...d, displayValue: d.kpis[selectedKpi] as number }));
+        }
+
+        const maxValue = sorted[0].kpis[selectedKpi] as number;
+        const secondMaxValue = sorted[1].kpis[selectedKpi] as number;
+        
+        const visualLimit = secondMaxValue * 2.2;
+
+        return sorted.map(d => {
+            const originalValue = d.kpis[selectedKpi] as number;
+            const displayValue = (maxValue > visualLimit && originalValue === maxValue) ? visualLimit : originalValue;
+            return {
+                ...d,
+                displayValue,
+            }
+        });
+
     }, [data, selectedKpi]);
 
-    const chartHeight = chartData.length * 35 + 50;
+    const chartHeight = chartData.length * 35 + 30;
 
     return (
         <div className="space-y-4">
@@ -168,23 +205,16 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                     <SelectContent>{CHARTABLE_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}</SelectContent>
                 </Select>
             </div>
-             <div style={{ height: `${chartHeight}px` }}>
+             <div style={{ height: `${chartHeight}px` }} className="pr-4">
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 60, left: 10, bottom: 5 }}>
+                    <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 50, left: 10, bottom: 5 }} barCategoryGap="20%">
                         <XAxis type="number" hide />
-                        <YAxis 
-                            type="category" 
-                            dataKey="businessType" 
-                            width={120}
-                            tick={{ fontSize: 12, textAnchor: 'start' }} 
-                            axisLine={false} 
-                            tickLine={false}
-                        />
+                        <YAxis type="category" dataKey="businessType" hide />
                         <Tooltip
                             cursor={{ fill: 'hsl(var(--muted))' }}
                             formatter={(value: number, name: string, props: any) => [formatValueForDisplay(props.payload.kpis[selectedKpi], selectedKpi), KPIS[selectedKpi].name]}
                         />
-                        <Bar dataKey={`kpis.${selectedKpi}`} radius={[0, 4, 4, 0]}>
+                        <Bar dataKey="displayValue" radius={[0, 4, 4, 0]}>
                             {chartData.map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
                             ))}
@@ -195,6 +225,10 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                                 className="fill-foreground"
                                 fontSize={12}
                                 formatter={(value: number) => formatValueForDisplay(value, selectedKpi)}
+                            />
+                             <LabelList
+                                content={<CustomBarLabel />}
+                                dataKey="businessType"
                             />
                         </Bar>
                     </BarChart>
@@ -260,10 +294,10 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="table" className="w-full">
-                     <TabsContent value="table">
+                     <TabsContent value="table" className="mt-0">
                         <TableView data={result.byBusinessType} onCopy={handleCopyToClipboard} />
                     </TabsContent>
-                    <TabsContent value="chart">
+                    <TabsContent value="chart" className="mt-0">
                         <BarChartView data={result.byBusinessType} />
                     </TabsContent>
                 </Tabs>
