@@ -19,13 +19,11 @@ export const calculateKpis = (
   const annualPremiumTarget = premiumTarget[data.business_type] || 0;
   const initialAnnualPremiumTarget = initialPremiumTarget[data.business_type] || 0;
   
-  // --- CORE FIX: `expense_amount` is ALWAYS derived from raw amount. ---
+  // --- FINAL FIX: `expense_amount` is ALWAYS derived from raw amount. ---
   const expense_amount = p.expense_amount_raw / 10000; // From Yuan to Wan Yuan
 
-  // --- CORE FIX: `expense_ratio` is RECALCULATED for aggregates, but USED DIRECTLY for single lines. ---
-  const expense_ratio = p.business_type === '车险整体'
-    ? safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100
-    : p.expense_ratio;
+  // --- FINAL FIX: `expense_ratio` is ALWAYS recalculated from the most basic inputs. ---
+  const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
   
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
   const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
@@ -196,7 +194,7 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     return { ...zeroData, period_id: '', period_label: '汇总', business_type: '车险整体'} as RawBusinessData;
   }
 
-  // --- CORE FIX: Purify this function to only aggregate raw, absolute values ---
+  // --- FINAL FIX: Purify this function to only aggregate raw, absolute values ---
   const totals = data.reduce((acc, item) => {
     acc.premium_written += (item.premium_written || 0);
     acc.premium_earned += (item.premium_earned || 0);
@@ -223,8 +221,7 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     ...totals,
     avg_premium_per_policy,
     avg_commercial_index,
-    // --- Pass placeholder values for fields that are calculated later ---
-    expense_ratio: 0, 
+    expense_ratio: 0, // Pass placeholder, it will be authoritatively recalculated
   };
 };
 
@@ -234,7 +231,7 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
         
-        // --- CORE FIX: Also calculate diff for expense_amount_raw ---
+        // --- FINAL FIX: Also calculate diff for expense_amount_raw ---
         if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count' || kpiKey === 'expense_amount_raw')) {
              popKpis[kpiKey] = (current[kpiKey] || 0) - (previous ? (previous[kpiKey] || 0) : 0);
         } else {
@@ -649,3 +646,4 @@ export const loadPremiumTargets = (): PremiumTargetState => {
         initialVersionId: initialVersionId, // Lock the initial version
     };
 };
+
