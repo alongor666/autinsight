@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sparkles } from 'lucide-react';
 import { useDashboard } from '@/hooks/use-dashboard';
-import { KPIS, DONUT_PARETO_KPI_IDS } from '@/lib/kpi-config';
+import { KPIS, DONUT_PARETO_KPI_IDS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
 import type { KpiKey } from '@/lib/types';
 
 import TrendChart from './trend-chart';
@@ -53,7 +53,7 @@ export default function ChartsSection() {
                 return (
                      <Select value={trendKpi} onValueChange={(v) => setTrendKpi(v as KpiKey)}>
                         <SelectTrigger className="w-48"><SelectValue placeholder="选择指标" /></SelectTrigger>
-                        <SelectContent>{Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count' || k.type === 'average').map(k => <SelectItem key={k.id} value={k.id}>{k.name}</SelectItem>)}</SelectContent>
+                        <SelectContent>{CHARTABLE_KPI_IDS.map(id => <SelectItem key={id} value={id}>{KPIS[id].name}</SelectItem>)}</SelectContent>
                     </Select>
                 );
             case 'contribution':

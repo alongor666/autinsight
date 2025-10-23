@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { Bar, BarChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, LabelList, Cell, ReferenceDot, Label as RechartsLabel } from 'recharts';
 import { CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useDashboard } from '@/hooks/use-dashboard';
-import { KPIS } from '@/lib/kpi-config';
+import { KPIS, CHARTABLE_KPI_IDS } from '@/lib/kpi-config';
 import { formatKpiValue } from '@/lib/data';
 import type { KpiKey, ProcessedBusinessData, TrendData } from '@/lib/types';
 import { getDynamicColorByVCR } from '@/lib/colors';
@@ -38,11 +38,11 @@ const calculateTrendLine = (data: { index: number; value: number }[]) => {
 
 const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
     const { analysisMode } = useDashboard();
-    const isRatioOrAverage = KPIS[kpi].type === 'ratio' || KPIS[kpi].type === 'average' || KPIS[kpi].type === 'index';
+    const isRatioOrAverage = KPIS[kpi].type === 'average';
     const ChartComponent = isRatioOrAverage ? LineChart : BarChart;
 
     const trendDataWithStats = useMemo(() => {
-        if (analysisMode !== 'pop' || data.length < 2) return { data, trendLineData: [], min: null, max: null };
+        if (data.length < 2) return { data, trendLineData: [], min: null, max: null };
         
         const numericData = data.map((d, index) => ({...d, index, value: d.value as number})).filter(d => isFinite(d.value));
 
@@ -54,29 +54,29 @@ const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
         const max = numericData.reduce((prev, curr) => prev.value > curr.value ? prev : curr);
         
         return { data, trendLineData, min, max };
-    }, [data, analysisMode]);
+    }, [data]);
     
 
     const renderCustomDot = (props: any) => {
         const { cx, cy, stroke, payload } = props;
         const { min, max } = trendDataWithStats;
         
-        if (min && payload.periodLabel === min.periodLabel) {
-            return <circle cx={cx} cy={cy} r={6} fill={stroke} stroke="white" strokeWidth={2} />;
-        }
-        if (max && payload.periodLabel === max.periodLabel) {
-            return <circle cx={cx} cy={cy} r={6} fill={stroke} stroke="white" strokeWidth={2} />;
+        if (analysisMode === 'pop') {
+            if (min && payload.periodLabel === min.periodLabel) {
+                return <circle cx={cx} cy={cy} r={6} fill={'hsl(var(--chart-5))'} stroke="white" strokeWidth={2} />;
+            }
+            if (max && payload.periodLabel === max.periodLabel) {
+                return <circle cx={cx} cy={cy} r={6} fill={'hsl(var(--chart-4))'} stroke="white" strokeWidth={2} />;
+            }
         }
 
         return <circle cx={cx} cy={cy} r={3} fill={stroke} />;
     };
     
     const yAxisDomain = useMemo(() => {
-        // Scrapping the poison: Ratio and Index types are no longer selectable.
-        // Logic for amount and count should always start from 0.
-        // Averages might not start from 0 if it obscures the trend, but for now we enforce 0.
+        if (isRatioOrAverage) return ['auto', 'auto'];
         return [0, 'dataMax'];
-    }, []);
+    }, [isRatioOrAverage]);
 
 
     return (
@@ -137,32 +137,6 @@ const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
                             formatter={(value: number) => formatKpiValue(value, kpi, false)}
                         />
                         </Bar>
-                    )}
-                     {analysisMode === 'pop' && trendDataWithStats.min && (
-                        <ReferenceDot 
-                            x={trendDataWithStats.min.periodLabel} 
-                            y={trendDataWithStats.min.value} 
-                            r={8} 
-                            fill="hsl(var(--chart-5))" 
-                            stroke="white"
-                        >
-                            <RechartsLabel position="bottom" offset={8} className="fill-destructive text-xs font-bold">
-                                最低: {formatKpiValue(trendDataWithStats.min.value, kpi)}
-                            </RechartsLabel>
-                        </ReferenceDot>
-                    )}
-                    {analysisMode === 'pop' && trendDataWithStats.max && (
-                        <ReferenceDot 
-                            x={trendDataWithStats.max.periodLabel} 
-                            y={trendDataWithStats.max.value} 
-                            r={8} 
-                            fill="hsl(var(--chart-4))" 
-                            stroke="white"
-                        >
-                             <RechartsLabel position="top" offset={8} className="fill-emerald-600 text-xs font-bold">
-                                最高: {formatKpiValue(trendDataWithStats.max.value, kpi)}
-                            </RechartsLabel>
-                        </ReferenceDot>
                     )}
                 </ChartComponent>
             </ResponsiveContainer>
