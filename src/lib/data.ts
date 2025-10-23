@@ -22,7 +22,6 @@ export const calculateKpis = (
   const policy_count = safeDivide(p.premium_written * 10000, p.avg_premium_per_policy);
   const premium_earned_ratio = safeDivide(p.premium_earned, p.premium_written) * 100;
   
-  // **核心修复**: 统一费用率计算逻辑，使其成为唯一权威
   const expense_ratio = safeDivide(p.expense_amount_raw, p.premium_written * 10000) * 100;
   const expense_amount = p.expense_amount_raw / 10000;
   
@@ -211,6 +210,9 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
   
   const totalWeightedIndex = data.reduce((sum, d) => sum + (d.avg_commercial_index || 0) * (d.premium_written || 0), 0);
   const avg_commercial_index = safeDivide(totalWeightedIndex, total.premium_written);
+  
+  // **CORE FIX**: Now correctly calculates the aggregated expense_ratio.
+  const expense_ratio = safeDivide(total.expense_amount_raw, total.premium_written * 10000) * 100;
 
   return {
     period_id: data[0].period_id,
@@ -223,8 +225,8 @@ export const aggregateRawData = (data: RawBusinessData[]): RawBusinessData => {
     expense_amount_raw: total.expense_amount_raw,
     avg_premium_per_policy,
     avg_commercial_index,
-    // These are placeholders. They will be correctly calculated in `calculateKpis`
-    expense_ratio: 0,
+    expense_ratio,
+    // These are just placeholders as they are not used in aggregate before calculateKpis
     claim_frequency: 0, 
     loss_ratio: 0, 
     variable_cost_ratio: 0, 
@@ -238,7 +240,6 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
         const kpiKey = key as KpiKey;
         const kpiDef = KPIS[kpiKey];
         
-        // **CORE FIX**: Now correctly diffs raw expense amount as well.
         if (kpiDef && (kpiDef.type === 'amount' || kpiDef.type === 'count' || kpiKey === 'expense_amount_raw')) {
              popKpis[kpiKey] = (current[kpiKey] || 0) - (previous ? (previous[kpiKey] || 0) : 0);
         } else {
@@ -246,9 +247,7 @@ export const calculatePeriodOverPeriod = (current: KpiValues, previous: KpiValue
             popKpis[kpiKey] = current[kpiKey];
         }
     }
-    // PoP policy count MUST be calculated by subtracting, as avg_premium can change.
     popKpis.policy_count = (current.policy_count || 0) - (previous ? (previous.policy_count || 0) : 0);
-    // Also diff the calculated expense_amount (in 万)
     popKpis.expense_amount = (current.expense_amount || 0) - (previous ? (previous.expense_amount || 0) : 0);
 
     return popKpis;
@@ -300,7 +299,6 @@ const getProcessedPeriodData = (
 
     const summaryData = aggregateRawData(filteredData);
     
-    // For aggregate, always use '车险整体' target if available
     const summaryKpis = calculateKpis(summaryData, totalPremiumAllTypesForPeriod, premiumTargets, initialPremiumTargets);
     
     return {
@@ -597,13 +595,11 @@ export const getEndDateFromPeriodId = (periodId: string): string => {
       const firstDayOfYear = new Date(Date.UTC(year, 0, 1));
       const dayOfWeek = firstDayOfYear.getUTCDay(); // 0 for Sunday, 1 for Monday, ..., 6 for Saturday
 
-      // The first ISO week of a year may start in the previous year. 
-      // The logic here is simplified to align with common business week definitions rather than strict ISO 8601.
-      // This logic assumes week 1 contains the first day of the year.
+      // This logic calculates the date of the Sunday of the given week.
       const date = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
-      date.setUTCDate(date.getUTCDate() - date.getUTCDay() + 7); // Go to the end of that week (Sunday)
+      date.setUTCDate(date.getUTCDate() - date.getUTCDay() + 7);
       
-      // Ensure we don't jump to the next year if the last week spills over.
+      // If the calculated date rolls over to the next year, cap it at Dec 31 of the target year.
       if (date.getUTCFullYear() > year) {
           return new Date(Date.UTC(year, 11, 31)).toISOString().split('T')[0];
       }
@@ -631,7 +627,6 @@ export const loadPremiumTargets = (): PremiumTargetState => {
         console.error("Failed to load or parse premium targets from localStorage", e);
     }
     
-    // Default data as provided by the user, now correctly used for the initial, locked target.
     const initialTargets: PremiumTarget = {
       "车险整体": 43100, "10吨以上-普货": 450, "10吨以上-牵引": 2100, "1吨以上非营业货车": 1000,
       "1吨以下非营业货车": 1600, "2-9吨营业货车": 600, "2吨以下营业货车": 1500, "9-10吨营业货车": 250,

@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
 import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState, ActiveSubView } from '@/lib/types';
-import { loadPremiumTargets } from '@/lib/data';
+import { loadPremiumTargets, extractFilterOptions } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
 /**
@@ -28,11 +28,16 @@ export default function DashboardInitializer() {
       const loadedTargetState = loadPremiumTargets();
       
       let rawData: RawBusinessData[] | null = null;
+      let latestPeriodIdFromData: string | undefined = undefined;
+
       if (storedDataString) {
         const storedData = JSON.parse(storedDataString);
         const data: RawBusinessData[] = storedData.data;
         if (data && Array.isArray(data) && data.length > 0) {
            rawData = data;
+           // Extract latest period directly here for fallback.
+           const { periods } = extractFilterOptions(rawData);
+           latestPeriodIdFromData = periods[0]?.id;
         }
       }
       
@@ -40,10 +45,12 @@ export default function DashboardInitializer() {
       const subViewFromUrl = searchParams.get('subView') as ActiveSubView || 'settings';
       
       const params = {
-        p: searchParams.get('p') || undefined,
+        // **CORE FIX**: If URL param is missing, use the latest period from the data as a fallback.
+        p: searchParams.get('p') || latestPeriodIdFromData,
         cp: searchParams.get('cp') || undefined,
-        m: (searchParams.get('m') as AnalysisMode) || undefined,
-        bt: searchParams.getAll('bt') || undefined,
+        // **CORE FIX**: Default to 'pop' mode if URL param is missing.
+        m: (searchParams.get('m') as AnalysisMode) || 'pop',
+        bt: searchParams.getAll('bt') || [],
         view: viewFromUrl,
         subView: subViewFromUrl,
       };
