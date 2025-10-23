@@ -69,7 +69,7 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     }, [data, sortConfig]);
     
     const headers = useMemo(() => {
-        const headerSet = new Set<(KpiKey | 'businessType')>();
+        const headerSet = new Set<(KpiKey | 'business_type')>();
         headerSet.add('businessType');
         FORECAST_COLUMNS.forEach(key => {
             if(key !== 'businessType') headerSet.add(key)
@@ -147,6 +147,22 @@ const TableView = ({ data, onCopy }: { data: ProcessedBusinessData[], onCopy: ()
     )
 }
 
+const CustomBarLabel = (props: any) => {
+    // Directly access props passed by Recharts' LabelList
+    const { x, y, width, height, value } = props;
+    if (width < 20) return null; // Don't render label if bar is too short
+
+    // CRITICAL FIX: Use textAnchor="start" and give a small negative offset
+    return (
+        <g>
+            <text x={x - 10} y={y + height / 2} dy={4} fill="hsl(var(--muted-foreground))" textAnchor="start" className="text-xs font-semibold">
+                {value}
+            </text>
+        </g>
+    );
+};
+
+
 const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
     const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
 
@@ -175,7 +191,7 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
 
     }, [data, selectedKpi]);
 
-    const chartHeight = chartData.length * 35 + 30;
+    const chartHeight = chartData.length * 40 + 30;
 
     return (
         <div className="space-y-4">
@@ -193,27 +209,20 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart layout="vertical" data={chartData} margin={{ top: 5, right: 50, left: 10, bottom: 5 }} barCategoryGap="20%">
                         <XAxis type="number" hide />
-                        <YAxis 
+                         <YAxis 
                             type="category" 
                             dataKey="businessType" 
                             width={150}
-                            tickLine={false}
+                            tick={false}
                             axisLine={false}
-                            tick={{
-                                textAnchor: 'start',
-                                dx: 10,
-                                fontSize: 12,
-                                fill: 'hsl(var(--muted-foreground))'
-                            }}
+                            tickLine={false}
                         />
                         <Tooltip
                             cursor={{ fill: 'hsl(var(--muted))' }}
                             formatter={(value: number, name: string, props: any) => [formatValueForDisplay(props.payload.kpis[selectedKpi], selectedKpi), KPIS[selectedKpi].name]}
                         />
                         <Bar dataKey="displayValue" radius={[0, 4, 4, 0]}>
-                            {chartData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
-                            ))}
+                            <LabelList dataKey="businessType" content={<CustomBarLabel />} />
                             <LabelList 
                                 dataKey={`kpis.${selectedKpi}`}
                                 position="right" 
@@ -222,6 +231,9 @@ const BarChartView = ({ data }: { data: ProcessedBusinessData[] }) => {
                                 fontSize={12}
                                 formatter={(value: number) => formatValueForDisplay(value, selectedKpi)}
                             />
+                            {chartData.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={getDynamicColorByVCR(entry.vcr)} />
+                            ))}
                         </Bar>
                     </BarChart>
                 </ResponsiveContainer>
