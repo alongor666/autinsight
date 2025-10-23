@@ -1,3 +1,4 @@
+
 // src/components/dashboard/charts/trend-chart.tsx
 "use client";
 
@@ -79,7 +80,7 @@ const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
                         tickFormatter={(v) => formatKpiValue(v, kpi, true)}
                         tick={{ fontSize: 12 }}
                         axisLine={false}
-                        domain={['dataMin - 1', 'dataMax + 1']}
+                        domain={[0, (dataMax: number) => dataMax * 1.01]}
                     />
                     <Tooltip content={<CustomTooltip primaryKpi={kpi} showExtraKpis={false} />} />
                     <Legend />
@@ -161,6 +162,12 @@ const TrendChartComponent = ({ data, kpi }: { data: any[], kpi: KpiKey }) => {
     )
 }
 
+interface TrendChartProps {
+  selectedKpi: KpiKey;
+  setSelectedKpi: (kpi: KpiKey) => void;
+}
+
+
 export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartProps) {
   const { trendData, fullYearTrendData, analysisMode } = useDashboard();
   
@@ -212,20 +219,18 @@ export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartPr
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="12_weeks" className="w-full">
-            <div className="flex justify-start mb-4">
+            <div className="flex items-center justify-between mb-4">
                  <TabsList>
                     <TabsTrigger value="12_weeks">最近12周</TabsTrigger>
                     <TabsTrigger value="full_year">全年各周</TabsTrigger>
                  </TabsList>
+                  <TabsList>
+                    <TabsTrigger value="chart" className="w-full">动态图</TabsTrigger>
+                    <TabsTrigger value="table" className="w-full">数据表</TabsTrigger>
+                </TabsList>
             </div>
             <TabsContent value="12_weeks">
                 <Tabs defaultValue="chart" className="w-full">
-                    <div className="flex justify-end">
-                        <TabsList>
-                            <TabsTrigger value="chart">动态图</TabsTrigger>
-                            <TabsTrigger value="table">数据表</TabsTrigger>
-                        </TabsList>
-                    </div>
                     <TabsContent value="chart">
                         <TrendChartComponent data={chartData12Weeks} kpi={selectedKpi} />
                     </TabsContent>
@@ -240,12 +245,6 @@ export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartPr
             </TabsContent>
              <TabsContent value="full_year">
                 <Tabs defaultValue="chart" className="w-full">
-                    <div className="flex justify-end">
-                        <TabsList>
-                            <TabsTrigger value="chart">动态图</TabsTrigger>
-                            <TabsTrigger value="table">数据表</TabsTrigger>
-                        </TabsList>
-                    </div>
                     <TabsContent value="chart">
                         <TrendChartComponent data={chartDataFullYear} kpi={selectedKpi} />
                     </TabsContent>
