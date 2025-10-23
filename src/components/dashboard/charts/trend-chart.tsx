@@ -221,18 +221,20 @@ export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartPr
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="12_weeks" className="w-full">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex justify-between items-center mb-4">
                  <TabsList>
                     <TabsTrigger value="12_weeks">最近12周</TabsTrigger>
                     <TabsTrigger value="full_year">全年各周</TabsTrigger>
                  </TabsList>
-                  <TabsList>
-                    <TabsTrigger value="chart" className="w-full">动态图</TabsTrigger>
-                    <TabsTrigger value="table" className="w-full">数据表</TabsTrigger>
-                </TabsList>
             </div>
             <TabsContent value="12_weeks">
                 <Tabs defaultValue="chart" className="w-full">
+                    <div className="flex justify-end mb-4">
+                        <TabsList>
+                            <TabsTrigger value="chart">动态图</TabsTrigger>
+                            <TabsTrigger value="table">数据表</TabsTrigger>
+                        </TabsList>
+                    </div>
                     <TabsContent value="chart">
                         <TrendChartComponent data={chartData12Weeks} kpi={selectedKpi} />
                     </TabsContent>
@@ -247,6 +249,12 @@ export default function TrendChart({ selectedKpi, setSelectedKpi }: TrendChartPr
             </TabsContent>
              <TabsContent value="full_year">
                 <Tabs defaultValue="chart" className="w-full">
+                     <div className="flex justify-end mb-4">
+                        <TabsList>
+                            <TabsTrigger value="chart">动态图</TabsTrigger>
+                            <TabsTrigger value="table">数据表</TabsTrigger>
+                        </TabsList>
+                    </div>
                     <TabsContent value="chart">
                         <TrendChartComponent data={chartDataFullYear} kpi={selectedKpi} />
                     </TabsContent>
