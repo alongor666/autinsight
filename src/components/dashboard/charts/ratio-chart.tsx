@@ -10,7 +10,6 @@ import { KPIS } from '@/lib/kpi-config';
 import { formatKpiValue, safeDivide } from '@/lib/data';
 import type { KpiKey, ProcessedBusinessData } from '@/lib/types';
 import { getDynamicColorByVCR, getDynamicColorForDonutLegend } from '@/lib/colors';
-import { Info } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ChartTableView from './chart-table-view';
 
@@ -264,8 +263,7 @@ export default function RatioChart({ outerMetric, innerMetric }: RatioChartProps
                     </div>
                 ) : (
                     <div className="h-[400px] flex flex-col items-center justify-center text-center text-muted-foreground bg-muted/50 rounded-lg">
-                        <Info className="w-12 h-12 mb-4 text-muted-foreground/50"/>
-                        <p className="font-semibold text-lg text-card-foreground">请选择分析指标</p>
+                        <p className="font-semibold text-lg text-card-foreground mb-2">请选择分析指标</p>
                         <p className="text-sm">请在图表右上角选择一个或两个指标来生成占比分析图。</p>
                     </div>
                 )}

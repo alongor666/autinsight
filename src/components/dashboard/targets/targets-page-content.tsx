@@ -4,7 +4,6 @@
 import React from 'react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { Card } from '@/components/ui/card';
-import { UploadCloud, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import TargetSettingContent from './target-setting-content';
@@ -36,11 +35,10 @@ export default function TargetsPageContent() {
                         <ForecastSection />
                     ) : (
                          <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg min-h-[50vh]">
-                            <Info className="w-16 h-16 text-muted-foreground/50 mb-4" />
                             <h3 className="text-xl font-semibold mb-2">无法进行预演</h3>
                             <p className="text-muted-foreground mb-4 max-w-md">经营预演功能需要有效的业务数据作为推算基础。请先上传您的主数据文件。</p>
                             <Button onClick={() => setActiveView('upload')}>
-                                <UploadCloud className="mr-2 h-4 w-4" /> 上传主数据
+                                上传主数据
                             </Button>
                         </div>
                     )}
