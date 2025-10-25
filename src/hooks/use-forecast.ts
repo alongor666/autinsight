@@ -132,7 +132,7 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             const forecastRawData: RawBusinessData = {
                 period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`,
                 period_label: `预演至 ${targetDate.toLocaleDateString()}`,
-                business_type: bt.businessType,
+                business_type: bt.businessType, // Correctly pass the business type
                 premium_written: forecastPremiumWritten,
                 avg_premium_per_policy: lockedAvgPremiumPerPolicy,
                 premium_earned: forecastPremiumEarned,
@@ -154,8 +154,7 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             return { businessType: bt.businessType, kpis: forecastKpis, vcr: forecastKpis.variable_cost_ratio };
         });
 
-        // The aggregated 'RawBusinessData' for the forecast summary
-        const aggregatedForecastRaw = aggregateRawData(forecastByBusinessType.map(fbt => ({
+        const rawDataForAggregation: RawBusinessData[] = forecastByBusinessType.map(fbt => ({
             ...fbt.kpis, 
             business_type: fbt.businessType, 
             period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`, 
@@ -164,7 +163,9 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             avg_commercial_index: fbt.kpis.avg_commercial_index, 
             expense_ratio: 0, 
             expense_amount_raw: fbt.kpis.expense_amount_raw
-        } as RawBusinessData)));
+        } as RawBusinessData));
+
+        const aggregatedForecastRaw = aggregateRawData(rawDataForAggregation);
         
         const forecastSummaryKpis = calculateKpis(aggregatedForecastRaw, forecastTotalPremium, activeTargets, initialTargets);
         

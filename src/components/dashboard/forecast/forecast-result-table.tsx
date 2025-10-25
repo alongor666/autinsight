@@ -45,11 +45,9 @@ const TableView = ({ data, onCopy, hasError }: { data: ProcessedBusinessData[], 
     }, [data, sortConfig]);
     
     const headers = useMemo(() => {
-        // Double-check to ensure FORECAST_COLUMNS is a valid array before use
-        if (!FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS)) {
+        if (!Array.isArray(FORECAST_COLUMNS)) {
             return [];
         }
-        // Filter out any potential null/undefined values just in case
         return FORECAST_COLUMNS.filter(Boolean) as (KpiKey | 'businessType')[];
     }, []);
 
@@ -117,7 +115,7 @@ const TableView = ({ data, onCopy, hasError }: { data: ProcessedBusinessData[], 
                                                 key !== 'businessType' ? 'text-right' : `font-semibold text-center sticky left-0 z-10 bg-background`,
                                             )}
                                         >
-                                            {key === 'businessType' ? String(value) : formatValueForDisplay(value as number, key as KpiKey)}
+                                            {key === 'businessType' ? String(value || 'N/A') : formatValueForDisplay(value as number, key as KpiKey)}
                                         </TableCell>
                                     );
                                 })}
@@ -148,11 +146,9 @@ const CustomBarLabel = (props: any) => {
 const BarChartView = ({ data, hasError }: { data: ProcessedBusinessData[], hasError: boolean }) => {
     const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
     const headers = useMemo(() => {
-        if (!FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS)) {
+        if (!Array.isArray(FORECAST_COLUMNS)) {
             return [];
         }
-        // KEY FIX: Filter out 'business_type' and any other invalid IDs.
-        // Also ensure the KPI actually exists in the main KPIS dictionary.
         return FORECAST_COLUMNS.filter(k => k && k !== 'businessType' && KPIS[k]) as KpiKey[];
     }, []);
 
@@ -249,8 +245,7 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
     const { toast } = useToast();
     const [isCopied, setIsCopied] = useState(false);
     
-    // Add a check to see if the FORECAST_COLUMNS configuration is valid
-    const configError = !FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS);
+    const configError = !Array.isArray(FORECAST_COLUMNS);
 
     const handleCopyToClipboard = useCallback(() => {
         if (!result || configError) return;
