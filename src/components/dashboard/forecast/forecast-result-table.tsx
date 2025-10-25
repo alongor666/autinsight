@@ -45,9 +45,11 @@ const TableView = ({ data, onCopy, hasError }: { data: ProcessedBusinessData[], 
     }, [data, sortConfig]);
     
     const headers = useMemo(() => {
+        // Double-check to ensure FORECAST_COLUMNS is a valid array before use
         if (!FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS)) {
             return [];
         }
+        // Filter out any potential null/undefined values just in case
         return FORECAST_COLUMNS.filter(Boolean) as (KpiKey | 'businessType')[];
     }, []);
 
@@ -147,10 +149,11 @@ const BarChartView = ({ data, hasError }: { data: ProcessedBusinessData[], hasEr
     const [selectedKpi, setSelectedKpi] = useState<KpiKey>('premium_written');
     const headers = useMemo(() => {
         if (!FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS)) {
-            return []; // Return empty array if upstream config is invalid
+            return [];
         }
-        // KEY FIX: Filter out 'business_type' as it is not a selectable KPI
-        return FORECAST_COLUMNS.filter(k => k && k !== 'businessType') as KpiKey[];
+        // KEY FIX: Filter out 'business_type' and any other invalid IDs.
+        // Also ensure the KPI actually exists in the main KPIS dictionary.
+        return FORECAST_COLUMNS.filter(k => k && k !== 'businessType' && KPIS[k]) as KpiKey[];
     }, []);
 
     const chartData = useMemo(() => {
