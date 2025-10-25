@@ -276,7 +276,7 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
         return (
              <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center">
+                    <CardTitle>
                         各业务类型指标预测
                     </CardTitle>
                 </CardHeader>
@@ -290,7 +290,7 @@ export default function ForecastResultTable({ result }: ForecastResultTableProps
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center">
+                <CardTitle>
                     各业务类型指标预测
                 </CardTitle>
                 <CardDescription>各业务线在设定假设下的详细预测数据。</CardDescription>

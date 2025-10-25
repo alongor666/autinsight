@@ -132,7 +132,7 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             const forecastRawData: RawBusinessData = {
                 period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`,
                 period_label: `预演至 ${targetDate.toLocaleDateString()}`,
-                business_type: bt.businessType, // Correctly pass the business type
+                business_type: bt.businessType,
                 premium_written: forecastPremiumWritten,
                 avg_premium_per_policy: lockedAvgPremiumPerPolicy,
                 premium_earned: forecastPremiumEarned,
@@ -146,30 +146,31 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
             const annualPremiumTargetForBt = activeTargets[bt.businessType] || 0;
             const forecastKpis = calculateKpis(forecastRawData, forecastTotalPremium, activeTargets, initialTargets);
             
-            // Recalculate time progress achievement rate for the forecast period itself
             const forecastPeriodPremium = forecastPremiumWritten - baseKpis.premium_written;
             const forecastPeriodTarget = safeDivide(annualPremiumTargetForBt, daysInYear) * forecastDays;
             forecastKpis.premium_time_progress_achievement_rate = safeDivide(forecastPeriodPremium, forecastPeriodTarget) * 100;
             
             return { businessType: bt.businessType, kpis: forecastKpis, vcr: forecastKpis.variable_cost_ratio };
         });
-
+        
         const rawDataForAggregation: RawBusinessData[] = forecastByBusinessType.map(fbt => ({
-            ...fbt.kpis, 
-            business_type: fbt.businessType, 
-            period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`, 
-            period_label: '', 
-            avg_premium_per_policy: fbt.kpis.avg_premium_per_policy, 
-            avg_commercial_index: fbt.kpis.avg_commercial_index, 
-            expense_ratio: 0, 
-            expense_amount_raw: fbt.kpis.expense_amount_raw
-        } as RawBusinessData));
+            period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`,
+            period_label: `预演至 ${targetDate.toLocaleDateString()}`,
+            business_type: fbt.businessType,
+            premium_written: fbt.kpis.premium_written,
+            avg_premium_per_policy: fbt.kpis.avg_premium_per_policy,
+            premium_earned: fbt.kpis.premium_earned,
+            claim_count: fbt.kpis.claim_count,
+            total_loss_amount: fbt.kpis.total_loss_amount,
+            expense_ratio: 0, // Placeholder
+            avg_commercial_index: fbt.kpis.avg_commercial_index,
+            expense_amount_raw: fbt.kpis.expense_amount_raw,
+        }));
 
         const aggregatedForecastRaw = aggregateRawData(rawDataForAggregation);
         
         const forecastSummaryKpis = calculateKpis(aggregatedForecastRaw, forecastTotalPremium, activeTargets, initialTargets);
         
-        // Correctly calculate the progress achievement rate for the summary
         const forecastPeriodPremiumTotal = forecastSummaryKpis.premium_written - baseData.kpis.premium_written;
         const forecastPeriodTargetTotal = safeDivide(baseTotalAdjustedTarget, daysInYear) * forecastDays;
         forecastSummaryKpis.premium_time_progress_achievement_rate = safeDivide(forecastPeriodPremiumTotal, forecastPeriodTargetTotal) * 100;
