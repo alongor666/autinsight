@@ -149,6 +149,7 @@ const BarChartView = ({ data, hasError }: { data: ProcessedBusinessData[], hasEr
         if (!FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS)) {
             return []; // Return empty array if upstream config is invalid
         }
+        // KEY FIX: Filter out 'business_type' as it is not a selectable KPI
         return FORECAST_COLUMNS.filter(k => k && k !== 'businessType') as KpiKey[];
     }, []);
 
