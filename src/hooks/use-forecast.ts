@@ -155,12 +155,18 @@ function useForecast(assumptions: ForecastAssumptions | null): ForecastResult | 
         });
 
         // The aggregated 'RawBusinessData' for the forecast summary
-        const forecastSummaryRawData: RawBusinessData = {
-            ...aggregateRawData(forecastByBusinessType.map(fbt => ({...fbt.kpis, business_type: fbt.businessType, period_id: '', period_label: '', avg_premium_per_policy: fbt.kpis.avg_premium_per_policy, avg_commercial_index: fbt.kpis.avg_commercial_index, expense_ratio: 0, expense_amount_raw: fbt.kpis.expense_amount_raw} as RawBusinessData))),
-            business_type: '车险整体', // Ensure correct business type for summary
-        };
-
-        const forecastSummaryKpis = calculateKpis(forecastSummaryRawData, forecastTotalPremium, activeTargets, initialTargets);
+        const aggregatedForecastRaw = aggregateRawData(forecastByBusinessType.map(fbt => ({
+            ...fbt.kpis, 
+            business_type: fbt.businessType, 
+            period_id: `FORECAST-${targetDate.toISOString().split('T')[0]}`, 
+            period_label: '', 
+            avg_premium_per_policy: fbt.kpis.avg_premium_per_policy, 
+            avg_commercial_index: fbt.kpis.avg_commercial_index, 
+            expense_ratio: 0, 
+            expense_amount_raw: fbt.kpis.expense_amount_raw
+        } as RawBusinessData)));
+        
+        const forecastSummaryKpis = calculateKpis(aggregatedForecastRaw, forecastTotalPremium, activeTargets, initialTargets);
         
         // Correctly calculate the progress achievement rate for the summary
         const forecastPeriodPremiumTotal = forecastSummaryKpis.premium_written - baseData.kpis.premium_written;

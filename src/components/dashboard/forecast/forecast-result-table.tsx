@@ -44,12 +44,11 @@ const TableView = ({ data, onCopy, hasError }: { data: ProcessedBusinessData[], 
         });
     }, [data, sortConfig]);
     
-    // **KEY FIX**: Add robust filtering to ensure no null/undefined keys enter the rendering logic.
     const headers = useMemo(() => {
         if (!FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS)) {
-            return []; // Return empty array if upstream config is invalid
+            return [];
         }
-        return FORECAST_COLUMNS.filter(Boolean) as (KpiKey | 'business_type')[];
+        return FORECAST_COLUMNS.filter(Boolean) as (KpiKey | 'businessType')[];
     }, []);
 
     if (hasError) {
@@ -150,7 +149,7 @@ const BarChartView = ({ data, hasError }: { data: ProcessedBusinessData[], hasEr
         if (!FORECAST_COLUMNS || !Array.isArray(FORECAST_COLUMNS)) {
             return []; // Return empty array if upstream config is invalid
         }
-        return FORECAST_COLUMNS.filter(k => k && k !== 'business_type') as KpiKey[];
+        return FORECAST_COLUMNS.filter(k => k && k !== 'businessType') as KpiKey[];
     }, []);
 
     const chartData = useMemo(() => {
