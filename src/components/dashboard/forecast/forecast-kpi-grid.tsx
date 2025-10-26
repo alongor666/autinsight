@@ -1,7 +1,7 @@
 // src/components/dashboard/forecast/forecast-kpi-grid.tsx
 "use client";
 
-import { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import KpiCard from '../kpi-card';
 import AiAnalysisModal from '../ai-analysis-modal';
