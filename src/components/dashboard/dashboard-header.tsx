@@ -16,22 +16,32 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { ActiveView } from '@/lib/types';
+import { isEqual } from 'lodash';
 
 
 export default function DashboardHeader() {
-  const { reset, status, activeView, setActiveView } = useDashboard();
+  const { reset, status, activeView, setActiveView, cachedForecastResult, forecastAssumptions } = useDashboard();
 
   const handleTabChange = (value: string) => {
     let newView = value as ActiveView;
-    // Allow navigating to upload/targets anytime.
+
     if (status !== 'ready' && !['upload', 'targets', 'forecast'].includes(newView)) {
         return;
     }
-    // If user is in result page, clicking forecast tab should go back to config
-    if (newView === 'forecast' && activeView === 'forecast_result') {
-        newView = 'forecast';
-    }
+    
+    if (newView === 'forecast') {
+        const assumptionsInState = { ...forecastAssumptions, targetDate: forecastAssumptions?.targetDate?.toISOString() };
+        const assumptionsInCache = cachedForecastResult?.assumptions 
+          ? { ...cachedForecastResult.assumptions, targetDate: new Date(cachedForecastResult.assumptions.targetDate!).toISOString() }
+          : null;
 
+        if (cachedForecastResult && assumptionsInCache && isEqual(assumptionsInState, assumptionsInCache)) {
+            newView = 'forecast_result';
+        } else {
+            newView = 'forecast';
+        }
+    }
+    
     setActiveView(newView);
   }
 

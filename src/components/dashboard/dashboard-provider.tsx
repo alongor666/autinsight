@@ -8,6 +8,7 @@ import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, Premium
 import { processDashboardData, processTrendData, loadPremiumTargets, extractFilterOptions } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { calculateForecast } from '@/lib/forecast';
+import { isEqual, cloneDeep } from 'lodash';
 
 
 const TREND_DATA_WINDOW = 12;
@@ -35,6 +36,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
     forecastAssumptions: undefined,
     forecastResult: null,
+    cachedForecastResult: null,
   });
 
   const setRawData = useCallback((data: RawBusinessData[], fileName: string) => {
@@ -83,6 +85,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     localStorage.removeItem('insurDashData');
     localStorage.removeItem('insurDashPremiumTargets');
     localStorage.removeItem('forecastAssumptions');
+    localStorage.removeItem('forecastResult');
     
     setState({
         status: 'initial',
@@ -101,6 +104,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
         forecastAssumptions: undefined,
         forecastResult: null,
+        cachedForecastResult: null,
     });
     toast({
         title: "数据已清除",
@@ -132,14 +136,27 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   const setForecastAssumptions = useCallback((assumptions: ForecastAssumptions) => {
     try {
-        localStorage.setItem('forecastAssumptions', JSON.stringify({
-            ...assumptions,
-            targetDate: assumptions.targetDate?.toISOString(),
+        const resultWithAssumptions: ForecastResult = {
+            ...calculateForecast(state.processedData, assumptions, state.premiumTargetState)!,
+            assumptions: cloneDeep(assumptions)
+        };
+        
+        localStorage.setItem('forecastResult', JSON.stringify({
+            ...resultWithAssumptions,
+            assumptions: {
+                ...resultWithAssumptions.assumptions,
+                targetDate: resultWithAssumptions.assumptions.targetDate?.toISOString(),
+            }
         }));
         
-        const forecastResult = calculateForecast(state.processedData, assumptions, state.premiumTargetState);
+        setState(s => ({ 
+            ...s, 
+            forecastAssumptions: assumptions, 
+            forecastResult: resultWithAssumptions,
+            cachedForecastResult: resultWithAssumptions,
+            activeView: 'forecast_result' 
+        }));
 
-        setState(s => ({ ...s, forecastAssumptions: assumptions, forecastResult, activeView: 'forecast_result' }));
     } catch(e) {
         console.error("Failed to set forecast assumptions or run calculation", e);
         toast({

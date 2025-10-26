@@ -189,5 +189,5 @@ export function calculateForecast(
         byBusinessType: forecastByBusinessType,
     };
 
-    return { summary: forecastSummary, byBusinessType: forecastByBusinessType };
+    return { summary: forecastSummary, byBusinessType: forecastByBusinessType, assumptions };
 }

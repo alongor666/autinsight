@@ -4,7 +4,7 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
-import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState, DashboardState } from '@/lib/types';
+import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState, ForecastResult } from '@/lib/types';
 import { loadPremiumTargets, extractFilterOptions } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
@@ -26,9 +26,11 @@ export default function DashboardInitializer() {
     try {
       const storedDataString = localStorage.getItem('insurDashData');
       const loadedTargetState = loadPremiumTargets();
+      const cachedForecastString = localStorage.getItem('forecastResult');
       
       let rawData: RawBusinessData[] | null = null;
       let latestPeriodIdFromData: string | undefined = undefined;
+      let cachedForecastResult: ForecastResult | null = null;
 
       if (storedDataString) {
         const storedData = JSON.parse(storedDataString);
@@ -40,6 +42,14 @@ export default function DashboardInitializer() {
         }
       }
       
+      if (cachedForecastString) {
+          const parsed = JSON.parse(cachedForecastString);
+          if (parsed && parsed.assumptions?.targetDate) {
+              parsed.assumptions.targetDate = new Date(parsed.assumptions.targetDate);
+              cachedForecastResult = parsed;
+          }
+      }
+
       const viewFromUrl = searchParams.get('view') as ActiveView || 'kpi';
       
       const params = {
@@ -68,6 +78,8 @@ export default function DashboardInitializer() {
             trendData: null,
             premiumTargetState: loadedTargetState,
             forecastAssumptions: undefined,
+            forecastResult: null,
+            cachedForecastResult: null,
         });
         return;
       }
@@ -91,12 +103,15 @@ export default function DashboardInitializer() {
           processedData: null, // Ensure processed data is cleared
           trendData: null,
           error: null,
-          forecastAssumptions: undefined,
+          forecastAssumptions: cachedForecastResult?.assumptions,
+          forecastResult: null,
+          cachedForecastResult: cachedForecastResult,
       });
 
     } catch (e) {
       console.error("Failed to load or parse data from localStorage", e);
       localStorage.removeItem('insurDashData');
+      localStorage.removeItem('forecastResult');
       toast({
         variant: 'destructive',
         title: '数据加载失败',
@@ -118,6 +133,8 @@ export default function DashboardInitializer() {
             trendData: null,
             premiumTargetState: loadPremiumTargets(),
             forecastAssumptions: undefined,
+            forecastResult: null,
+            cachedForecastResult: null,
         });
     }
   // We ONLY want this to run once on mount.

@@ -114,6 +114,7 @@ export interface DashboardState {
   premiumTargetState: PremiumTargetState;
   forecastAssumptions?: ForecastAssumptions;
   forecastResult: ForecastResult | null;
+  cachedForecastResult: ForecastResult | null; // For caching
 }
 
 export interface DashboardActions {
@@ -248,4 +249,5 @@ export interface ForecastAssumptions {
 export interface ForecastResult {
     summary: PeriodSummary;
     byBusinessType: ProcessedBusinessData[];
+    assumptions: ForecastAssumptions;
 }

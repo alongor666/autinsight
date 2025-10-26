@@ -6,6 +6,7 @@ import ForecastAssumptionsComponent from './forecast-assumptions';
 import type { ForecastAssumptions as ForecastAssumptionsType } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useDashboard } from '@/hooks/use-dashboard';
+import { cloneDeep } from 'lodash';
 
 const getDefaultAssumptions = (): ForecastAssumptionsType => ({
     targetDate: undefined,
@@ -22,26 +23,26 @@ const getDefaultAssumptions = (): ForecastAssumptionsType => ({
 
 
 export default function ForecastSection() {
-    const { processedData, setForecastAssumptions, setActiveView } = useDashboard();
+    const { processedData, setForecastAssumptions, forecastAssumptions: initialAssumptions } = useDashboard();
     const { toast } = useToast();
+    
     const [assumptions, setAssumptions] = useState<ForecastAssumptionsType>(() => {
-        if (typeof window !== 'undefined') {
-            const savedAssumptions = localStorage.getItem('forecastAssumptions');
-            if (savedAssumptions) {
-                try {
-                    const parsed = JSON.parse(savedAssumptions);
-                    // Rehydrate date object
-                    if (parsed.targetDate) {
-                        parsed.targetDate = new Date(parsed.targetDate);
-                    }
-                    return { ...getDefaultAssumptions(), ...parsed };
-                } catch (e) {
-                    console.error("Failed to parse saved forecast assumptions", e);
-                }
-            }
-        }
-        return getDefaultAssumptions();
+        return initialAssumptions ? cloneDeep(initialAssumptions) : getDefaultAssumptions();
     });
+
+    // Save assumptions to localStorage whenever they change
+    useEffect(() => {
+        try {
+            const assumptionsToSave = {
+                ...assumptions,
+                targetDate: assumptions.targetDate?.toISOString()
+            };
+            localStorage.setItem('forecastAssumptions', JSON.stringify(assumptionsToSave));
+        } catch (e) {
+            console.error("Failed to save forecast assumptions to localStorage", e);
+        }
+    }, [assumptions]);
+
 
     const handleSubmit = () => {
         if (!assumptions.targetDate) {
