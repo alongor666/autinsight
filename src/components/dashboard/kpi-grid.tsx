@@ -10,6 +10,7 @@ import type { KpiKey } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ChartTableView from './charts/chart-table-view';
 import { Card, CardContent } from '../ui/card';
+import RadarChartCard from './charts/radar-chart';
 
 export default function KpiCardGrid() {
   const { processedData, analysisMode } = useDashboard();
@@ -47,6 +48,12 @@ export default function KpiCardGrid() {
              : processedData.summary.byBusinessType;
   }, [analysisMode, processedData.popSummary, processedData.summary.byBusinessType]);
 
+  const overallBaselineData = useMemo(() => {
+      // Find the "车险整体" summary from the full dataset to use as a baseline
+      const overall = processedData.summary.byBusinessType.find(bt => bt.businessType === '车险整体');
+      return overall ? overall.kpis : processedData.summary.kpis;
+  }, [processedData.summary]);
+
 
   return (
     <div>
@@ -80,6 +87,13 @@ export default function KpiCardGrid() {
                     );
                 })}
                 </div>
+                <RadarChartCard 
+                    title="业务健康度雷达图"
+                    description="将当前筛选范围的数据与车险整体数据进行对比"
+                    currentData={data.kpis}
+                    baselineData={overallBaselineData}
+                    benchmarkDataset={processedData.summary.byBusinessType}
+                />
             </TabsContent>
             <TabsContent value="table">
                 <Card>

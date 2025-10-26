@@ -6,7 +6,7 @@ import { useDashboard } from '@/hooks/use-dashboard';
 import KpiCard from '../kpi-card';
 import AiAnalysisModal from '../ai-analysis-modal';
 import { KPI_GRID_LAYOUT, KPIS } from '@/lib/kpi-config';
-import type { KpiKey } from '@/lib/types';
+import type { KpiKey, KpiValues } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { format } from 'date-fns';
@@ -18,6 +18,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import RadarChartCard from '../charts/radar-chart';
 
 const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: ForecastAssumptions }) => {
     const logicMap = {
@@ -182,6 +183,10 @@ export default function ForecastKpiGrid() {
     setIsPopoverOpen(false);
   };
   
+  const radarKpiMapping = {
+      'premium_time_progress_achievement_rate': 'premium_achievement_rate_ytd'
+  } as Record<KpiKey, KpiKey>;
+
 
   return (
     <div className="space-y-6">
@@ -241,11 +246,12 @@ export default function ForecastKpiGrid() {
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4">
                     {layout.map(kpiId => {
                         if (!kpiId) return null;
-                        const kpiDef = KPIS[kpiId];
-                        if (!kpiDef) return null;
                         
                         const kpiToRender = kpiId === 'premium_time_progress_achievement_rate' ? 'premium_achievement_rate_ytd' : kpiId;
-                        const kpiNameToRender = kpiToRender === 'premium_achievement_rate_ytd' ? '年计划达成率' : kpiDef.name;
+                        const kpiDef = KPIS[kpiToRender];
+                        if (!kpiDef) return null;
+
+                        const titleOverride = kpiToRender === 'premium_achievement_rate_ytd' ? '年计划达成率' : kpiDef.name;
                         
                         const currentValue = forecastSummary.kpis[kpiToRender];
                         const compareValue = baseSummary.kpis[kpiToRender];
@@ -258,10 +264,19 @@ export default function ForecastKpiGrid() {
                             previousValue={compareValue}
                             allKpis={forecastSummary.kpis}
                             onDiagnose={handleDiagnose}
+                            titleOverride={titleOverride}
                         />
                         );
                     })}
                 </div>
+                 <RadarChartCard 
+                    title="预测结果健康度雷达图"
+                    description="将预测结果与当前YTD数据进行形态对比"
+                    currentData={forecastSummary.kpis}
+                    baselineData={baseSummary.kpis}
+                    benchmarkDataset={processedData.summary.byBusinessType}
+                    kpiIdMapping={radarKpiMapping}
+                />
             </TabsContent>
             <TabsContent value="table">
                  <Card>

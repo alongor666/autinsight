@@ -99,3 +99,11 @@ export const CHARTABLE_KPI_IDS: KpiKey[] = Object.values(KPIS)
   .map(k => k.id as KpiKey);
 
 export const DONUT_PARETO_KPI_IDS: KpiKey[] = Object.values(KPIS).filter(k => k.type === 'amount' || k.type === 'count').map(k => k.id as KpiKey);
+
+// =================================================================
+// 经营预演相关定义 (Forecast Definitions)
+// =================================================================
+// 移除，因为不再需要独立的表格
+// export const FORECAST_COLUMNS: KpiKey[] = [
+//   'business_type' as KpiKey, 'premium_written', 'policy_count', 'marginal_contribution_amount', 'loss_ratio', 'expense_ratio'
+// ];
