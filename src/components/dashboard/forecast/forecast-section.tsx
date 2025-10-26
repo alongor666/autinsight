@@ -53,7 +53,6 @@ export default function ForecastSection() {
             return;
         }
         setForecastAssumptions(assumptions);
-        setActiveView('forecast');
     };
     
     const handleReset = () => {

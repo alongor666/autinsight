@@ -18,6 +18,8 @@ import InitialScreen from './initial-screen';
 import ErrorScreen from './error-screen';
 import LoadingScreen from './loading-screen';
 import { Button } from '../ui/button';
+import ForecastKpiGrid from './forecast/forecast-kpi-grid';
+
 
 function DashboardContent() {
   const { status, error, activeView } = useDashboard();
@@ -31,6 +33,8 @@ function DashboardContent() {
         return <ForecastPageContent />;
       case 'upload':
         return <DataUpload />;
+      case 'forecast_result':
+        return <ForecastKpiGrid />;
     }
 
     // All other views depend on the main data status
@@ -60,7 +64,7 @@ function DashboardContent() {
   }
 
   const isDashboardReady = status === 'ready';
-  const showFilters = isDashboardReady && !['targets', 'forecast', 'upload'].includes(activeView);
+  const showFilters = isDashboardReady && !['targets', 'forecast', 'upload', 'forecast_result'].includes(activeView);
 
   return (
     <div className="flex flex-col min-h-screen bg-secondary/50">

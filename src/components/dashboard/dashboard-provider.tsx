@@ -4,9 +4,11 @@
 import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
-import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions, ForecastAssumptions } from '@/lib/types';
+import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions, ForecastAssumptions, ForecastResult } from '@/lib/types';
 import { processDashboardData, processTrendData, loadPremiumTargets, extractFilterOptions } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
+import { calculateForecast } from '@/lib/forecast';
+
 
 const TREND_DATA_WINDOW = 12;
 
@@ -32,6 +34,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     activeView: 'kpi',
     premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
     forecastAssumptions: undefined,
+    forecastResult: null,
   });
 
   const setRawData = useCallback((data: RawBusinessData[], fileName: string) => {
@@ -96,7 +99,8 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         fullYearTrendData: null,
         activeView: 'upload',
         premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
-        forecastAssumptions: undefined
+        forecastAssumptions: undefined,
+        forecastResult: null,
     });
     toast({
         title: "数据已清除",
@@ -121,9 +125,9 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     setState(s => ({ ...s, status: 'loading', selectedBusinessTypes: types }));
   }, []);
 
-  const setActiveView = useCallback((view: ActiveView) => {
+  const setActiveView = useCallback((view: ActiveView, options?: any) => {
       if (view === state.activeView) return;
-      setState(s => ({ ...s, status: 'loading', activeView: view }));
+      setState(s => ({ ...s, activeView: view }));
   }, [state.activeView]);
 
   const setForecastAssumptions = useCallback((assumptions: ForecastAssumptions) => {
@@ -132,15 +136,19 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
             ...assumptions,
             targetDate: assumptions.targetDate?.toISOString(),
         }));
-        setState(s => ({ ...s, forecastAssumptions: assumptions, activeView: 'forecast' }));
+        
+        const forecastResult = calculateForecast(state.processedData, assumptions, state.premiumTargetState);
+
+        setState(s => ({ ...s, forecastAssumptions: assumptions, forecastResult, activeView: 'forecast_result' }));
     } catch(e) {
+        console.error("Failed to set forecast assumptions or run calculation", e);
         toast({
             variant: "destructive",
-            title: "保存预演假设失败",
-            description: "无法将预演假设保存到浏览器存储。",
+            title: "预演失败",
+            description: e instanceof Error ? e.message : "无法生成预测报告。",
         });
     }
-  }, [toast]);
+  }, [state.processedData, state.premiumTargetState, toast]);
   
   const setPremiumTargetState = useCallback((targetState: PremiumTargetState) => {
     try {
@@ -162,11 +170,15 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
 
   // Effect to process data when filters change
   useEffect(() => {
-    if (state.status !== 'loading' || !state.rawData || !state.currentPeriodId) {
+    // Only process main data if status is loading and not in a forecast view
+    if (state.status !== 'loading' || !state.rawData || !state.currentPeriodId || ['forecast', 'forecast_result'].includes(state.activeView)) {
+      if (state.status === 'loading') {
+          setState(s => ({...s, status: 'ready'}));
+      }
       return;
     }
     
-    if (['targets', 'forecast', 'upload'].includes(state.activeView)) {
+    if (['targets', 'upload'].includes(state.activeView)) {
         setState(s => ({ ...s, status: 'ready' }));
         return;
     }
@@ -219,7 +231,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     const newParams = new URLSearchParams();
     const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
     
-    if (state.rawData && !['targets', 'forecast', 'upload'].includes(activeView)) {
+    if (state.rawData && !['targets', 'forecast', 'forecast_result', 'upload'].includes(activeView)) {
         newParams.set('p', currentPeriodId);
         newParams.set('m', analysisMode);
         if (analysisMode === 'comparison' && comparePeriodId) {

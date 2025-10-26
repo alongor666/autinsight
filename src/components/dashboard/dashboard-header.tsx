@@ -22,13 +22,21 @@ export default function DashboardHeader() {
   const { reset, status, activeView, setActiveView } = useDashboard();
 
   const handleTabChange = (value: string) => {
-    const newView = value as ActiveView;
+    let newView = value as ActiveView;
     // Allow navigating to upload/targets anytime.
     if (status !== 'ready' && !['upload', 'targets', 'forecast'].includes(newView)) {
         return;
     }
+    // If user is in result page, clicking forecast tab should go back to config
+    if (newView === 'forecast' && activeView === 'forecast_result') {
+        newView = 'forecast';
+    }
+
     setActiveView(newView);
   }
+
+  // Determine the value for the Tabs component
+  const tabValue = activeView === 'forecast_result' ? 'forecast' : activeView;
 
   return (
     <header className="sticky top-0 z-40 flex items-center justify-between h-16 px-4 md:px-6 bg-background/80 backdrop-blur-sm border-b">
@@ -38,13 +46,13 @@ export default function DashboardHeader() {
       </div>
       
       <div className="absolute left-1/2 -translate-x-1/2">
-          <Tabs value={activeView} onValueChange={handleTabChange} className="w-full">
+          <Tabs value={tabValue} onValueChange={handleTabChange} className="w-full">
               <TabsList>
                   <TabsTrigger value="kpi" disabled={status !== 'ready'}>KPI看板</TabsTrigger>
                   <TabsTrigger value="thematic" disabled={status !== 'ready'}>专题分析</TabsTrigger>
                   <TabsTrigger value="multi-dimensional" disabled={status !== 'ready'}>多维分析</TabsTrigger>
                   <TabsTrigger value="targets">目标管理</TabsTrigger>
-                  <TabsTrigger value="forecast" disabled={status !== 'ready'}>经营预演</TabsTrigger>
+                  <TabsTrigger value="forecast" disabled={status !== 'ready' && activeView !== 'forecast'}>经营预演</TabsTrigger>
               </TabsList>
           </Tabs>
       </div>
