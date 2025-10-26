@@ -24,7 +24,7 @@ export default function DashboardHeader() {
   const handleTabChange = (value: string) => {
     const newView = value as ActiveView;
     // Allow navigating to upload/targets anytime.
-    if (status !== 'ready' && !['upload', 'targets'].includes(newView)) {
+    if (status !== 'ready' && !['upload', 'targets', 'forecast'].includes(newView)) {
         return;
     }
     setActiveView(newView);
@@ -43,7 +43,8 @@ export default function DashboardHeader() {
                   <TabsTrigger value="kpi" disabled={status !== 'ready'}>KPI看板</TabsTrigger>
                   <TabsTrigger value="thematic" disabled={status !== 'ready'}>专题分析</TabsTrigger>
                   <TabsTrigger value="multi-dimensional" disabled={status !== 'ready'}>多维分析</TabsTrigger>
-                  <TabsTrigger value="targets">目标与预演</TabsTrigger>
+                  <TabsTrigger value="targets">目标管理</TabsTrigger>
+                  <TabsTrigger value="forecast" disabled={status !== 'ready'}>经营预演</TabsTrigger>
               </TabsList>
           </Tabs>
       </div>
@@ -51,7 +52,7 @@ export default function DashboardHeader() {
       <div className="flex items-center gap-2">
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="sm" disabled={status === 'initial' && activeView !== 'upload'}>
+            <Button variant="ghost" size="sm" disabled={status === 'initial'}>
               清除数据
             </Button>
           </AlertDialogTrigger>

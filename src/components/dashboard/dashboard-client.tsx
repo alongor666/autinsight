@@ -9,7 +9,7 @@ import KpiCardGrid from './kpi-grid';
 import ThematicAnalysis from './thematic-analysis';
 import ChartsSection from './charts/charts-section';
 import TargetsPageContent from './targets/targets-page-content';
-import ForecastResultPage from './forecast/forecast-result-page';
+import ForecastPageContent from './forecast/forecast-page-content';
 import DataUpload from './data-upload';
 import DashboardProvider from './dashboard-provider';
 import DashboardInitializer from './dashboard-initializer';
@@ -18,10 +18,9 @@ import InitialScreen from './initial-screen';
 import ErrorScreen from './error-screen';
 import LoadingScreen from './loading-screen';
 import { Button } from '../ui/button';
-import { UploadCloud, Info } from 'lucide-react';
 
 function DashboardContent() {
-  const { status, error, activeView, setActiveView } = useDashboard();
+  const { status, error, activeView } = useDashboard();
   
   const renderContent = () => {
     // These views can be rendered regardless of the main data status
@@ -29,7 +28,7 @@ function DashboardContent() {
       case 'targets':
         return <TargetsPageContent />;
       case 'forecast':
-        return <ForecastResultPage />;
+        return <ForecastPageContent />;
       case 'upload':
         return <DataUpload />;
     }
@@ -51,7 +50,7 @@ function DashboardContent() {
                     return <KpiCardGrid />;
             }
         case 'initial':
-             // If data is not loaded, but the view is not upload/targets, show initial screen
+             // If data is not loaded, but the view is not upload/targets/forecast, show initial screen
             return <InitialScreen />;
         case 'error':
             return <ErrorScreen error={error} />;

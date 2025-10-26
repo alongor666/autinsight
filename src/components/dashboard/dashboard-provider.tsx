@@ -4,7 +4,7 @@
 import { useState, useMemo, useEffect, useCallback, type PropsWithChildren } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { DashboardContext } from '@/hooks/use-dashboard';
-import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions, ForecastAssumptions, ActiveSubView } from '@/lib/types';
+import type { AnalysisMode, DashboardState, RawBusinessData, ActiveView, PremiumTargetState, DashboardActions, ForecastAssumptions } from '@/lib/types';
 import { processDashboardData, processTrendData, loadPremiumTargets, extractFilterOptions } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
@@ -30,7 +30,6 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     trendData: null,
     fullYearTrendData: null,
     activeView: 'kpi',
-    activeSubView: 'settings',
     premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
     forecastAssumptions: undefined,
   });
@@ -96,7 +95,6 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         trendData: null,
         fullYearTrendData: null,
         activeView: 'upload',
-        activeSubView: 'settings',
         premiumTargetState: { versions: [], activeVersionId: null, initialVersionId: null },
         forecastAssumptions: undefined
     });
@@ -123,15 +121,10 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     setState(s => ({ ...s, status: 'loading', selectedBusinessTypes: types }));
   }, []);
 
-  const setActiveView = useCallback((view: ActiveView, options?: { subView?: ActiveSubView }) => {
-      if (view === state.activeView && options?.subView === state.activeSubView) return;
-      setState(s => ({ ...s, status: 'loading', activeView: view, activeSubView: options?.subView || s.activeSubView }));
-  }, [state.activeView, state.activeSubView]);
-
-  const setActiveSubView = useCallback((subView: ActiveSubView) => {
-    if (subView === state.activeSubView) return;
-    setState(s => ({...s, status: 'loading', activeSubView: subView}));
-  }, [state.activeSubView]);
+  const setActiveView = useCallback((view: ActiveView) => {
+      if (view === state.activeView) return;
+      setState(s => ({ ...s, status: 'loading', activeView: view }));
+  }, [state.activeView]);
 
   const setForecastAssumptions = useCallback((assumptions: ForecastAssumptions) => {
     try {
@@ -224,7 +217,7 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     if (state.status !== 'ready' || !state.currentPeriodId) return;
     
     const newParams = new URLSearchParams();
-    const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView, activeSubView } = state;
+    const { currentPeriodId, comparePeriodId, analysisMode, selectedBusinessTypes, activeView } = state;
     
     if (state.rawData && !['targets', 'forecast', 'upload'].includes(activeView)) {
         newParams.set('p', currentPeriodId);
@@ -240,12 +233,6 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     } else {
       newParams.delete('view');
     }
-
-    if(activeView === 'targets' && activeSubView !== 'settings') {
-        newParams.set('subView', activeSubView);
-    } else {
-        newParams.delete('subView');
-    }
     
     const newSearch = newParams.toString();
     const currentSearch = searchParams.toString();
@@ -253,16 +240,15 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
     if (newSearch !== currentSearch) {
       router.push(`${pathname}?${newSearch}`, { scroll: false });
     }
-  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.activeSubView, state.rawData, pathname, router, searchParams]);
+  }, [state.status, state.currentPeriodId, state.comparePeriodId, state.analysisMode, state.selectedBusinessTypes, state.activeView, state.rawData, pathname, router, searchParams]);
 
   const contextValue = useMemo(() => {
-    const actions: DashboardActions = {
+    const actions: Omit<DashboardActions, 'setActiveSubView'> = {
         setPeriod,
         setComparePeriod,
         setAnalysisMode,
         setSelectedBusinessTypes,
         setActiveView,
-        setActiveSubView,
         setForecastAssumptions,
         setPremiumTargetState,
         setRawData,
@@ -270,10 +256,10 @@ export default function DashboardProvider({ children }: PropsWithChildren) {
         setState,
     };
     return { ...state, ...actions };
-  }, [state, reset, setRawData, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setActiveSubView, setForecastAssumptions, setPremiumTargetState]);
+  }, [state, reset, setRawData, setPeriod, setComparePeriod, setAnalysisMode, setSelectedBusinessTypes, setActiveView, setForecastAssumptions, setPremiumTargetState]);
 
   return (
-    <DashboardContext.Provider value={contextValue}>
+    <DashboardContext.Provider value={contextValue as DashboardState & DashboardActions}>
       {children}
     </DashboardContext.Provider>
   );

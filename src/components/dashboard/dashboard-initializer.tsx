@@ -4,7 +4,7 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/hooks/use-dashboard';
-import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState, ActiveSubView, DashboardState } from '@/lib/types';
+import type { AnalysisMode, ActiveView, RawBusinessData, PremiumTargetState, DashboardState } from '@/lib/types';
 import { loadPremiumTargets, extractFilterOptions } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
@@ -41,7 +41,6 @@ export default function DashboardInitializer() {
       }
       
       const viewFromUrl = searchParams.get('view') as ActiveView || 'kpi';
-      const subViewFromUrl = searchParams.get('subView') as ActiveSubView || 'settings';
       
       const params = {
         p: searchParams.get('p') || latestPeriodIdFromData,
@@ -49,7 +48,6 @@ export default function DashboardInitializer() {
         m: (searchParams.get('m') as AnalysisMode) || 'pop',
         bt: searchParams.getAll('bt') || [],
         view: viewFromUrl,
-        subView: subViewFromUrl,
       };
       
       // If there's no data, default to the upload view
@@ -58,7 +56,6 @@ export default function DashboardInitializer() {
         setState({
             status: 'initial',
             activeView: 'upload',
-            activeSubView: 'settings',
             rawData: null,
             error: null,
             periods: [],
@@ -91,7 +88,6 @@ export default function DashboardInitializer() {
           analysisMode: params.m || 'pop',
           selectedBusinessTypes: params.bt || [],
           activeView: params.view,
-          activeSubView: params.subView,
           processedData: null, // Ensure processed data is cleared
           trendData: null,
           error: null,
@@ -110,7 +106,6 @@ export default function DashboardInitializer() {
        setState({
             status: 'initial',
             activeView: 'upload',
-            activeSubView: 'settings',
             rawData: null,
             error: null,
             periods: [],

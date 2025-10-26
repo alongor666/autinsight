@@ -95,7 +95,6 @@ export interface TrendData {
 
 export type AnalysisMode = 'ytd' | 'pop' | 'comparison';
 export type ActiveView = 'kpi' | 'thematic' | 'multi-dimensional' | 'targets' | 'forecast' | 'upload';
-export type ActiveSubView = 'settings' | 'forecast';
 
 
 export interface DashboardState {
@@ -112,7 +111,6 @@ export interface DashboardState {
   trendData: TrendData[] | null;
   fullYearTrendData: TrendData[] | null;
   activeView: ActiveView;
-  activeSubView: ActiveSubView;
   premiumTargetState: PremiumTargetState;
   forecastAssumptions?: ForecastAssumptions;
 }
@@ -122,8 +120,7 @@ export interface DashboardActions {
   setComparePeriod: (periodId: string) => void;
   setAnalysisMode: (mode: AnalysisMode) => void;
   setSelectedBusinessTypes: (types: string[]) => void;
-  setActiveView: (view: ActiveView, options?: { subView?: ActiveSubView }) => void;
-  setActiveSubView: (subView: ActiveSubView) => void;
+  setActiveView: (view: ActiveView) => void;
   setForecastAssumptions: (assumptions: ForecastAssumptions) => void;
   reset: () => void;
   setPremiumTargetState: (state: PremiumTargetState) => void;
