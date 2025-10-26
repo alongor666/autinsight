@@ -19,7 +19,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import RadarChartCard from '../charts/radar-chart';
-import { aggregateRawData, calculateKpis } from '@/lib/data';
+import { aggregateRawData, calculateKpis, recalculateAllKpisFromPopTotals } from '@/lib/data';
 
 const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: ForecastAssumptions }) => {
     const logicMap = {
@@ -105,6 +105,34 @@ export default function ForecastKpiGrid() {
       setSearchQuery("");
     }
   }, [isPopoverOpen, selectedBusinessTypes]);
+  
+  const filteredPopoverBusinessTypes = useMemo(() => 
+    allBusinessTypes.filter(bt => bt.toLowerCase().includes(searchQuery.toLowerCase())),
+    [allBusinessTypes, searchQuery]
+  );
+  
+  const handleSelectAll = () => setTempSelection(allBusinessTypes);
+  const handleDeselectAll = () => setTempSelection([]);
+  const handleInvertSelection = () => {
+    const newSelectionSet = new Set(tempSelection);
+    for (const item of filteredPopoverBusinessTypes) {
+        if (newSelectionSet.has(item)) {
+            newSelectionSet.delete(item);
+        } else {
+            newSelectionSet.add(item);
+        }
+    }
+    setTempSelection(Array.from(newSelectionSet));
+  };
+  
+  const handleConfirmFilter = () => {
+    setSelectedBusinessTypes(tempSelection);
+    setIsPopoverOpen(false);
+  };
+  const handleCancelFilter = () => {
+    setIsPopoverOpen(false);
+  };
+
 
   const handleDiagnose = (kpiId: KpiKey) => {
     console.log("Diagnosis for forecast KPI:", kpiId);
@@ -112,11 +140,16 @@ export default function ForecastKpiGrid() {
   
   const filteredForecastData = useMemo(() => {
     if (!forecastResult) return null;
-    if (selectedBusinessTypes.length === 0) return forecastResult;
+    if (selectedBusinessTypes.length === 0 || selectedBusinessTypes.length === allBusinessTypes.length) return forecastResult;
 
     const filteredByBiz = forecastResult.byBusinessType.filter(bt => selectedBusinessTypes.includes(bt.businessType));
     
-    // **KEY FIX**: Instead of just summing, we create raw data from filtered results to properly recalculate all KPIs.
+    if (filteredByBiz.length === 0) {
+        const emptyKpis = Object.fromEntries(Object.keys(KPIS).map(k => [k, 0])) as KpiValues;
+        const emptySummary = { ...forecastResult.summary, kpis: emptyKpis, byBusinessType: [] };
+        return { ...forecastResult, summary: emptySummary, byBusinessType: [] };
+    }
+
     const rawDataForAggregation: RawBusinessData[] = filteredByBiz.map(fbt => ({
         period_id: `FORECAST-${forecastResult.assumptions.targetDate?.toISOString().split('T')[0]}`,
         period_label: `预演至 ${forecastResult.assumptions.targetDate?.toLocaleDateString()}`,
@@ -133,7 +166,8 @@ export default function ForecastKpiGrid() {
     
     const aggregatedForecastRaw = aggregateRawData(rawDataForAggregation);
 
-    const totalForecastPremiumInScope = aggregatedForecastRaw.premium_written;
+    // Get the TOTAL premium written from the UNSCOPED forecast for premium_share calculation
+    const totalForecastPremiumInScope = forecastResult.summary.kpis.premium_written;
 
     const forecastSummaryKpis = calculateKpis(
         aggregatedForecastRaw,
@@ -147,7 +181,7 @@ export default function ForecastKpiGrid() {
         byBusinessType: filteredByBiz,
         summary: { ...forecastResult.summary, kpis: forecastSummaryKpis }
     };
-  }, [forecastResult, selectedBusinessTypes, premiumTargetState]);
+  }, [forecastResult, selectedBusinessTypes, allBusinessTypes.length, premiumTargetState]);
 
 
   if (!forecastResult || !processedData || !forecastAssumptions) {
@@ -183,15 +217,6 @@ export default function ForecastKpiGrid() {
     return Array.from(headerSet);
   }, [layout]);
   
-  const filteredPopoverBusinessTypes = useMemo(() => 
-    allBusinessTypes.filter(bt => bt.toLowerCase().includes(searchQuery.toLowerCase())),
-    [allBusinessTypes, searchQuery]
-  );
-  const handleConfirmFilter = () => {
-    setSelectedBusinessTypes(tempSelection);
-    setIsPopoverOpen(false);
-  };
-  
   const radarKpiMapping = {
       'premium_time_progress_achievement_rate': 'premium_achievement_rate_ytd'
   } as Record<KpiKey, KpiKey>;
@@ -226,8 +251,9 @@ export default function ForecastKpiGrid() {
                       <Input placeholder="搜索..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
                     </div>
                     <div className="p-2 border-b flex justify-between">
-                        <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setTempSelection(allBusinessTypes)}>全选</Button>
-                        <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setTempSelection([])}>清空</Button>
+                        <Button variant="link" size="sm" className="h-auto p-0" onClick={handleSelectAll}>全选</Button>
+                        <Button variant="link" size="sm" className="h-auto p-0" onClick={handleInvertSelection}>反选</Button>
+                        <Button variant="link" size="sm" className="h-auto p-0" onClick={handleDeselectAll}>清空</Button>
                     </div>
                     <ScrollArea className="h-64">
                         <div className="p-2 space-y-1">
@@ -240,7 +266,7 @@ export default function ForecastKpiGrid() {
                         </div>
                     </ScrollArea>
                      <div className="p-2 border-t flex justify-end gap-2">
-                        <Button variant="outline" size="sm" onClick={() => setIsPopoverOpen(false)}>取消</Button>
+                        <Button variant="outline" size="sm" onClick={handleCancelFilter}>取消</Button>
                         <Button size="sm" onClick={handleConfirmFilter}>确认</Button>
                     </div>
                   </PopoverContent>
