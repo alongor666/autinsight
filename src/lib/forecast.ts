@@ -146,6 +146,10 @@ export function calculateForecast(
         const annualPremiumTargetForBt = activeTargets[bt.businessType] || 0;
         const forecastKpis = calculateKpis(forecastRawData, forecastTotalPremium, activeTargets, initialTargets);
         
+        // This is the correct calculation for "年计划达成率"
+        forecastKpis.premium_achievement_rate_ytd = safeDivide(forecastPremiumWritten, annualPremiumTargetForBt) * 100;
+        
+        // This is the correct calculation for "时间进度达成率" in a forecast context
         const forecastPeriodPremium = forecastPremiumWritten - baseKpis.premium_written;
         const forecastPeriodTarget = safeDivide(annualPremiumTargetForBt, daysInYear) * forecastDays;
         forecastKpis.premium_time_progress_achievement_rate = safeDivide(forecastPeriodPremium, forecastPeriodTarget) * 100;
@@ -170,6 +174,9 @@ export function calculateForecast(
     const aggregatedForecastRaw = aggregateRawData(rawDataForAggregation);
     
     const forecastSummaryKpis = calculateKpis(aggregatedForecastRaw, forecastTotalPremium, activeTargets, initialTargets);
+    
+    // Correctly calculate summary level achievement rates
+    forecastSummaryKpis.premium_achievement_rate_ytd = safeDivide(forecastSummaryKpis.premium_written, baseTotalAdjustedTarget) * 100;
     
     const forecastPeriodPremiumTotal = forecastSummaryKpis.premium_written - baseData.kpis.premium_written;
     const forecastPeriodTargetTotal = safeDivide(baseTotalAdjustedTarget, daysInYear) * forecastDays;

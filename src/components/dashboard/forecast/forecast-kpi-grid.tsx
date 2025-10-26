@@ -1,17 +1,23 @@
 // src/components/dashboard/forecast/forecast-kpi-grid.tsx
 "use client";
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import KpiCard from '../kpi-card';
 import AiAnalysisModal from '../ai-analysis-modal';
 import { KPI_GRID_LAYOUT, KPIS } from '@/lib/kpi-config';
 import type { KpiKey } from '@/lib/types';
-import PageLoading from '../page-loading';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { format } from 'date-fns';
 import { ForecastAssumptions } from '@/lib/types';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import ChartTableView from '../charts/chart-table-view';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: ForecastAssumptions }) => {
     const logicMap = {
@@ -81,15 +87,58 @@ export default function ForecastKpiGrid() {
   const { forecastResult, processedData, setActiveView, forecastAssumptions } = useDashboard();
   const [isDiagnosisModalOpen, setIsDiagnosisModalOpen] = useState(false);
   const [kpiForDiagnosis, setKpiForDiagnosis] = useState<KpiKey | null>(null);
+  const [selectedBusinessTypes, setSelectedBusinessTypes] = useState<string[]>([]);
+  
+  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+  const [tempSelection, setTempSelection] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const allBusinessTypes = useMemo(() => 
+    forecastResult ? forecastResult.byBusinessType.map(bt => bt.businessType).sort() : [],
+  [forecastResult]);
+
+  // Sync temp selection when popover opens
+  React.useEffect(() => {
+    if (isPopoverOpen) {
+      setTempSelection(selectedBusinessTypes);
+      setSearchQuery("");
+    }
+  }, [isPopoverOpen, selectedBusinessTypes]);
 
   const handleDiagnose = (kpiId: KpiKey) => {
-    // AI Diagnosis for forecast is a future feature.
-    // For now, we can just show a placeholder or disable it.
+    // This is currently a placeholder. AI Diagnosis on forecast data is not implemented.
     console.log("Diagnosis for forecast KPI:", kpiId);
-    // setKpiForDiagnosis(kpiId);
-    // setIsDiagnosisModalOpen(true);
   };
   
+  const filteredForecastData = useMemo(() => {
+    if (!forecastResult) return null;
+    if (selectedBusinessTypes.length === 0) return forecastResult;
+
+    const filteredByBiz = forecastResult.byBusinessType.filter(bt => selectedBusinessTypes.includes(bt.businessType));
+    
+    // Recalculate summary based on filtered business types
+    const summaryKpis = filteredByBiz.reduce((acc, current) => {
+        Object.keys(current.kpis).forEach(key => {
+            const kpiKey = key as KpiKey;
+            if(KPIS[kpiKey]?.type === 'amount' || KPIS[kpiKey]?.type === 'count' || kpiKey === 'expense_amount_raw') {
+                acc[kpiKey] = (acc[kpiKey] || 0) + current.kpis[kpiKey];
+            }
+        });
+        return acc;
+    }, {} as Partial<KpiValues>);
+    
+    // This is a simplified aggregation. For a full re-aggregation, we'd need to re-run calculateKpis on aggregated raw data.
+    // For now, we just sum up absolute values. Ratios will be incorrect in filtered summary view.
+    // This is a limitation for now. A proper solution would require recalculating all ratio KPIs from the summed-up absolute values.
+    
+    return {
+        ...forecastResult,
+        byBusinessType: filteredByBiz,
+        summary: { ...forecastResult.summary, kpis: { ...forecastResult.summary.kpis, ...summaryKpis } }
+    };
+  }, [forecastResult, selectedBusinessTypes]);
+
+
   if (!forecastResult || !processedData || !forecastAssumptions) {
     return (
         <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg min-h-[50vh]">
@@ -102,8 +151,37 @@ export default function ForecastKpiGrid() {
     );
   }
   
-  const forecastData = forecastResult.summary;
-  const baseData = processedData.summary;
+  const dataForDisplay = filteredForecastData || forecastResult;
+  const forecastSummary = dataForDisplay.summary;
+  const baseSummary = processedData.summary;
+
+  const layout = useMemo(() => {
+    const layoutCopy = [...KPI_GRID_LAYOUT];
+    const placeholderIndex = layoutCopy.findIndex(id => id === 'premium_time_progress_achievement_rate' || id === 'premium_share');
+    if (placeholderIndex !== -1) {
+        layoutCopy[placeholderIndex] = 'premium_achievement_rate_ytd';
+    }
+    return layoutCopy;
+  }, []);
+
+  const tableColumns = useMemo(() => {
+    const headerSet = new Set<KpiKey | 'businessType'>(['businessType']);
+    layout.forEach(key => { if (key) headerSet.add(key) });
+    headerSet.delete('premium_time_progress_achievement_rate');
+    headerSet.add('premium_achievement_rate_ytd');
+    return Array.from(headerSet);
+  }, [layout]);
+  
+  // Popover filter logic
+  const filteredPopoverBusinessTypes = useMemo(() => 
+    allBusinessTypes.filter(bt => bt.toLowerCase().includes(searchQuery.toLowerCase())),
+    [allBusinessTypes, searchQuery]
+  );
+  const handleConfirmFilter = () => {
+    setSelectedBusinessTypes(tempSelection);
+    setIsPopoverOpen(false);
+  };
+  
 
   return (
     <div className="space-y-6">
@@ -116,30 +194,87 @@ export default function ForecastKpiGrid() {
         
         <ForecastAssumptionsSummary assumptions={forecastAssumptions} />
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4">
-            {KPI_GRID_LAYOUT.map(kpiId => {
-                if (!kpiId) return null;
-                const kpiDef = KPIS[kpiId];
-                if (!kpiDef || kpiId === 'premium_time_progress_achievement_rate' || kpiId === 'premium_share') {
-                    // Exclude dynamic KPIs that don't make sense in forecast view for now
-                    return null;
-                }
+         <Tabs defaultValue="card" className="w-full">
+             <div className="flex items-center justify-between mb-4">
+                <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" role="combobox" className="w-[250px] justify-between h-9">
+                      <span className="truncate">
+                        {selectedBusinessTypes.length === 0 ? "所有业务类型" : 
+                        selectedBusinessTypes.length === allBusinessTypes.length ? "所有业务类型" : 
+                        `${selectedBusinessTypes.length} 个已选`}
+                      </span>
+                       <span className="ml-2 h-4 w-4 shrink-0 opacity-50">▼</span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                     <div className="p-2 border-b">
+                      <Input placeholder="搜索..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                    </div>
+                    <div className="p-2 border-b flex justify-between">
+                        <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setTempSelection(allBusinessTypes)}>全选</Button>
+                        <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setTempSelection([])}>清空</Button>
+                    </div>
+                    <ScrollArea className="h-64">
+                        <div className="p-2 space-y-1">
+                        {filteredPopoverBusinessTypes.map((line) => (
+                            <div key={line} className="flex items-center space-x-2 p-1 rounded-md hover:bg-muted">
+                            <Checkbox id={`temp-forecast-${line}`} checked={tempSelection.includes(line)} onCheckedChange={(checked) => setTempSelection(current => checked ? [...current, line] : current.filter(id => id !== line))} />
+                            <Label htmlFor={`temp-forecast-${line}`} className="text-sm font-normal flex-1 cursor-pointer">{line}</Label>
+                            </div>
+                        ))}
+                        </div>
+                    </ScrollArea>
+                     <div className="p-2 border-t flex justify-end gap-2">
+                        <Button variant="outline" size="sm" onClick={() => setIsPopoverOpen(false)}>取消</Button>
+                        <Button size="sm" onClick={handleConfirmFilter}>确认</Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
 
-                const currentValue = forecastData.kpis[kpiId];
-                const compareValue = baseData.kpis[kpiId];
+                <TabsList>
+                    <TabsTrigger value="card">卡片视图</TabsTrigger>
+                    <TabsTrigger value="table">数据表</TabsTrigger>
+                </TabsList>
+            </div>
+             <TabsContent value="card">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4">
+                    {layout.map(kpiId => {
+                        if (!kpiId) return null;
+                        const kpiDef = KPIS[kpiId];
+                        if (!kpiDef) return null;
+                        
+                        const kpiToRender = kpiId === 'premium_time_progress_achievement_rate' ? 'premium_achievement_rate_ytd' : kpiId;
+                        const kpiNameToRender = kpiToRender === 'premium_achievement_rate_ytd' ? '年计划达成率' : kpiDef.name;
+                        
+                        const currentValue = forecastSummary.kpis[kpiToRender];
+                        const compareValue = baseSummary.kpis[kpiToRender];
 
-                return (
-                <KpiCard 
-                    key={kpiId}
-                    kpiId={kpiId}
-                    value={currentValue}
-                    previousValue={compareValue}
-                    allKpis={forecastData.kpis}
-                    onDiagnose={handleDiagnose}
-                />
-                );
-            })}
-        </div>
+                        return (
+                        <KpiCard 
+                            key={kpiId}
+                            kpiId={kpiToRender}
+                            value={currentValue}
+                            previousValue={compareValue}
+                            allKpis={forecastSummary.kpis}
+                            onDiagnose={handleDiagnose}
+                        />
+                        );
+                    })}
+                </div>
+            </TabsContent>
+            <TabsContent value="table">
+                 <Card>
+                    <CardContent className="p-2">
+                         <ChartTableView 
+                            data={dataForDisplay.byBusinessType}
+                            columns={tableColumns}
+                            defaultSortKey={'premium_written'}
+                        />
+                    </CardContent>
+                </Card>
+            </TabsContent>
+        </Tabs>
 
        <AiAnalysisModal 
           isOpen={isDiagnosisModalOpen}

@@ -17,11 +17,14 @@ interface KpiCardProps {
   previousValue: number;
   allKpis: KpiValues;
   onDiagnose: (kpiId: KpiKey) => void;
+  titleOverride?: string;
 }
 
-export default function KpiCard({ kpiId, value, previousValue, allKpis, onDiagnose }: KpiCardProps) {
+export default function KpiCard({ kpiId, value, previousValue, allKpis, onDiagnose, titleOverride }: KpiCardProps) {
   const kpi = KPIS[kpiId];
   if (!kpi) return null;
+  
+  const title = titleOverride || kpi.name;
 
   const comparison = getComparisonMetrics(value, previousValue, kpiId);
   const isWorsening = comparison.isBetter === false;
@@ -92,7 +95,7 @@ export default function KpiCard({ kpiId, value, previousValue, allKpis, onDiagno
             )}
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-current/70 pr-8">
-                {kpi.name}
+                {title}
                 {showUnitInTitle && <span className="ml-1 font-normal text-current/50">({kpi.unit})</span>}
               </CardTitle>
             </CardHeader>
@@ -111,7 +114,7 @@ export default function KpiCard({ kpiId, value, previousValue, allKpis, onDiagno
           </Card>
         </TooltipTrigger>
         <TooltipContent align="end">
-          <p className="font-bold">{kpi.name} ({kpi.unit})</p>
+          <p className="font-bold">{title} ({kpi.unit})</p>
           <p className="max-w-xs text-muted-foreground text-xs">{kpi.description}</p>
           <hr className="my-1"/>
           <div className="grid grid-cols-2 gap-x-2 text-xs">
