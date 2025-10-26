@@ -5,7 +5,6 @@ import React, { useState } from 'react';
 import { useDashboard } from '@/hooks/use-dashboard';
 import useForecast from '@/hooks/use-forecast';
 import type { ForecastAssumptions, KpiKey } from '@/lib/types';
-import ForecastResultTable from './forecast-result-table';
 import { ForecastAssumptionsSummary, ForecastSummaryKpis } from './forecast-result-components';
 import { Button } from '@/components/ui/button';
 import PageLoading from '@/components/dashboard/page-loading';
@@ -51,7 +50,6 @@ export default function ForecastResultPage() {
                 baseKpis={baseKpis}
                 onDiagnose={handleDiagnose}
             />
-            <ForecastResultTable result={forecastResult} />
 
             <AiAnalysisModal 
                 isOpen={isDiagnosisModalOpen}
