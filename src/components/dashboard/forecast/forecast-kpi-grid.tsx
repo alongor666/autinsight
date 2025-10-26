@@ -6,7 +6,7 @@ import { useDashboard } from '@/hooks/use-dashboard';
 import KpiCard from '../kpi-card';
 import AiAnalysisModal from '../ai-analysis-modal';
 import { KPI_GRID_LAYOUT, KPIS } from '@/lib/kpi-config';
-import type { KpiKey, KpiValues } from '@/lib/types';
+import type { KpiKey, KpiValues, ProcessedBusinessData, RawBusinessData } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { format } from 'date-fns';
@@ -19,6 +19,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import RadarChartCard from '../charts/radar-chart';
+import { aggregateRawData, calculateKpis } from '@/lib/data';
 
 const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: ForecastAssumptions }) => {
     const logicMap = {
@@ -85,7 +86,7 @@ const ForecastAssumptionsSummary = ({ assumptions }: { assumptions: ForecastAssu
 
 
 export default function ForecastKpiGrid() {
-  const { forecastResult, processedData, setActiveView, forecastAssumptions } = useDashboard();
+  const { forecastResult, processedData, setActiveView, forecastAssumptions, premiumTargetState } = useDashboard();
   const [isDiagnosisModalOpen, setIsDiagnosisModalOpen] = useState(false);
   const [kpiForDiagnosis, setKpiForDiagnosis] = useState<KpiKey | null>(null);
   const [selectedBusinessTypes, setSelectedBusinessTypes] = useState<string[]>([]);
@@ -98,7 +99,6 @@ export default function ForecastKpiGrid() {
     forecastResult ? forecastResult.byBusinessType.map(bt => bt.businessType).sort() : [],
   [forecastResult]);
 
-  // Sync temp selection when popover opens
   React.useEffect(() => {
     if (isPopoverOpen) {
       setTempSelection(selectedBusinessTypes);
@@ -107,7 +107,6 @@ export default function ForecastKpiGrid() {
   }, [isPopoverOpen, selectedBusinessTypes]);
 
   const handleDiagnose = (kpiId: KpiKey) => {
-    // This is currently a placeholder. AI Diagnosis on forecast data is not implemented.
     console.log("Diagnosis for forecast KPI:", kpiId);
   };
   
@@ -117,27 +116,38 @@ export default function ForecastKpiGrid() {
 
     const filteredByBiz = forecastResult.byBusinessType.filter(bt => selectedBusinessTypes.includes(bt.businessType));
     
-    // Recalculate summary based on filtered business types
-    const summaryKpis = filteredByBiz.reduce((acc, current) => {
-        Object.keys(current.kpis).forEach(key => {
-            const kpiKey = key as KpiKey;
-            if(KPIS[kpiKey]?.type === 'amount' || KPIS[kpiKey]?.type === 'count' || kpiKey === 'expense_amount_raw') {
-                acc[kpiKey] = (acc[kpiKey] || 0) + current.kpis[kpiKey];
-            }
-        });
-        return acc;
-    }, {} as Partial<KpiValues>);
+    // **KEY FIX**: Instead of just summing, we create raw data from filtered results to properly recalculate all KPIs.
+    const rawDataForAggregation: RawBusinessData[] = filteredByBiz.map(fbt => ({
+        period_id: `FORECAST-${forecastResult.assumptions.targetDate?.toISOString().split('T')[0]}`,
+        period_label: `预演至 ${forecastResult.assumptions.targetDate?.toLocaleDateString()}`,
+        business_type: fbt.businessType,
+        premium_written: fbt.kpis.premium_written,
+        avg_premium_per_policy: fbt.kpis.avg_premium_per_policy,
+        premium_earned: fbt.kpis.premium_earned,
+        claim_count: fbt.kpis.claim_count,
+        total_loss_amount: fbt.kpis.total_loss_amount,
+        expense_ratio: 0,
+        avg_commercial_index: fbt.kpis.avg_commercial_index,
+        expense_amount_raw: fbt.kpis.expense_amount_raw,
+    }));
     
-    // This is a simplified aggregation. For a full re-aggregation, we'd need to re-run calculateKpis on aggregated raw data.
-    // For now, we just sum up absolute values. Ratios will be incorrect in filtered summary view.
-    // This is a limitation for now. A proper solution would require recalculating all ratio KPIs from the summed-up absolute values.
-    
+    const aggregatedForecastRaw = aggregateRawData(rawDataForAggregation);
+
+    const totalForecastPremiumInScope = aggregatedForecastRaw.premium_written;
+
+    const forecastSummaryKpis = calculateKpis(
+        aggregatedForecastRaw,
+        totalForecastPremiumInScope,
+        premiumTargetState.versions.find(v => v.id === premiumTargetState.activeVersionId)?.targets,
+        premiumTargetState.versions.find(v => v.id === premiumTargetState.initialVersionId)?.targets
+    );
+
     return {
         ...forecastResult,
         byBusinessType: filteredByBiz,
-        summary: { ...forecastResult.summary, kpis: { ...forecastResult.summary.kpis, ...summaryKpis } }
+        summary: { ...forecastResult.summary, kpis: forecastSummaryKpis }
     };
-  }, [forecastResult, selectedBusinessTypes]);
+  }, [forecastResult, selectedBusinessTypes, premiumTargetState]);
 
 
   if (!forecastResult || !processedData || !forecastAssumptions) {
@@ -173,7 +183,6 @@ export default function ForecastKpiGrid() {
     return Array.from(headerSet);
   }, [layout]);
   
-  // Popover filter logic
   const filteredPopoverBusinessTypes = useMemo(() => 
     allBusinessTypes.filter(bt => bt.toLowerCase().includes(searchQuery.toLowerCase())),
     [allBusinessTypes, searchQuery]
